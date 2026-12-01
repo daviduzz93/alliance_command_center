@@ -160,7 +160,11 @@ function makeSingleTeam(raw,side,opts={}){
  const quotaIssues=[];
  const groupOf=p=>p.group==='core'?'core':p.group==='strong'?'strong':'rotation';
  const riskScore=p=>Math.max(0,Number(p.rotationDeficit)||0);
- const mustProtect=p=>p.rotationAtRisk===true||riskScore(p)>0;
+ // Only evidence-backed missed invitations create a mandatory 3/4 recovery.
+ // A first-time registrant has no earlier exclusions and must not automatically
+ // displace established Strong players merely because 1/1 is not yet achieved.
+ const mustProtect=p=>p.rotationAtRisk===true||
+  (riskScore(p)>0&&(Number(p.rotationKnownMisses)>0||Number(p.activeExclusions)>0));
  const protectOrder=(a,b)=>rotation(a,b)||tie(a,b);
  const addSelected=p=>{if(!selectedIds.has(p.id)&&selected.length<capacity){selected.push(p);selectedIds.add(p.id)}};
  // Only documented 3/4 urgency is mandatory. A player who has never
