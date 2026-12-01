@@ -1,0 +1,69 @@
+name: ACC TEST - verify and deploy Pages
+
+on:
+  push:
+    branches: ["deploy/acc-test"]
+    paths:
+      - "site/**"
+      - ".github/workflows/acc-test-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acc-test-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  validate-and-deploy:
+    runs-on: ubuntu-latest
+    environment: acc-test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guardrails: correct branch, TEST project, complete source
+        shell: bash
+        run: |
+          test "$GITHUB_REF_NAME" = 'deploy/acc-test'
+          test -f site/index.html
+          test -f site/roster.js
+          test -f site/config.js
+          test "$(find site -type f | wc -l)" -ge 100
+          grep -q 'tehijaphavnemchizzbm.supabase.co' site/config.js
+          ! grep -qi 'service_role' site/config.js
+          if grep -RniE '(CLOUDFLARE_API_TOKEN|SUPABASE_SERVICE_ROLE_KEY)[[:space:]]*[:=][[:space:]]*["\x27][^"\x27[:space:]]+' site --exclude='*.md'; then
+            echo 'Potential secret in public site' >&2
+            exit 1
+          fi
+      - name: JavaScript syntax and regression tests
+        run: |
+          find site -maxdepth 1 -name '*.js' -print0 | xargs -0 -n1 node --check
+          node --test site/tests/*.cjs
+      - name: Require authorized Cloudflare deployment secret
+        shell: bash
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CF_TOKEN" ]; then
+            echo 'CLOUDFLARE_API_TOKEN missing in GitHub environment acc-test: deployment withheld.' >&2
+            exit 1
+          fi
+      - name: Deploy exclusively to acc-test (Cloudflare Pages Direct Upload)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 3c6dc1a0231423e14e74e7876c801958
+          command: pages deploy site --project-name=acc-test --branch=main
+      - name: Verify public response
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5; do
+            if curl -fsSL --max-time 15 'https://acc-test.pages.dev/index.html' -o /tmp/acc-test-index.html \
+              && cmp -s /tmp/acc-test-index.html site/index.html; then
+              echo 'ACC TEST deployment verified byte-for-byte'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Cloudflare reported deployment, but live index.html does not match the candidate' >&2
+          exit 1
