@@ -1,0 +1,146 @@
+TAP version 13
+# node:internal/assert/utils:281
+#     throw err;
+#     ^
+# AssertionError [ERR_ASSERTION]: 3/4 must override competitive setting for p37
+#     at Object.<anonymous> (/mnt/data/acc_ds_policy_corrected_work/tests/ds-policy-hierarchy.test.cjs:7:30)
+#     at Module._compile (node:internal/modules/cjs/loader:1730:14)
+#     at Object..js (node:internal/modules/cjs/loader:1895:10)
+#     at Module.load (node:internal/modules/cjs/loader:1465:32)
+#     at Function._load (node:internal/modules/cjs/loader:1282:12)
+#     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+#     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+#     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+#     at node:internal/main/run_main_module:36:49 {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: false,
+#   expected: true,
+#   operator: '=='
+# }
+# Node.js v22.16.0
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/ds-policy-hierarchy.test.cjs
+not ok 1 - /mnt/data/acc_ds_policy_corrected_work/tests/ds-policy-hierarchy.test.cjs
+  ---
+  duration_ms: 42.121576
+  type: 'test'
+  location: '/mnt/data/acc_ds_policy_corrected_work/tests/ds-policy-hierarchy.test.cjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# PASS: 27 extracted DS scores from three real screenshots; 23 matched/suggested; uncertain names need review
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/ds-scores-vision-real-images.test.cjs
+ok 2 - /mnt/data/acc_ds_policy_corrected_work/tests/ds-scores-vision-real-images.test.cjs
+  ---
+  duration_ms: 41.491961
+  type: 'test'
+  ...
+# DS OCR parsing and validation PASS
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/ds-scores-vision.test.cjs
+ok 3 - /mnt/data/acc_ds_policy_corrected_work/tests/ds-scores-vision.test.cjs
+  ---
+  duration_ms: 33.734068
+  type: 'test'
+  ...
+# PASS Strong T1, 3/4 protection, alternation, officer locks
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/ds-strong-rotation-34.test.cjs
+ok 4 - /mnt/data/acc_ds_policy_corrected_work/tests/ds-strong-rotation-34.test.cjs
+  ---
+  duration_ms: 33.360606
+  type: 'test'
+  ...
+# PASS dynamic core 10%, strong 25%, rotation 65%, core starters, saved preference
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/dynamic-core.test.cjs
+ok 5 - /mnt/data/acc_ds_policy_corrected_work/tests/dynamic-core.test.cjs
+  ---
+  duration_ms: 35.719827
+  type: 'test'
+  ...
+# PASS 38 candidates / 20 starters / 10 reserves / 8 excluded; recent exclusions prioritized
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/rotation-38-team-b.test.cjs
+ok 6 - /mnt/data/acc_ds_policy_corrected_work/tests/rotation-38-team-b.test.cjs
+  ---
+  duration_ms: 35.631605
+  type: 'test'
+  ...
+# node:assert:95
+#   throw new AssertionError(obj);
+#   ^
+# AssertionError [ERR_ASSERTION]: When 120 places are available across 4 weeks, 38 regular registrants should each have at least 3 call-ups; repeat exclusions: [["p33",2],["p34",2],["p35",2],["p36",2],["p37",2]]
+# 5 !== 0
+#     at Object.<anonymous> (/mnt/data/acc_ds_policy_corrected_work/tests/rotation-four-week-guarantee.test.cjs:22:8)
+#     at Module._compile (node:internal/modules/cjs/loader:1730:14)
+#     at Object..js (node:internal/modules/cjs/loader:1895:10)
+#     at Module.load (node:internal/modules/cjs/loader:1465:32)
+#     at Function._load (node:internal/modules/cjs/loader:1282:12)
+#     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+#     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+#     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+#     at node:internal/main/run_main_module:36:49 {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: 5,
+#   expected: 0,
+#   operator: 'strictEqual'
+# }
+# Node.js v22.16.0
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/rotation-four-week-guarantee.test.cjs
+not ok 7 - /mnt/data/acc_ds_policy_corrected_work/tests/rotation-four-week-guarantee.test.cjs
+  ---
+  duration_ms: 43.926194
+  type: 'test'
+  location: '/mnt/data/acc_ds_policy_corrected_work/tests/rotation-four-week-guarantee.test.cjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# PASS: plans, reserves, compensated exclusions, missing old weeks, prioritized selection
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/rotation-saved-plans.test.cjs
+ok 8 - /mnt/data/acc_ds_policy_corrected_work/tests/rotation-saved-plans.test.cjs
+  ---
+  duration_ms: 44.199775
+  type: 'test'
+  ...
+# PASS Team B suggestion button interaction and visible feedback wiring
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/suggest-team-b-button.test.cjs
+ok 9 - /mnt/data/acc_ds_policy_corrected_work/tests/suggest-team-b-button.test.cjs
+  ---
+  duration_ms: 39.905299
+  type: 'test'
+  ...
+# PASS: team B incomplete preserves manual selections and fills 8+7 vacancies
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/suggest-team-b-partial.test.cjs
+ok 10 - /mnt/data/acc_ds_policy_corrected_work/tests/suggest-team-b-partial.test.cjs
+  ---
+  duration_ms: 38.972128
+  type: 'test'
+  ...
+# PASS 3/4 priority is not defeated by arbitrary top-four starter rule
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/top4-strikers-required.test.cjs
+ok 11 - /mnt/data/acc_ds_policy_corrected_work/tests/top4-strikers-required.test.cjs
+  ---
+  duration_ms: 40.467253
+  type: 'test'
+  ...
+# Vision core: parsing, HQ, rank, de-duplication, conflicts and unknown members PASS
+# Unicode: accents, fullwidth, small caps, verified aliases, ambiguous and distinct member cases PASS
+# Subtest: /mnt/data/acc_ds_policy_corrected_work/tests/vision-core.test.cjs
+ok 12 - /mnt/data/acc_ds_policy_corrected_work/tests/vision-core.test.cjs
+  ---
+  duration_ms: 39.136695
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 10
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 172.53631

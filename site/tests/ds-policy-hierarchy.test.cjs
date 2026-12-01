@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const e=require('../ds-lineups-engine.js');
+const roster=Array.from({length:38},(_,i)=>({id:'p'+i,game_name:'P'+i,availability:'b',group:'rotation',t1_power:50e6-i*0.6e6,rotationAtRisk:i>=18,rotationKnownMisses:i>=18?2:0,rotationDeficit:i>=18?2:0}));
+let suggestion=e.makeSingleTeam(roster,'b',{starters:20,reserves:10,mode:'competitive',honorExclusions:false});
+assert.equal(suggestion.starters.length,20);assert.equal(suggestion.reserves.length,10);
+assert.equal(suggestion.excluded.length,8);
+for(let i=18;i<38;i++)assert.ok([...suggestion.starters,...suggestion.reserves].some(p=>p.id==='p'+i),'3/4 must override competitive setting for p'+i);
+assert.deepEqual(suggestion.groupComposition,{core:3,strong:8,rotation:19},'dynamic groups must be assigned to selected cohort, never reported 1/5/24');
+const locked=e.makeSingleTeam(roster,'b',{starters:20,reserves:10,fixedStarters:roster.slice(5,12).map(p=>p.id),fixedReserves:['p0','p1']});
+for(const id of ['p0','p1'])assert.ok(locked.reserves.some(p=>p.id===id),'officer picks must be preserved');
+assert.equal(new Set([...locked.starters,...locked.reserves].map(p=>p.id)).size,30);
+const other=e.makeSingleTeam(roster,'b',{starters:20,reserves:10,excludedIds:['p0','p1']});
+assert.ok(![...other.starters,...other.reserves].some(p=>['p0','p1'].includes(p.id)));
+const initial=e.makeSingleTeam(roster.map(p=>({...p,rotationAtRisk:false,rotationKnownMisses:0,rotationDeficit:0})),'b');
+assert.deepEqual(initial.groupComposition,{core:3,strong:8,rotation:19});
+assert.ok(initial.starters.filter(p=>p.group==='core').length===3);
+console.log('PASS 3/4 protected, quotas on selected cohort, manual locks preserved, no cross-team duplicates');

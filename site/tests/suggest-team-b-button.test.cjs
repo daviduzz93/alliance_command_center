@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const src=fs.readFileSync(require('node:path').join(__dirname,'../ds-lineups.js'),'utf8');
+assert.match(src,/if\(isFull\)\{[\s\S]*?window\.confirm\(warning\)/,'A full team needs an explicit one-click confirmation dialog');
+assert.doesNotMatch(src,/rebalanceConfirmed/,'Do not rely on transient two-click confirmation');
+assert.match(src,/host\.append\(toolbar,inlineNote\)/,'Inline status feedback must be near the button');
+assert.match(src,/if\(!changed\)\{tell\(/,'An unchanged result must explain why nothing happened');
+assert.match(src,/if\(disabledReason\)\{inlineNote\.textContent=disabledReason/,'Disabled controls must give an explanation');
+assert.match(src,/simplePicks\[side\]=next;simpleInitialized\.add\(side\)/,'A complete suggestion must update local picks');
+assert.match(src,/generated=null;setSaveButtons\(\);simpleRender\(\)/,'Re-render after applying proposal');
+console.log('PASS Team B suggestion button interaction and visible feedback wiring');

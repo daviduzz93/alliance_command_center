@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'../ds-lineups.js'),'utf8');
+const engine=require('../ds-lineups-engine.js');
+assert.match(src,/const warnings=\[\.\.\.\(suggested\.guaranteeErrors\|\|\[\]\),\.\.\.\(suggested\.warnings\|\|\[\]\)\]\.join/);
+assert.doesNotMatch(src,/if\(!suggested\.complete\)\{/);
+assert.match(src,/automatic\.disabled=false/);
+const rows=Array.from({length:38},(_,i)=>({id:'p'+i,game_name:'p'+i,t1_power:40e6-i*200000,availability:'b',group:i<2?'strong':'rotation',rotationAtRisk:i>29}));
+const opts={starters:20,reserves:10,fixedStarters:rows.slice(0,12).map(p=>p.id),fixedReserves:rows.slice(12,15).map(p=>p.id)};
+const r=engine.makeSingleTeam(rows,'b',opts);
+assert.equal(r.starters.length,20);assert.equal(r.reserves.length,10);
+assert.equal(r.addedStarters.length,8);assert.equal(r.addedReserves.length,7);
+for(const id of opts.fixedStarters)assert.ok(r.starters.some(p=>p.id===id));
+for(const id of opts.fixedReserves)assert.ok(r.reserves.some(p=>p.id===id));
+console.log('PASS: team B incomplete preserves manual selections and fills 8+7 vacancies');

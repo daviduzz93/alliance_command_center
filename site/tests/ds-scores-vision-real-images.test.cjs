@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const scores=require('../ds-scores-vision.js');
+const raw=fs.readFileSync(__dirname+'/ds-score-ocr-sample.txt','utf8');
+const parsed=scores.parseText(raw);
+assert.equal(parsed.length,27,'Three real Last War screenshots should yield 27 name/score pairs');
+assert.equal(parsed[0].score,4030767);assert.equal(parsed[26].score,18544);
+assert.equal(parsed[17].readName,'Directorul 93');
+assert.equal(scores.parseText('[LADG]test\n2026-11-13 12:30:13').length,0,'No date mistaken for points');
+const actualNames=['take a chill PHIL','Great Iraq1','Scorpiocles','Desperatus92','lucho656565656565','Juicy006','TEOC88','Ammiiel','Rougenarde','ZARI CUST','ViseTheDc','Harakiri For The Sky','dav 2','Robi 900','Profilers','Amir','MrPauli','Directorul 93','Toto le Dozo','Jxmix','El Bucheron','Fabrys80','SebAol','DotHard66','Coxy1981','schludd','Vince6369'];
+const players=actualNames.map((n,i)=>({id:'p'+i,game_name:n}));
+const matched=scores.matchPlayers(parsed,players);
+const count=matched.filter(x=>!!x.playerId).length;
+assert(count>=22,`Expected most names auto matched, found ${count}`);
+assert.equal(matched.find(x=>x.readName==='Rohi 900').match,'review');
+console.log('PASS: 27 extracted DS scores from three real screenshots; '+count+' matched/suggested; uncertain names need review');
