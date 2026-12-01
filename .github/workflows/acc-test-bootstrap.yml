@@ -1,0 +1,69 @@
+name: ACC TEST - bootstrap snapshot (one-time)
+
+on:
+  push:
+    branches: ["deploy/acc-test"]
+    paths:
+      - ".github/workflows/acc-test-bootstrap.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: acc-test-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  import-live-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Confirm dedicated deployment branch and empty source folder
+        shell: bash
+        run: |
+          test "$GITHUB_REF_NAME" = 'deploy/acc-test'
+          if [ -e site/index.html ]; then
+            echo 'Source snapshot already imported; refusing to overwrite it.' >&2
+            exit 1
+          fi
+      - name: Import exactly the published ACC TEST snapshot and verify SHA-256
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.request, urllib.parse
+          cfg=json.load(open('deployment/acc-test-snapshot.json',encoding='utf-8'))
+          base=cfg['deployment_url'].rstrip('/')
+          assert base == 'https://2d283418.acc-test.pages.dev', 'Unexpected source deployment'
+          files=cfg['files']
+          assert len(files)>=100, 'Incomplete snapshot manifest'
+          for name,expected in files.items():
+              assert name.startswith('/') and '..' not in pathlib.PurePosixPath(name).parts
+              target=pathlib.Path('site') / name.lstrip('/')
+              target.parent.mkdir(parents=True,exist_ok=True)
+              url=base + urllib.parse.quote(name,safe='/')
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'ACC-test-bootstrap/1'}),timeout=30) as reply:
+                  content=reply.read()
+              actual=hashlib.sha256(content).hexdigest()
+              if actual != expected:
+                  raise RuntimeError(f'Checksum mismatch: {name}; aborting before commit')
+              target.write_bytes(content)
+          print(f'Verified {len(files)} published files')
+          PY
+      - name: Verify the imported application and regression tests
+        run: |
+          test -f site/config.js
+          grep -q 'tehijaphavnemchizzbm.supabase.co' site/config.js
+          ! grep -qi 'service_role' site/config.js
+          find site -maxdepth 1 -name '*.js' -print0 | xargs -0 -n1 node --check
+          node --test site/tests/*.cjs
+      - name: Commit verified snapshot to the dedicated branch
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site
+          git diff --cached --quiet && exit 0
+          git commit -m 'chore(acc-test): import verified deployed application snapshot'
+          git push origin HEAD:deploy/acc-test
