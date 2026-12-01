@@ -60,11 +60,14 @@ function derive({live=[],manual=[],corrections=[],exclusions=[],registrations=[]
    return sides.has('A')&&sides.has('B');
  }));
  const completeRecent=verifiedWeeks.size===4;
- const requested=new Map(), explicitExcluded=new Map(), excluded=new Set(), documented=new Map();
+ const requested=new Map(), requestSide=new Map(), explicitExcluded=new Map(), excluded=new Set(), documented=new Map();
  const exclusionKeys=new Set();
  function addTo(map,id,date){if(!id||!recent.includes(date))return;if(!map.has(id))map.set(id,new Set());map.get(id).add(date)}
  for(const r of registrations){
-  if(['a','b','both'].includes(String(r.availability||'').toLowerCase()))addTo(requested,r.player_id,r.event_friday);
+  if(['a','b','both'].includes(String(r.availability||'').toLowerCase())){
+   addTo(requested,r.player_id,r.event_friday);
+   requestSide.set(r.player_id+'|'+r.event_friday,String(r.availability).toLowerCase());
+  }
  }
  // If a player appears in a saved roster, attendance is verified even when
  // registration records are missing (legacy migrations).
@@ -84,14 +87,24 @@ function derive({live=[],manual=[],corrections=[],exclusions=[],registrations=[]
   const obj=stats.get(p.id)||{selections:0,strongStarters:0,strongReserves:0};
   const opportunities=[...(requested.get(p.id)||[])].sort().reverse().slice(0,3).reverse();
   const attended=opportunities.filter(date=>(weeklyAssigned.get(date)||new Set()).has(p.id)).length;
-  const reliable=opportunities.filter(date=>verifiedWeeks.has(date)||explicitExcluded.get(p.id)?.has(date)|| (weeklyAssigned.get(date)||new Set()).has(p.id));
+  // A saved Team B lineup verifies B-only registrations even when the A lineup
+  // was never saved. For "both" availability, absence is verifiable only when
+  // BOTH sides are complete, otherwise the player may have joined the other side.
+  const reliable=opportunities.filter(date=>{
+   if(explicitExcluded.get(p.id)?.has(date)||(weeklyAssigned.get(date)||new Set()).has(p.id))return true;
+   const sides=new Set([...battles.values()].filter(r=>r.event_friday===date).map(r=>slotOf(r)));
+   const wanted=requestSide.get(p.id+'|'+date);
+   return wanted==='a'?sides.has('A'):wanted==='b'?sides.has('B'):sides.has('A')&&sides.has('B');
+  });
   const reliableAttended=reliable.filter(date=>(weeklyAssigned.get(date)||new Set()).has(p.id)).length;
   const missed=reliable.length-reliableAttended;
   const unknown=opportunities.length-reliable.length;
   // Include the current signup in the four-opportunity projection.
   const projectedCount=reliable.length+1;
   const target=Math.ceil(projectedCount*.75);
-  const shortfallIfSkipped=Math.max(0,target-reliableAttended);
+  // No documented miss means no accrued 3/4 recovery debt; new signups are
+  // not counted as "one missed" merely because the current battle has not run.
+  const shortfallIfSkipped=missed>0?Math.max(0,target-reliableAttended):0;
   const shortfallIfSelected=Math.max(0,target-reliableAttended-1);
   const dates=[...reliable].sort().reverse();
   let missStreak=0;for(const date of dates){if((weeklyAssigned.get(date)||new Set()).has(p.id))break;missStreak++}
