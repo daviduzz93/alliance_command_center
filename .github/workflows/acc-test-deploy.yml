@@ -5,7 +5,6 @@ on:
     branches: ["deploy/acc-test"]
     paths:
       - "site/**"
-      - ".github/workflows/acc-test-deploy.yml"
   workflow_dispatch:
 
 permissions:
@@ -21,7 +20,7 @@ jobs:
     environment: acc-test
     steps:
       - uses: actions/checkout@v4
-      - name: Guardrails: correct branch, TEST project, complete source
+      - name: "Guardrails: correct branch, TEST project, complete source"
         shell: bash
         run: |
           test "$GITHUB_REF_NAME" = 'deploy/acc-test'
