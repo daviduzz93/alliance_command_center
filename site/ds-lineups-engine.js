@@ -34,7 +34,7 @@ function rotationPriority(a,b,enabled=true){
  const risk=p=>Number(p.rotationAtRisk===true);
  const misses=p=>Math.max(0,Number(p.rotationKnownMisses)||0);
  const streak=p=>Math.max(0,Number(p.rotationMissStreak)||0);
- const pressure=p=>Math.max(0,Number(p.rotationDeficit)||0);
+ const pressure=p=>(p.rotationAtRisk===true||Number(p.rotationKnownMisses)>0||Number(p.activeExclusions)>0)?Math.max(0,Number(p.rotationDeficit)||0):0;
  const credit=p=>Math.max(0,Number(p.activeExclusions)||0);
  return risk(b)-risk(a) ||
   misses(b)-misses(a) ||
