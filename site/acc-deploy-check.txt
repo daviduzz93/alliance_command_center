@@ -1,0 +1,4 @@
+ACC TEST deployment pipeline verification
+Source: GitHub branch deploy/acc-test
+Date: 2026-12-01
+No application behavior changes.
