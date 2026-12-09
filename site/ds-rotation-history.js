@@ -46,7 +46,7 @@ function derive({live=[],manual=[],corrections=[],exclusions=[],registrations=[]
  }
  for(const [id,role] of recentAssignment){
   const statsForPlayer=stats.get(id);
-  if(statsForPlayer)statsForPlayer.lastDsRole=role==='starters'?'starter':role==='reserves'?'reserve':role==='starter'?'starter':'reserve';
+  if(statsForPlayer)statsForPlayer.lastDsRole=role.kind==='starters'?'starter':'reserve';
  }
  // Four most recent *registered* DS opportunities, not four calendar weeks.
  // Consider only the last 30 days for historical priority; absences without
