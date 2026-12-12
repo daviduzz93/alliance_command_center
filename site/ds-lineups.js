@@ -11,6 +11,104 @@ const translations={
 };
 let getContext=()=>({}),getClient=()=>null,request=0,loaded=[],loadedAllianceId='',groups=new Map(),savedGroups=new Map(),week='',schedule=null,locked=false,persistAvailable=false,savedDraft=null,generated=null,busy=false;
 const officer=c=>Boolean(c?.allianceId&&['R4','R5'].includes(c?.rank));
+
+// Keep live sign-ups separate from the editor's last reviewed snapshot.
+let signupReviewed=null,signupPending=null,signupFailed=false,signupSeq=0;
+const signupStates=rows=>new Map((rows||[]).filter(r=>r.player_id).map(r=>[r.player_id,r.availability||'none']));
+const signupChoice=(snapshot,id)=>snapshot?.get(id)||'none';
+function signupChanges(before,after){
+ return [...new Set([...before.keys(),...after.keys()])].filter(id=>signupChoice(before,id)!==signupChoice(after,id));
+}
+const SIGNUP_WORDS={
+ it:['Iscrizioni aggiornate. Le tue scelte e la tattica sono rimaste intatte.','Aggiorna disponibilità','Verifica questi giocatori prima di confermare. Correggi la squadra se non sono più disponibili.','Non iscritto','Entrambi','Non posso verificare le iscrizioni. Riprova prima di confermare.','Riprova','Non disponibile per questo Team'],
+ en:['Sign-ups changed. Your selections and tactics are still intact.','Apply updated availability','Review these players before confirming. Update the team if they are no longer available.','Not signed up','Both','Sign-ups could not be verified. Retry before confirming.','Retry','Unavailable for this team'],
+ fr:['Les inscriptions ont changé. Vos choix et votre tactique sont conservés.','Actualiser les disponibilités','Vérifiez ces joueurs avant de confirmer. Modifiez l’équipe s’ils ne sont plus disponibles.','Non inscrit','Les deux','Impossible de vérifier les inscriptions. Réessayez avant de confirmer.','Réessayer','Indisponible pour cette équipe'],
+ es:['Han cambiado las inscripciones. Se conservan tus selecciones y tu táctica.','Actualizar disponibilidad','Revisa estos jugadores antes de confirmar. Corrige el equipo si ya no están disponibles.','No inscrito','Ambos','No se han podido verificar las inscripciones. Reinténtalo antes de confirmar.','Reintentar','No disponible para este equipo'],
+ de:['Anmeldungen wurden geändert. Deine Auswahl und Taktik bleiben erhalten.','Verfügbarkeit aktualisieren','Prüfe diese Spieler vor der Bestätigung. Passe das Team an, wenn sie nicht mehr verfügbar sind.','Nicht angemeldet','Beide','Anmeldungen konnten nicht geprüft werden. Versuche es vor der Bestätigung erneut.','Erneut versuchen','Für dieses Team nicht verfügbar']
+};
+function signupWords(){return SIGNUP_WORDS[(getContext()?.lang||'it').slice(0,2)]||SIGNUP_WORDS.it}
+function signupLabel(choice){return ['a','b'].includes(choice)?'Team '+choice.toUpperCase():signupWords()[choice==='both'?4:3]}
+function signupName(id){return allRoster.find(p=>p.id===id)?.game_name||id}
+function signupEligible(id,side){const p=loaded.find(p=>p.id===id);return Boolean(p&&[side,'both'].includes(p.availability))}
+function signupInvalid(side,ids){
+ const event=generated?.result?.events?.[side];
+ const raw=ids||[...(simplePicks[side]?.keys()||[]),...(event?.starters||[]).map(p=>p.id),...(event?.reserves||[]).map(p=>p.id)];
+ return [...new Set(raw)].filter(id=>!signupEligible(id,side));
+}
+function renderSignupNotice(){
+ const content=$('ds-simple-content');if(!content?.parentNode)return;
+ let box=$('ds-lineups-signup-notice');
+ if(!box){box=document.createElement('section');box.id='ds-lineups-signup-notice';box.className='ds-lab-postclose-notice';box.setAttribute('aria-live','polite');content.before(box)}
+ const changes=signupReviewed&&signupPending?signupChanges(signupReviewed,signupPending):[];
+ const invalid=signupReviewed?['a','b'].flatMap(side=>signupInvalid(side).map(id=>[side,id])):[];
+ const visible=officer(getContext())&&(signupFailed||changes.length||invalid.length);
+ box.hidden=!visible;
+ if(!visible){box.replaceChildren();return}
+ const w=signupWords();
+ box.replaceChildren();
+ if(changes.length){
+  box.append(textNode('strong',w[0]));
+  const list=document.createElement('ul');
+  for(const id of changes)list.append(textNode('li',signupName(id)+' · '+signupLabel(signupChoice(signupReviewed,id))+' → '+signupLabel(signupChoice(signupPending,id))));
+  box.append(list);
+  const review=textNode('button',w[1],'secondary');review.type='button';review.onclick=reviewSignups;box.append(review);
+ }
+ if(signupFailed){
+  box.append(textNode('p',w[5]));
+  const retry=textNode('button',w[6],'secondary');retry.type='button';retry.onclick=()=>void readSignups({report:true});box.append(retry);
+ }
+ if(invalid.length){
+  box.append(textNode('p',w[2]));
+  const list=document.createElement('ul');
+  for(const [side,id] of invalid)list.append(textNode('li','Team '+side.toUpperCase()+' · '+signupName(id)));
+  box.append(list);
+  for(const side of ['a','b'].filter(s=>invalid.some(([x])=>x===s))){
+   const b=textNode('button','Team '+side.toUpperCase(),'secondary');b.type='button';b.onclick=()=>labOpenTab('team',side);box.append(b);
+  }
+ }
+}
+function reviewSignups(){
+ if(!signupPending||!sameIdentity({allianceId:loadedAllianceId,week}))return;
+ signupReviewed=signupPending;signupPending=null;signupFailed=false;
+ manualRosterFallback=signupReviewed.size===0;
+ const manual=postCloseManual()||manualRosterFallback;
+ loaded=allRoster.filter(p=>manual||['a','b','both'].includes(signupChoice(signupReviewed,p.id)))
+   .map(p=>({...p,availability:manual?'both':signupChoice(signupReviewed,p.id)}));
+ const manualSelections=new Map();
+ for(const side of ['a','b'])for(const kind of ['starters','reserves']){
+  const id='ds-manual-'+side+'-'+kind, field=$(id);
+  if(field)manualSelections.set(id,new Set([...field.selectedOptions].map(o=>o.value)));
+ }
+ renderRows(manualSelections);simpleRender();setSaveButtons();
+}
+async function readSignups({report=false}={}){
+ const identity=saveIdentity(),client=getClient(),token=++signupSeq,loadToken=request;
+ if(!client||!signupReviewed||!sameIdentity(identity)||identity.week!==getWeek())return false;
+ try{
+  const {data,error}=await client.from('acc_ds_registrations').select('player_id,availability')
+   .eq('alliance_id',identity.allianceId).eq('event_friday',identity.week);
+  if(token!==signupSeq||loadToken!==request||!sameIdentity(identity)||identity.week!==getWeek())return false;
+  if(error)throw error;
+  const current=signupStates(data);
+  const changed=signupChanges(signupReviewed,current).length>0;
+  // Do not touch the editor or build new DOM if the pending list did not change.
+  const redraw=signupFailed||Boolean(signupPending)!==changed||(changed&&signupChanges(signupPending||signupReviewed,current).length>0);
+  signupPending=changed?current:null;signupFailed=false;
+  if(redraw)renderSignupNotice();
+  return !changed;
+ }catch(error){
+  if(token===signupSeq&&loadToken===request&&sameIdentity(identity)&&report){signupFailed=true;renderSignupNotice();setSimpleStatus(signupWords()[5]);}
+  return false;
+ }
+}
+async function signupsPermitConfirmation(side,ids){
+ if(!await readSignups({report:true}))return false;
+ if(signupInvalid(side,ids).length){
+  renderSignupNotice();setSimpleStatus(signupWords()[2]);return false;
+ }
+ return true;
+}
+
 const lineupTranslations={"it": {"confirm": "Confermare definitivamente la formazione Team {slot}? Il piano iniziale, i titolari e le riserve saranno congelati.", "button": "Conferma formazione Team {slot}", "success": "Formazione Team {slot} registrata nello storico.", "failure": "Conferma non disponibile.", "needTactics": "Prepara prima le tre fasi tattiche nel Laboratorio."}, "en": {"confirm": "Finalize Team {slot} lineup? The initial plan, starters and reserves will be locked.", "button": "Finalize Team {slot} lineup", "success": "Team {slot} lineup saved to history.", "failure": "Finalization unavailable.", "needTactics": "Prepare all three tactical phases in the Lab first."}, "fr": {"confirm": "Confirmer définitivement l’équipe {slot} ? Le plan initial, les titulaires et les réservistes seront verrouillés.", "button": "Confirmer l’équipe {slot}", "success": "Équipe {slot} enregistrée dans l’historique.", "failure": "Confirmation indisponible.", "needTactics": "Préparez d’abord les trois phases tactiques dans l’atelier."}, "es": {"confirm": "¿Confirmar definitivamente la formación del equipo {slot}? El plan inicial, los titulares y los reservas quedarán bloqueados.", "button": "Confirmar formación del equipo {slot}", "success": "Formación del equipo {slot} guardada en el historial.", "failure": "Confirmación no disponible.", "needTactics": "Prepara primero las tres fases tácticas en el laboratorio."}, "de": {"confirm": "Aufstellung für Team {slot} endgültig bestätigen? Startplan, Stammspieler und Reserven werden gesperrt.", "button": "Aufstellung Team {slot} bestätigen", "success": "Team {slot} im Verlauf gespeichert.", "failure": "Bestätigung nicht verfügbar.", "needTactics": "Bereite zuerst alle drei Taktikphasen im Labor vor."}};
 const lineupText=(key,vars={})=>{const lang=(document.documentElement.lang||"it").slice(0,2);let value=(lineupTranslations[lang]||lineupTranslations.it)[key]||lineupTranslations.it[key]||key;for(const [k,v] of Object.entries(vars))value=value.replaceAll("{"+k+"}",String(v));return value;};
 
@@ -63,7 +161,7 @@ return {schema:'ACC_BATTLE_PLAN_V1',starters:event.starters.map(person),reserves
 async function fetchBattleArchive(){const identity=saveIdentity();if(!identity.allianceId||!officer(getContext()))return;archiveBusy=true;try{const {data,error}=await getClient().from('acc_ds_battle_plans').select('alliance_id,event_friday,team,plan,revision,updated_at').eq('alliance_id',identity.allianceId).order('event_friday',{ascending:false}).order('team',{ascending:true});if(error)throw error;if(getContext()?.allianceId!==identity.allianceId)return;battleArchive=data||[];archiveLoadedFor=identity.allianceId;// A list refresh must NEVER advance the revision of an open, possibly stale editor.
 const revisionIdentity=identity.allianceId+'|'+identity.week;
 if(battleRevisionIdentity!==revisionIdentity){battleRevisions={a:0,b:0};for(const row of battleArchive.filter(r=>r.event_friday===week))battleRevisions[row.team]=Number(row.revision)||0;battleRevisionIdentity=revisionIdentity}}catch(error){console.warn('Battle archive load error',error);setSimpleStatus(al('failed')+': '+(error.message||error))}finally{archiveBusy=false;simpleRender()}}
-async function saveBattlePlan(side){if(!simpleAllowed()||!battleCanEdit(week,side)||archiveBusy)return;archiveBusy=true;setSimpleStatus(al('saving'));try{const plan=battleSnapshot(side);const expected=battleRevisions[side]||0;
+async function saveBattlePlan(side){if(!simpleAllowed()||!battleCanEdit(week,side)||archiveBusy)return;archiveBusy=true;setSimpleStatus(al('saving'));try{const team=generated?.result?.events?.[side];if(!team||!await signupsPermitConfirmation(side,[...team.starters,...team.reserves].map(p=>p.id)))return;const plan=battleSnapshot(side);const expected=battleRevisions[side]||0;
 // Show a meaningful stale-editor warning before calling the revision-checked RPC.
 const latest=await getClient().from('acc_ds_battle_plans').select('revision').eq('alliance_id',loadedAllianceId).eq('event_friday',week).eq('team',side);
 if(latest.error)throw latest.error;
@@ -289,7 +387,7 @@ function renderLabHome(host){
  const archive=labLabelIcon(textNode('button',''),'archive',labText('archive')+' · '+labText('archiveHint'));archive.type='button';archive.className='ds-lab-archive-shortcut';archive.onclick=()=>labOpenTab('archive');host.append(archive);
 }
 
-function simpleRender(){const rootNode=$('ds-simple-content');if(!rootNode)return;const weekSummary=$('ds-lab-week-summary');if(weekSummary)weekSummary.textContent=week||'Prepara i piani di Team A e Team B';rootNode.replaceChildren();const nav=$('ds-simple-planner');if(!nav)return;const chatWrap=$('ds-chat-presets-wrap');if(chatWrap){const visible=simpleTab==='preview'&&Boolean(simpleConfirmed[simpleSide])&&Boolean(generated?.result?.complete)&&officer(getContext());chatWrap.classList.toggle('hidden',!visible);if(!visible)chatWrap.open=false;const language=(getContext()?.lang||'it').slice(0,2);const titles={it:'Messaggi salvati · Chat alleanza',en:'Saved messages · Alliance chat',fr:'Messages enregistrés · Chat alliance',es:'Mensajes guardados · Chat alianza',de:'Gespeicherte Nachrichten · Allianz-Chat'};const summary=$('ds-chat-presets-summary');if(summary)labLabelIcon(summary,'chat',titles[language]||titles.it);}
+function simpleRender(){const rootNode=$('ds-simple-content');if(!rootNode)return;const weekSummary=$('ds-lab-week-summary');if(weekSummary)weekSummary.textContent=week||'Prepara i piani di Team A e Team B';rootNode.replaceChildren();renderSignupNotice();const nav=$('ds-simple-planner');if(!nav)return;const chatWrap=$('ds-chat-presets-wrap');if(chatWrap){const visible=simpleTab==='preview'&&Boolean(simpleConfirmed[simpleSide])&&Boolean(generated?.result?.complete)&&officer(getContext());chatWrap.classList.toggle('hidden',!visible);if(!visible)chatWrap.open=false;const language=(getContext()?.lang||'it').slice(0,2);const titles={it:'Messaggi salvati · Chat alleanza',en:'Saved messages · Alliance chat',fr:'Messages enregistrés · Chat alliance',es:'Mensajes guardados · Chat alianza',de:'Gespeicherte Nachrichten · Allianz-Chat'};const summary=$('ds-chat-presets-summary');if(summary)labLabelIcon(summary,'chat',titles[language]||titles.it);}
  nav.classList.toggle('hidden',!officer(getContext()));if(!officer(getContext()))return;
  nav.querySelectorAll('[data-simple-tab]').forEach(b=>{const code=b.dataset.simpleTab;labLabelIcon(b,code,labText(code));b.classList.toggle('active',code===simpleTab);b.setAttribute('aria-current',String(code===simpleTab))});
  if(simpleTab==='home'){renderLabHome(rootNode);return}
@@ -369,9 +467,11 @@ async function confirmSimpleLineup(side){
  const picks=[...(simplePicks[side]||new Map())];
  const lineup={starters:picks.filter(([,role])=>role==='starter').map(([id])=>id),reserves:picks.filter(([,role])=>role==='reserve').map(([id])=>id)};
  if(!lineup.starters.length){setSimpleStatus(words[4]);return;}
- if(!window.confirm(words[1].replace('{team}',side.toUpperCase()).replace('{date}',identity.week)))return;
- confirmingLineup=true;simpleRender();
+ confirmingLineup=true;
  try{
+  if(!await signupsPermitConfirmation(side,[...lineup.starters,...lineup.reserves])||!sameIdentity(identity))return;
+  if(!window.confirm(words[1].replace('{team}',side.toUpperCase()).replace('{date}',identity.week)))return;
+  simpleRender();
   const result=await getClient().from('acc_ds_confirmed_lineups').upsert({alliance_id:identity.allianceId,event_friday:identity.week,team:side,lineup},{onConflict:'alliance_id,event_friday,team'}).select('team').single();
   if(result.error||result.data?.team!==side)throw result.error||new Error('Missing confirmation');
   if(sameIdentity(identity))setSimpleStatus(words[2]);
@@ -381,7 +481,7 @@ async function confirmSimpleLineup(side){
 function simpleRenderTeam(host){
  labBack(host,'home');labHero(host,1,labText('team'),labText('pick'));
 
- const chosen=simplePicks[simpleSide];const players=loaded.filter(p=>p.availability===simpleSide||p.availability==='both');
+ const chosen=simplePicks[simpleSide];const available=loaded.filter(p=>p.availability===simpleSide||p.availability==='both');const availableIds=new Set(available.map(p=>p.id));const players=[...available,...allRoster.filter(p=>chosen.has(p.id)&&!availableIds.has(p.id))];
  if(generated?.result?.events?.[simpleSide]&&!simpleInitialized.has(simpleSide)){for(const p of generated.result.events[simpleSide].starters)chosen.set(p.id,'starter');for(const p of generated.result.events[simpleSide].reserves)chosen.set(p.id,'reserve');simpleInitialized.add(simpleSide)}
  const counts={starter:0,reserve:0};for(const role of chosen.values())if(counts[role]!==undefined)counts[role]++;
  const stats=document.createElement('div');stats.className='ds-lab-stats';stats.append(labStat(labText('starters'),counts.starter,20),labStat(labText('reserves'),counts.reserve,10),labStat(lp('unassigned'),players.length-counts.starter-counts.reserve));host.append(stats);
@@ -501,7 +601,7 @@ function simpleRenderTeam(host){
  const matches=(card)=>card.dataset.playerName?.includes(labSearch.trim().toLocaleLowerCase())&&(labRosterFilter==='all'||card.dataset.role===labRosterFilter);
  const searchBox=document.createElement('label');searchBox.className='ds-lab-search';const search=document.createElement('input');search.type='search';search.autocomplete='off';search.placeholder=labText('search');search.setAttribute('aria-label',labText('search'));search.value=labSearch;
  search.oninput=()=>{labSearch=search.value;const list=host.querySelector('.ds-simple-grid');if(!list)return;let shown=0;for(const card of list.children){const visible=matches(card);card.hidden=!visible;if(visible)shown++}const empty=host.querySelector('.ds-lab-no-results');if(empty)empty.hidden=shown>0};searchBox.append(search);host.append(searchBox);
- const grid=document.createElement('div');grid.className='ds-simple-grid';for(const p of [...players].sort((a,b)=>(Number(b.t1_power)||0)-(Number(a.t1_power)||0)||a.game_name.localeCompare(b.game_name))){const card=document.createElement('div');card.className='ds-simple-person';card.dataset.playerName=String(p.game_name||'').toLocaleLowerCase();card.dataset.role=chosen.get(p.id)||'none';card.hidden=!matches(card);const details=document.createElement('div');details.className='ds-lab-person-details';details.append(textNode('strong',p.game_name),textNode('small',`T1 ${Number(p.t1_power)>0?new Intl.NumberFormat(getContext()?.lang||'it').format(Number(p.t1_power)):'—'}`));card.append(details);const actions=document.createElement('div');actions.className='ds-simple-roles';for(const [role,label] of [['none',st('none')],['starter',st('starter')],['reserve',st('reserve')]]){const b=textNode('button',label);b.type='button';b.className=(chosen.get(p.id)||'none')===role?'active':'';b.disabled=!simpleAllowed()||(role!=='none'&&simplePicks[simpleSide==='a'?'b':'a'].has(p.id));b.onclick=()=>{if(role==='none')chosen.delete(p.id);else{const limit=role==='starter'?20:10;const count=[...chosen.values()].filter(x=>x===role).length;if(chosen.get(p.id)!==role&&count>=limit){setSimpleStatus(st('missing'));return}chosen.set(p.id,role)}setSimpleStatus('');card.dataset.role=chosen.get(p.id)||'none';actions.querySelectorAll('button').forEach((button,i)=>{button.classList.toggle('active',['none','starter','reserve'][i]===card.dataset.role)});refreshRosterUI()};actions.append(b)}card.append(actions);grid.append(card)}host.append(grid);const noResults=textNode('p',labText('emptySearch'),'muted ds-lab-no-results');noResults.hidden=[...grid.children].some(c=>!c.hidden);host.append(noResults); const footer=document.createElement('div');footer.className='ds-lineups-controls ds-step-footer';
+ const grid=document.createElement('div');grid.className='ds-simple-grid';for(const p of [...players].sort((a,b)=>(Number(b.t1_power)||0)-(Number(a.t1_power)||0)||a.game_name.localeCompare(b.game_name))){const card=document.createElement('div');card.className='ds-simple-person';card.dataset.playerName=String(p.game_name||'').toLocaleLowerCase();card.dataset.role=chosen.get(p.id)||'none';card.hidden=!matches(card);const details=document.createElement('div');details.className='ds-lab-person-details';details.append(textNode('strong',p.game_name),textNode('small',`T1 ${Number(p.t1_power)>0?new Intl.NumberFormat(getContext()?.lang||'it').format(Number(p.t1_power)):'—'}`));if(!availableIds.has(p.id))details.append(textNode('small',signupWords()[7],'muted'));card.append(details);const actions=document.createElement('div');actions.className='ds-simple-roles';for(const [role,label] of [['none',st('none')],['starter',st('starter')],['reserve',st('reserve')]]){const b=textNode('button',label);b.type='button';b.className=(chosen.get(p.id)||'none')===role?'active':'';b.disabled=!simpleAllowed()||(role!=='none'&&(!availableIds.has(p.id)||simplePicks[simpleSide==='a'?'b':'a'].has(p.id)));b.onclick=()=>{if(role==='none')chosen.delete(p.id);else{const limit=role==='starter'?20:10;const count=[...chosen.values()].filter(x=>x===role).length;if(chosen.get(p.id)!==role&&count>=limit){setSimpleStatus(st('missing'));return}chosen.set(p.id,role)}setSimpleStatus('');card.dataset.role=chosen.get(p.id)||'none';actions.querySelectorAll('button').forEach((button,i)=>{button.classList.toggle('active',['none','starter','reserve'][i]===card.dataset.role)});refreshRosterUI();renderSignupNotice()};actions.append(b)}card.append(actions);grid.append(card)}host.append(grid);const noResults=textNode('p',labText('emptySearch'),'muted ds-lab-no-results');noResults.hidden=[...grid.children].some(c=>!c.hidden);host.append(noResults); const footer=document.createElement('div');footer.className='ds-lineups-controls ds-step-footer';
  const clearButton=textNode('button',clearSelectionText('button'));
  clearButton.type='button';clearButton.className='secondary';
  clearButton.disabled=!simpleAllowed()||busy||!chosen.size;
@@ -795,7 +895,7 @@ function generateTactical(){if(!officer(getContext())||!generated?.result?.compl
 
 const tr=k=>(translations[getContext()?.lang]||translations.it)[k]||translations.it[k]||k;
 function msg(s='',error=false){const el=$('ds-lineups-msg');if(el){el.textContent=s;el.classList.toggle('error',error)}}
-function clear(){archiveSelected=null;archiveLoadedFor='';battleArchive=[];battleRevisions={a:0,b:0};battleRevisionIdentity='';simplePicks={a:new Map(),b:new Map()};simpleInitialized.clear();simpleTab="home";simpleFinalEnabled={a:false,b:false};simpleConfirmed={a:false,b:false};resetTactical();tacticalPreferences.clear();loaded=[];allRoster=[];loadedAllianceId='';groups.clear();savedGroups.clear();rotationStats.clear();previousExclusions.clear();rotationHistoryAvailable=false;manualRosterFallback=false;week='';schedule=null;locked=false;persistAvailable=false;savedDraft=null;generated=null;const persist=$('ds-lineups-persist');if(persist)persist.textContent='';setSaveButtons();$('ds-lineups-output')?.replaceChildren();$('ds-manual-editor')?.classList.add('hidden');$('ds-lineups-classifications')?.replaceChildren();$('ds-lineups-editor')?.classList.add('hidden');if($('ds-lineups-generate'))$('ds-lineups-generate').disabled=true;if($('ds-lineups-week'))$('ds-lineups-week').textContent=''}
+function clear(){signupSeq++;signupReviewed=null;signupPending=null;signupFailed=false;renderSignupNotice();archiveSelected=null;archiveLoadedFor='';battleArchive=[];battleRevisions={a:0,b:0};battleRevisionIdentity='';simplePicks={a:new Map(),b:new Map()};simpleInitialized.clear();simpleTab="home";simpleFinalEnabled={a:false,b:false};simpleConfirmed={a:false,b:false};resetTactical();tacticalPreferences.clear();loaded=[];allRoster=[];loadedAllianceId='';groups.clear();savedGroups.clear();rotationStats.clear();previousExclusions.clear();rotationHistoryAvailable=false;manualRosterFallback=false;week='';schedule=null;locked=false;persistAvailable=false;savedDraft=null;generated=null;const persist=$('ds-lineups-persist');if(persist)persist.textContent='';setSaveButtons();$('ds-lineups-output')?.replaceChildren();$('ds-manual-editor')?.classList.add('hidden');$('ds-lineups-classifications')?.replaceChildren();$('ds-lineups-editor')?.classList.add('hidden');if($('ds-lineups-generate'))$('ds-lineups-generate').disabled=true;if($('ds-lineups-week'))$('ds-lineups-week').textContent=''}
 function setSaveButtons(){const a=$('ds-lineups-save-groups'),b=$('ds-lineups-save-draft');if(a)a.disabled=busy||!persistAvailable||!loaded.length||!officer(getContext());if(b)b.disabled=busy||!persistAvailable||!generated||!officer(getContext())||locked;}
 function persistenceMessage(text){const el=$('ds-lineups-persist');if(el)el.textContent=text;}
 function missingSchema(e){return ['42P01','PGRST205','PGRST116'].includes(e?.code)||/relation .*does not exist|could not find the table/i.test(e?.message||'')}
@@ -833,7 +933,7 @@ async function load(){const ctx=getContext();if(!officer(ctx)||!ctx.allianceId){
  schedule=time.data?.[0]||{slot_a_time:'09:00:00',slot_b_time:'18:00:00',server_utc_offset_minutes:-120};locked=!!locks.data?.length;
  if(!schedule){msg(tr('missing'),true);return}
  allRoster=players.data||[];
- const picks=new Map((regs.data||[]).map(r=>[r.player_id,r.availability]));
+ const picks=signupStates(regs.data);signupReviewed=picks;signupPending=null;signupFailed=false;
  manualRosterFallback=picks.size===0;
  // After sign-up closure, a tactical plan can be prepared from the complete
  // membership roster without reopening or modifying registration data.
@@ -860,8 +960,8 @@ async function load(){const ctx=getContext();if(!officer(ctx)||!ctx.allianceId){
  msg((locked?tr('closed')+' ':'')+tr('ready')+loaded.length+(loaded.length?'. '+tr('refresh'):''),!loaded.length);
  }catch(e){if(token===request){clear();console.warn('DS lineups load failed',e);msg(tr('failed'),true)}}
 }
-function renderRows(){simpleRender();const container=$('ds-lineups-classifications');if(!container)return;container.replaceChildren();$('ds-lineups-editor').classList.toggle('hidden',!schedule);
- $('ds-lineups-generate').disabled=!loaded.length;renderManualEditor(true);
+function renderRows(manualSelections=null){simpleRender();const container=$('ds-lineups-classifications');if(!container)return;container.replaceChildren();$('ds-lineups-editor').classList.toggle('hidden',!schedule);
+ $('ds-lineups-generate').disabled=!loaded.length;renderManualEditor(true,manualSelections);
  $('ds-lineups-week').textContent=week+(schedule?` · A ${'09:00'} / B ${'18:00'} (${root.ACCDS?.calendar.utcOffset(Number(schedule.server_utc_offset_minutes))||''})`:'');
  if(!loaded.length)return;
  for(const p of loaded){const row=document.createElement('div');row.className='ds-lineups-player';const name=document.createElement('div');const title=document.createElement('strong');title.textContent=p.game_name;const info=document.createElement('small');info.className='muted';info.textContent=` · ${p.availability.toUpperCase()} · T1 ${Number(p.t1_power)>0?new Intl.NumberFormat(getContext()?.lang||'it').format(Number(p.t1_power)):tr('unknown')}`;name.append(title,info);
@@ -882,7 +982,7 @@ const manualTranslations={
 function manualText(key,vars={}){const lang=(getContext()?.lang||document.documentElement.lang||'it').slice(0,2);let value=(manualTranslations[lang]||manualTranslations.it)[key]||manualTranslations.it[key]||key;for(const [k,v] of Object.entries(vars))value=value.replaceAll('{'+k+'}',String(v));return value;}
 function textNode(tag,text,className){const el=document.createElement(tag);el.textContent=text;if(className)el.className=className;return el}
 function manualMode(){return document.querySelector('input[name="ds-compose-mode"]:checked')?.value==='manual'}
-function renderManualEditor(empty=false){
+function renderManualEditor(empty=false,retained=null){
  const clearBtn=$('ds-manual-clear');if(clearBtn)clearBtn.textContent=clearSelectionText('button');
  const box=$('ds-manual-editor'),fields=$('ds-manual-fields');if(!box||!fields)return;
  box.classList.toggle('hidden',!loaded.length||!officer(getContext()));fields.replaceChildren();
@@ -892,9 +992,11 @@ function renderManualEditor(empty=false){
    const section=document.createElement('div');section.className='ds-manual-field';
    const label=document.createElement('label');label.textContent=manualText('team')+' '+side.toUpperCase()+' · '+tr(kind)+' ('+(kind==='starters'?20:10)+')';
    const select=document.createElement('select');select.id='ds-manual-'+side+'-'+kind;select.multiple=true;select.size=9;
-   const ids=new Set(empty?[]:(selected?.[side]?.[kind]||[]).map(p=>p.id));
-   for(const person of loaded.filter(x=>x.availability===side||x.availability==='both').sort((a,b)=>String(a.game_name||'').localeCompare(String(b.game_name||'')))){
-     const option=new Option(person.game_name||person.name||person.id,person.id,false,ids.has(person.id));select.add(option);
+   const ids=retained?.get(select.id)||new Set(empty?[]:(selected?.[side]?.[kind]||[]).map(p=>p.id));
+   const allowed=loaded.filter(x=>x.availability===side||x.availability==='both');const allowedIds=new Set(allowed.map(p=>p.id));
+   const roster=[...allowed,...(retained?allRoster.filter(p=>ids.has(p.id)&&!allowedIds.has(p.id)):[])];
+   for(const person of roster.sort((a,b)=>String(a.game_name||'').localeCompare(String(b.game_name||'')))){
+     const option=new Option((person.game_name||person.name||person.id)+(allowedIds.has(person.id)?'':' · '+signupWords()[7]),person.id,false,ids.has(person.id));select.add(option);
    }
    label.append(select);section.append(label);fields.append(section);
  }
@@ -959,6 +1061,7 @@ async function finalizeSlot(slot){
  const initial=root.ACCDSSharedBridge.normalizePlan({phases:Object.fromEntries(root.ACCDSSharedBridge.PHASES.map(phase=>[phase,plan.phases[phase].map(row=>({playerId:row.playerId,building:row.building}))]))});
  const fingerprint=await root.ACCDSFinalRoster.fingerprint(initial);
  if(!sameIdentity(identity))throw Error('Alliance or DS week changed');
+ if(!await signupsPermitConfirmation(slot.toLowerCase(),[...team.starters,...team.reserves].map(p=>p.id))||!sameIdentity(identity))return false;
  if(!root.confirm(lineupText('confirm',{slot})))return false;
  const receipt=await root.ACCDSFinalRoster.createAndFinalize(client,{identity:{...identity,event:slot},plan:initial,fingerprint,roster});
  if(!sameIdentity(identity))throw Error('Context changed; reload history');
@@ -1013,32 +1116,10 @@ document.addEventListener('acc:ds-registrations-updated',event=>{
  const ctx=getContext(),detail=event.detail||{};
  if(detail.allianceId&&detail.allianceId!==ctx?.allianceId)return;
  if(detail.week&&detail.week!==getWeek())return;
- // Refresh registrations without clearing the entire interactive editor;
- // loading itself handles stale responses and existing selections.
  if(!loadedAllianceId||loadedAllianceId!==ctx?.allianceId||week!==getWeek()){
-   ensureLoaded();return;
+  ensureLoaded();return;
  }
- const source=getClient();if(!source)return;
- source.from('acc_ds_registrations').select('player_id,availability')
-  .eq('alliance_id',ctx.allianceId).eq('event_friday',week)
-  .then(({data,error})=>{
-   if(error||getContext()?.allianceId!==ctx.allianceId||week!==getWeek())return;
-   const choices=new Map((data||[]).map(r=>[r.player_id,r.availability]));
-   const existing=new Map(loaded.map(p=>[p.id,p.availability]));
-   const changed=(data||[]).length!==existing.size||[...choices].some(([id,v])=>existing.get(id)!==v);
-   if(changed){
-     // Availability changed: refresh roster, preserving picks whenever possible.
-     const oldPicks={a:new Map(simplePicks.a),b:new Map(simplePicks.b)};
-     load().then(()=>{
-       if(getContext()?.allianceId!==ctx.allianceId||week!==getWeek())return;
-       for(const team of ['a','b']){
-         const allowed=new Set(loaded.filter(p=>p.availability===team||p.availability==='both').map(p=>p.id));
-         simplePicks[team]=new Map([...oldPicks[team]].filter(([id])=>allowed.has(id)));
-       }
-       simpleRender();
-     });
-   }
-  });
+ if(signupReviewed)void readSignups();
 });
 root.ACCLineups={init,open,reset,translate,load,ensureLoaded,refreshStrategies:translateTactical};
 })(typeof window!=='undefined'?window:globalThis);
