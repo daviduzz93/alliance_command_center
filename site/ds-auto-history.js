@@ -35,14 +35,23 @@ function project({records=[],plans=[],registrations=[],exclusions=[],pendingLink
    rec.final_roster.eligible=[...new Set([...roster.starters,...roster.reserves,...eligible])];
   }
   if(teams.has('A')&&teams.has('B')){
-   const assigned=new Set([...teams.values()].flatMap(x=>[...x.starters,...x.reserves].map(canonical)));
+   const assigned=new Set([...teams.keys()].flatMap(slot=>{const x=byKey.get(key(date,slot))?.final_roster;return [...ids(x?.starters),...ids(x?.reserves)].map(canonical)}));
    for(const id of new Set(signups.map(x=>x.player_id))){if(id&&!assigned.has(canonical(id)))calculated.push({event_friday:date,player_id:id,derived:true})}
   }
  }
- const assignedByDate=new Map();for(const [date,teams] of weekPlans){assignedByDate.set(date,new Set([...teams.values()].flatMap(x=>[...x.starters,...x.reserves].map(canonical))))}
+ const assignedByDate=new Map();for(const [date,teams] of weekPlans){assignedByDate.set(date,new Set([...teams.keys()].flatMap(slot=>{const x=byKey.get(key(date,slot))?.final_roster;return [...ids(x?.starters),...ids(x?.reserves)].map(canonical)})))}
  const ex=new Map();for(const x of exclusions){if(!x.event_friday||!x.player_id)continue; if(assignedByDate.get(x.event_friday)?.has(canonical(x.player_id)))continue;ex.set(key(x.event_friday,x.player_id),x)}
  for(const x of calculated)ex.set(key(x.event_friday,x.player_id),x);
  return {records:[...byKey.values()].sort((a,b)=>b.event_friday.localeCompare(a.event_friday)||a.slot.localeCompare(b.slot)),exclusions:[...ex.values()],derivedExclusions:calculated};
 }
-const api={project,ids};root.ACCDSAutoHistory=api;if(typeof module==='object'&&module.exports)module.exports=api;
+// Explicitly confirmed rosters override tactical-only rosters; final reports still win in project().
+function mergeLineups(plans=[], confirmed=[]){
+ const all=new Map(plans.map(p=>[key(p.event_friday,p.team),p]));
+ for(const r of confirmed){
+  if(!['a','b'].includes(r.team)||!Array.isArray(r.lineup?.starters)||!r.lineup.starters.length||!Array.isArray(r.lineup?.reserves))continue;
+  all.set(key(r.event_friday,r.team),{event_friday:r.event_friday,team:r.team,plan:r.lineup});
+ }
+ return [...all.values()];
+}
+const api={project,ids,mergeLineups};root.ACCDSAutoHistory=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

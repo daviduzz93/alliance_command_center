@@ -192,11 +192,11 @@ let labAssignmentSearch='';
 
 // v5.33: automatic lineups are only a recommendation; official rosters remain manually confirmable.
 const algorithmWords={
- it:{title:'Criteri algoritmo',hint:'Personalizza il suggerimento automatico, senza cambiare le formazioni salvate.',mode:'Priorità',balanced:'Equilibrio Team A/B',competitive:'Competitività T1',rotation:'Rotazione equa',exclude:'Priorità a chi è sotto 3 DS su 4 e agli esclusi recenti',strong:'Obiettivi convocati: Nucleo 10%, Forti 25%, Rotazione 65%; partecipazione 3/4 sempre attiva',groups:'Gruppi giocatori',saveGroups:'Salva gruppi',saved:'Gruppi salvati',automatic:'Suggerisci squadre A/B',historical:'Lo storico considera anche le battaglie registrate manualmente.',missingHistory:'Storico insufficiente: verifica le rotazioni manualmente.',excluded:'Esclusioni storiche (giocatori distinti)',matchmaking:'Matchmaking: formula di gioco non pubblica. Non è possibile garantire avversari più deboli modificando la formazione.',saveExclusions:'Le esclusioni vengono registrate dopo il salvataggio dei piani di entrambi i Team.',groupCore:'Nucleo',groupStrong:'Forti',groupRotation:'Rotazione'},
- en:{title:'Algorithm criteria',hint:'Adjust auto suggestions without changing saved lineups.',mode:'Priority',balanced:'Balance Teams A/B',competitive:'T1 competitiveness',rotation:'Fair rotation',exclude:'Prioritize under 3 of the last 4 DS and all recorded exclusions',strong:'Call-up targets: Core 10%, Strong 25%, Rotation 65%; 3/4 participation remains active',groups:'Player groups',saveGroups:'Save groups',saved:'Groups saved',automatic:'Suggest Teams A/B',historical:'Manual battle history is included in rotation counts.',missingHistory:'Insufficient history: review rotations manually.',excluded:'Players with recorded exclusions',matchmaking:'Matchmaking formula is not public. Changing your lineup cannot guarantee a weaker opponent.',saveExclusions:'Exclusions are recorded after both team battle plans have been saved.',groupCore:'Core',groupStrong:'Strong',groupRotation:'Rotation'},
- fr:{title:'Critères de sélection',hint:'Personnaliser la suggestion sans modifier les plans enregistrés.',mode:'Priorité',balanced:'Équilibrer A/B',competitive:'Puissance T1',rotation:'Rotation équitable',exclude:'Priorité à moins de 3 DS sur 4 et aux exclusions historiques',strong:'Noyau toujours titulaire ; Forts toujours titulaires ou réservistes',groups:'Groupes de joueurs',saveGroups:'Enregistrer les groupes',saved:'Groupes enregistrés',automatic:'Proposer les équipes A/B',historical:'Historique basé sur les plans ACC enregistrés.',missingHistory:'Historique insuffisant : vérifiez la rotation.',excluded:'Joueurs exclus dans l’historique',matchmaking:'La formule de matchmaking n’est pas publique. Aucune composition ne garantit un adversaire moins fort.',saveExclusions:'Les exclus sont enregistrés après sauvegarde des deux plans.',groupCore:'Noyau',groupStrong:'Forts',groupRotation:'Rotation'},
- es:{title:'Criterios del algoritmo',hint:'Personaliza las sugerencias sin cambiar planes guardados.',mode:'Prioridad',balanced:'Equilibrio A/B',competitive:'Potencia T1',rotation:'Rotación justa',exclude:'Priorizar menos de 3 DS de 4 y exclusiones históricas',strong:'Núcleo siempre titular; Fuertes titulares o reservas',groups:'Grupos de jugadores',saveGroups:'Guardar grupos',saved:'Grupos guardados',automatic:'Proponer equipos A/B',historical:'Historial solo de planes guardados en ACC.',missingHistory:'Historial insuficiente: revisa la rotación.',excluded:'Excluidos la semana pasada',matchmaking:'La fórmula del emparejamiento es desconocida; no se puede garantizar un rival más débil.',saveExclusions:'Los excluidos se registran al guardar ambos planes.',groupCore:'Núcleo',groupStrong:'Fuertes',groupRotation:'Rotación'},
- de:{title:'Algorithmus-Kriterien',hint:'Automatische Vorschläge anpassen, ohne gespeicherte Pläne zu ändern.',mode:'Priorität',balanced:'Team A/B ausgleichen',competitive:'T1-Stärke',rotation:'Faire Rotation',exclude:'Weniger als 3 von 4 DS und alle Ausschlüsse bevorzugen',strong:'Kern immer Starter; Starke immer Starter oder Ersatz',groups:'Spielergruppen',saveGroups:'Gruppen speichern',saved:'Gruppen gespeichert',automatic:'Team A/B vorschlagen',historical:'Nur gespeicherte ACC-Pläne zählen zur Historie.',missingHistory:'Zu wenig Historie: Rotation manuell prüfen.',excluded:'Spieler mit dokumentierten Ausschlüssen',matchmaking:'Matchmaking-Formel unbekannt. Schwächere Gegner sind nicht garantiert.',saveExclusions:'Ausschlüsse werden nach dem Speichern beider Teampläne erfasst.',groupCore:'Kern',groupStrong:'Stark',groupRotation:'Rotation'}
+ it:{title:'Criteri algoritmo',hint:'Personalizza il suggerimento automatico, senza cambiare le formazioni salvate.',mode:'Priorità',balanced:'Equilibrio Team A/B',competitive:'Competitività T1',rotation:'Rotazione equa',exclude:'Priorità a chi è sotto 3 DS su 4 e agli esclusi recenti',strong:'Obiettivi convocati: Nucleo 10%, Forti 25%, Rotazione 65%; partecipazione 3/4 sempre attiva',groups:'Gruppi giocatori',saveGroups:'Salva gruppi',saved:'Gruppi salvati',automatic:'Suggerisci squadre A/B',historical:'Lo storico considera anche le battaglie registrate manualmente.',missingHistory:'Storico insufficiente: verifica le rotazioni manualmente.',excluded:'Esclusioni storiche (giocatori distinti)',matchmaking:'Matchmaking: formula di gioco non pubblica. Non è possibile garantire avversari più deboli modificando la formazione.',saveExclusions:'Gli esclusi si calcolano quando sono disponibili le formazioni di entrambi i Team.',groupCore:'Nucleo',groupStrong:'Forti',groupRotation:'Rotazione'},
+ en:{title:'Algorithm criteria',hint:'Adjust auto suggestions without changing saved lineups.',mode:'Priority',balanced:'Balance Teams A/B',competitive:'T1 competitiveness',rotation:'Fair rotation',exclude:'Prioritize under 3 of the last 4 DS and all recorded exclusions',strong:'Call-up targets: Core 10%, Strong 25%, Rotation 65%; 3/4 participation remains active',groups:'Player groups',saveGroups:'Save groups',saved:'Groups saved',automatic:'Suggest Teams A/B',historical:'Manual battle history is included in rotation counts.',missingHistory:'Insufficient history: review rotations manually.',excluded:'Players with recorded exclusions',matchmaking:'Matchmaking formula is not public. Changing your lineup cannot guarantee a weaker opponent.',saveExclusions:'Exclusions are calculated when both team lineups are available.',groupCore:'Core',groupStrong:'Strong',groupRotation:'Rotation'},
+ fr:{title:'Critères de sélection',hint:'Personnaliser la suggestion sans modifier les plans enregistrés.',mode:'Priorité',balanced:'Équilibrer A/B',competitive:'Puissance T1',rotation:'Rotation équitable',exclude:'Priorité à moins de 3 DS sur 4 et aux exclusions historiques',strong:'Noyau toujours titulaire ; Forts toujours titulaires ou réservistes',groups:'Groupes de joueurs',saveGroups:'Enregistrer les groupes',saved:'Groupes enregistrés',automatic:'Proposer les équipes A/B',historical:'Historique basé sur les plans ACC enregistrés.',missingHistory:'Historique insuffisant : vérifiez la rotation.',excluded:'Joueurs exclus dans l’historique',matchmaking:'La formule de matchmaking n’est pas publique. Aucune composition ne garantit un adversaire moins fort.',saveExclusions:'Les exclusions sont calculées lorsque les deux formations sont disponibles.',groupCore:'Noyau',groupStrong:'Forts',groupRotation:'Rotation'},
+ es:{title:'Criterios del algoritmo',hint:'Personaliza las sugerencias sin cambiar planes guardados.',mode:'Prioridad',balanced:'Equilibrio A/B',competitive:'Potencia T1',rotation:'Rotación justa',exclude:'Priorizar menos de 3 DS de 4 y exclusiones históricas',strong:'Núcleo siempre titular; Fuertes titulares o reservas',groups:'Grupos de jugadores',saveGroups:'Guardar grupos',saved:'Grupos guardados',automatic:'Proponer equipos A/B',historical:'Historial solo de planes guardados en ACC.',missingHistory:'Historial insuficiente: revisa la rotación.',excluded:'Excluidos la semana pasada',matchmaking:'La fórmula del emparejamiento es desconocida; no se puede garantizar un rival más débil.',saveExclusions:'Las exclusiones se calculan cuando están disponibles ambas alineaciones.',groupCore:'Núcleo',groupStrong:'Fuertes',groupRotation:'Rotación'},
+ de:{title:'Algorithmus-Kriterien',hint:'Automatische Vorschläge anpassen, ohne gespeicherte Pläne zu ändern.',mode:'Priorität',balanced:'Team A/B ausgleichen',competitive:'T1-Stärke',rotation:'Faire Rotation',exclude:'Weniger als 3 von 4 DS und alle Ausschlüsse bevorzugen',strong:'Kern immer Starter; Starke immer Starter oder Ersatz',groups:'Spielergruppen',saveGroups:'Gruppen speichern',saved:'Gruppen gespeichert',automatic:'Team A/B vorschlagen',historical:'Nur gespeicherte ACC-Pläne zählen zur Historie.',missingHistory:'Zu wenig Historie: Rotation manuell prüfen.',excluded:'Spieler mit dokumentierten Ausschlüssen',matchmaking:'Matchmaking-Formel unbekannt. Schwächere Gegner sind nicht garantiert.',saveExclusions:'Ausschlüsse werden berechnet, sobald beide Aufstellungen vorliegen.',groupCore:'Kern',groupStrong:'Stark',groupRotation:'Rotation'}
 };
 function aw(key){const lang=(getContext()?.lang||'it').slice(0,2);return (algorithmWords[lang]||algorithmWords.it)[key]||algorithmWords.it[key]||key}
 let algorithmSettings={mode:'balanced',honorExclusions:true,alternateStrong:true};
@@ -222,18 +222,23 @@ function loadAlgorithmSettings(){try{const raw=JSON.parse(localStorage.getItem('
 function persistAlgorithmSettings(){try{localStorage.setItem('acc_ds_algorithm_'+getContext()?.allianceId,JSON.stringify(algorithmSettings))}catch{}}
 async function loadRotationHistory(allianceId,friday,token){
  const client=getClient();
- const [excluded,manual,live,corrections,registrations,plans]=await Promise.all([
+ const [excluded,manual,live,corrections,registrations,plans,confirmed]=await Promise.all([
   client.from('acc_ds_rotation_exclusions').select('event_friday,player_id').eq('alliance_id',allianceId).lt('event_friday',friday),
   client.from('acc_ds_manual_history').select('id,event_friday,slot,final_roster').eq('alliance_id',allianceId).lt('event_friday',friday),
   client.from('acc_ds_battle_records').select('id,event_friday,slot,final_roster').eq('alliance_id',allianceId).lt('event_friday',friday),
   client.from('acc_ds_history_corrections').select('source,source_id,revision,final_roster').eq('alliance_id',allianceId),
   client.from('acc_ds_registrations').select('event_friday,player_id,availability').eq('alliance_id',allianceId).lt('event_friday',friday),
-  client.from('acc_ds_battle_plans').select('event_friday,team,plan').eq('alliance_id',allianceId).lt('event_friday',friday)
+  client.from('acc_ds_battle_plans').select('event_friday,team,plan').eq('alliance_id',allianceId).lt('event_friday',friday),
+  client.from('acc_ds_confirmed_lineups').select('event_friday,team,lineup').eq('alliance_id',allianceId).lt('event_friday',friday)
  ]);
  if(token!==request||getContext()?.allianceId!==allianceId)return;
  // On backend errors do not guess who played: make the missing history explicit.
  if(excluded.error||manual.error||live.error||corrections.error||registrations.error||plans.error){rotationStats=new Map();previousExclusions=new Set();rotationHistoryAvailable=false;return}
- const history=root.ACCDSRotationHistory?.derive({live:live.data||[],manual:manual.data||[],corrections:corrections.data||[],exclusions:excluded.data||[],registrations:registrations.data||[],plans:plans.data||[],friday,players:allRoster});
+ const mergedPlans=root.ACCDSAutoHistory?.mergeLineups(plans.data||[],confirmed.error?[]:confirmed.data||[])||plans.data||[];
+ const confirmedDates=new Set((confirmed.error?[]:confirmed.data||[]).map(r=>r.event_friday));
+ const projected=root.ACCDSAutoHistory?.project({plans:mergedPlans.filter(r=>confirmedDates.has(r.event_friday)),registrations:registrations.data||[]});
+ const recordedExclusions=[...(excluded.data||[]).filter(r=>!confirmedDates.has(r.event_friday)),...(projected?.derivedExclusions||[])];
+ const history=root.ACCDSRotationHistory?.derive({live:live.data||[],manual:manual.data||[],corrections:corrections.data||[],exclusions:recordedExclusions,registrations:registrations.data||[],plans:mergedPlans,friday,players:allRoster});
  rotationStats=history?.stats||new Map();previousExclusions=new Set([...rotationStats].filter(([,v])=>(v.activeExclusions||0)>0).map(([id])=>id));rotationHistoryAvailable=Boolean(history?.verifiedBattles||history?.verifiedPlans);
 }
 
@@ -349,6 +354,29 @@ function clearSelectedTeam(side){
  simpleConfirmed[side]=false;simpleFinalEnabled[side]=false;
  setSaveButtons();simpleRender();setSimpleStatus(clearSelectionText('done',side));
  return true;
+}
+const DS_CONFIRM_WORDS={
+ it:['Conferma formazione','Confermare la formazione del Team {team} per il {date}? Verrà salvata nello Storico, senza tattica né risultato.','Formazione confermata nello Storico.','Conferma non riuscita','Seleziona almeno un titolare.'],
+ en:['Confirm lineup','Confirm Team {team} for {date}? It will be saved to History without tactics or an outcome.','Lineup confirmed in History.','Could not confirm the lineup','Select at least one starter.'],
+ fr:['Confirmer la formation','Confirmer l’équipe {team} du {date} ? Elle sera enregistrée dans l’historique sans tactique ni résultat.','Formation confirmée dans l’historique.','Impossible de confirmer la formation','Sélectionnez au moins un titulaire.'],
+ es:['Confirmar alineación','¿Confirmar el equipo {team} del {date}? Se guardará en el historial sin táctica ni resultado.','Alineación confirmada en el historial.','No se pudo confirmar la alineación','Selecciona al menos un titular.'],
+ de:['Aufstellung bestätigen','Team {team} für {date} bestätigen? Die Aufstellung wird ohne Taktik oder Ergebnis gespeichert.','Aufstellung im Verlauf bestätigt.','Aufstellung konnte nicht bestätigt werden','Wähle mindestens einen Starter.']
+};
+let confirmingLineup=false;
+async function confirmSimpleLineup(side){
+ if(confirmingLineup||!simpleAllowed()||!battleCanEdit(week,side))return;
+ const identity=saveIdentity(), lang=(getContext()?.lang||'it').slice(0,2), words=DS_CONFIRM_WORDS[lang]||DS_CONFIRM_WORDS.it;
+ const picks=[...(simplePicks[side]||new Map())];
+ const lineup={starters:picks.filter(([,role])=>role==='starter').map(([id])=>id),reserves:picks.filter(([,role])=>role==='reserve').map(([id])=>id)};
+ if(!lineup.starters.length){setSimpleStatus(words[4]);return;}
+ if(!window.confirm(words[1].replace('{team}',side.toUpperCase()).replace('{date}',identity.week)))return;
+ confirmingLineup=true;simpleRender();
+ try{
+  const result=await getClient().from('acc_ds_confirmed_lineups').upsert({alliance_id:identity.allianceId,event_friday:identity.week,team:side,lineup},{onConflict:'alliance_id,event_friday,team'}).select('team').single();
+  if(result.error||result.data?.team!==side)throw result.error||new Error('Missing confirmation');
+  if(sameIdentity(identity))setSimpleStatus(words[2]);
+ }catch(e){if(sameIdentity(identity))setSimpleStatus(words[3]+': '+(e.message||''));}
+ finally{confirmingLineup=false;if(sameIdentity(identity))simpleRender();}
 }
 function simpleRenderTeam(host){
  labBack(host,'home');labHero(host,1,labText('team'),labText('pick'));
@@ -478,7 +506,10 @@ function simpleRenderTeam(host){
  clearButton.type='button';clearButton.className='secondary';
  clearButton.disabled=!simpleAllowed()||busy||!chosen.size;
  clearButton.onclick=()=>clearSelectedTeam(simpleSide);
- footer.append(clearButton,apply);host.append(footer);
+ const saveLineup=textNode('button',(DS_CONFIRM_WORDS[language]||DS_CONFIRM_WORDS.it)[0]);saveLineup.type='button';saveLineup.className='secondary';
+ saveLineup.disabled=confirmingLineup||!simpleAllowed()||!battleCanEdit(week,simpleSide);
+ saveLineup.onclick=()=>confirmSimpleLineup(simpleSide);
+ footer.append(clearButton,saveLineup,apply);host.append(footer);
 }
 function renderSimpleStrategy(host){
  const label=document.createElement('label');label.className='ds-simple-strategy';label.append(textNode('strong',st('plan')));
@@ -811,10 +842,12 @@ async function load(){const ctx=getContext();if(!officer(ctx)||!ctx.allianceId){
  loaded=(players.data||[]).filter(p=>postCloseManual()||manualRosterFallback||['a','b','both'].includes(picks.get(p.id)))
   .map(p=>({...p,availability:(postCloseManual()||manualRosterFallback)?'both':picks.get(p.id)}));
  // Restricted tables are entirely optional until reviewed and deployed on acc-test.
- const [privateGroups,privateDraft]=await Promise.all([
+ const [privateGroups,privateDraft,confirmedTeams]=await Promise.all([
   client.from('acc_ds_planner_groups').select('player_id,group_code,revision').eq('alliance_id',aid),
-  client.from('acc_ds_lineup_drafts').select('assignments,revision,starters_per_slot,reserves_per_slot').eq('alliance_id',aid).eq('event_friday',when)]);
+  client.from('acc_ds_lineup_drafts').select('assignments,revision,starters_per_slot,reserves_per_slot').eq('alliance_id',aid).eq('event_friday',when),
+  client.from('acc_ds_confirmed_lineups').select('team,lineup').eq('alliance_id',aid).eq('event_friday',when)]);
  if(token!==request||getContext()?.allianceId!==aid||!officer(getContext()))return;
+ for(const row of confirmedTeams.error?[]:confirmedTeams.data||[]){if(!['a','b'].includes(row.team))continue;simplePicks[row.team]=new Map([...(row.lineup.starters||[]).map(id=>[id,'starter']),...(row.lineup.reserves||[]).map(id=>[id,'reserve'])]);simpleInitialized.add(row.team);}
  persistAvailable=!privateGroups.error&&!privateDraft.error;
  if(persistAvailable){
   for(const g of privateGroups.data||[]){if(['core','strong','rotation'].includes(g.group_code)){savedGroups.set(g.player_id,{group:g.group_code,revision:g.revision});groups.set(g.player_id,{group:g.group_code,prevExcluded:false})}}
