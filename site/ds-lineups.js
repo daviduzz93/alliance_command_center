@@ -729,7 +729,7 @@ function simplePlanText(side){
 function simpleMailText(side){
  if(!tacticalPlans?.[side]||!generated?.result?.events?.[side])return '';
  const event=generated.result.events[side],groups=new Map();
- for(const p of tacticalPlans[side].phases.start_0_10||[]){const key=root.ACCDSMap.BUILDING_NAMES[p.building]||root.ACCTactical.BUILDINGS[p.building]||p.building;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p.name)}
+ for(const p of tacticalPlans[side].phases.start_0_10||[]){const key=root.ACCDSMap?.BUILDING_NAMES?.[p.building]||root.ACCTactical.BUILDINGS[p.building]||p.building;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p.name)}
  const lines=[`DS TEAM ${side.toUpperCase()} · ${week}`,'TITOLARI (20) · ASSEGNAZIONI INIZIALI'];
  for(const [name,names] of groups)lines.push(`${name}: ${names.join(', ')}`);
  lines.push('','RISERVE (10)',event.reserves.map(p=>p.game_name||p.name).join(', '),'','CAMBI DI FASE');
