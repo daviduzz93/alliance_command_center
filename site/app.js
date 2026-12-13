@@ -198,7 +198,7 @@ const ACC_VALID_PAGES=new Set(["home","calendar","ds","registrations","lineups",
 function accSaved(key,storage){try{return JSON.parse(storage.getItem(key)||"null")}catch{return null}}
 function accRememberAlliance(){if(!user?.id||!alliance?.id)return;try{localStorage.setItem(ACC_LAST_KEY,JSON.stringify({userId:user.id,allianceId:alliance.id}))}catch{}}
 function accRememberPage(page){if(!user?.id||!alliance?.id||!ACC_VALID_PAGES.has(page))return;try{localStorage.setItem(ACC_VIEW_KEY,JSON.stringify({userId:user.id,allianceId:alliance.id,page}))}catch{}}
-function accClearNavigation(){try{localStorage.removeItem(ACC_LAST_KEY);localStorage.removeItem(ACC_VIEW_KEY);sessionStorage.removeItem(ACC_VIEW_KEY)}catch{}}
+function accClearNavigation(){if(rankingProfile)finishRankingProfile(rankingProfile);try{localStorage.removeItem(ACC_LAST_KEY);localStorage.removeItem(ACC_VIEW_KEY);sessionStorage.removeItem(ACC_VIEW_KEY)}catch{}}
 function accReloadPage(id){
   // A refresh preserves the authenticated alliance and view even when the browser
   // reports navigation as "navigate" (common on mobile/PWA and after history changes).
@@ -423,11 +423,76 @@ function accRecordBrowserRoute(page){
   if(currentPage==="home")history.pushState(accRouteState(page),"",location.href);
   else history.replaceState(accRouteState(page),"",location.href);
 }
+// Ranking profiles are a modal on the existing list, not a detour through Members.
+let rankingProfile=null,rankingProfileSerial=0;
+const rankingProfileWords={
+ it:['Caricamento profilo…','Non riesco ad aprire il profilo. Riprova.'],
+ en:['Loading profile…','Could not open the profile. Please retry.'],
+ fr:['Chargement du profil…','Impossible d’ouvrir le profil. Réessaie.'],
+ es:['Cargando perfil…','No se pudo abrir el perfil. Inténtalo de nuevo.'],
+ de:['Profil wird geladen…','Profil konnte nicht geöffnet werden. Bitte erneut versuchen.']
+};
+function finishRankingProfile(state,{restoreFocus=false,keepNotice=false}={}){
+ if(rankingProfile!==state)return;
+ rankingProfile=null;
+ if(!keepNotice&&state.notice)state.notice.textContent="";
+ if(state.opened)window.ACCRoster?.closeProfile?.(false);
+ if(state.app)state.app.inert=state.wasInert;
+ if(restoreFocus)requestAnimationFrame(()=>{
+  if(currentPage!=="rankings"||state.userId!==user?.id||state.allianceId!==alliance?.id||rankingProfile)return;
+  window.scrollTo({top:state.scrollY,behavior:"instant"});
+  const target=state.trigger.isConnected?state.trigger:$("acc-ranking-player-search");
+  target?.focus({preventScroll:true});
+ });
+}
+function closeRankingProfile(state){
+ if(rankingProfile!==state)return;
+ if(state.entry&&history.state?.rankingProfile===state.entry){
+  if(!state.closing){state.closing=true;history.back();}
+ }else finishRankingProfile(state,{restoreFocus:true});
+}
+async function openRankingProfile(id,trigger){
+ if(currentPage!=="rankings"||!user?.id||!alliance?.id||!id||!trigger?.isConnected||rankingProfile)return;
+ const state={trigger,scrollY:window.scrollY,userId:user.id,allianceId:alliance.id,entry:null,opened:false,closing:false};
+ rankingProfile=state;
+ const current=()=>rankingProfile===state&&currentPage==="rankings"&&user?.id===state.userId&&alliance?.id===state.allianceId&&trigger.isConnected;
+ const words=rankingProfileWords[lang]||rankingProfileWords.it;
+ const notice=$("acc-ranking-root")?.querySelector("#acc-train-message");state.notice=notice;
+ if(notice)notice.textContent=words[0];
+ try{
+  await window.ACCRoster?.openProfile?.(id,{
+   standalone:true,isCurrent:current,
+   onOpen(){
+    if(!current())return;
+    state.opened=true;
+    state.app=$("app");state.wasInert=Boolean(state.app?.inert);
+    if(state.app)state.app.inert=true;
+    state.entry=++rankingProfileSerial;
+    const base=accRouteState("rankings");
+    history.replaceState(base,"",location.href);
+    history.pushState({...base,rankingProfile:state.entry},"",location.href);
+    if(notice)notice.textContent="";
+   },
+   onClose:()=>closeRankingProfile(state)
+  });
+ }catch(error){console.warn("ACC ranking profile",error?.message);}
+ if(!state.opened&&rankingProfile===state){
+  if(current()&&notice)notice.textContent=words[1];
+  finishRankingProfile(state,{restoreFocus:current(),keepNotice:current()});
+ }
+}
+window.ACCOpenRankingProfile=openRankingProfile;
 window.addEventListener("popstate",event=>{
   if(!user?.id||!alliance?.id||$("app")?.classList.contains("hidden"))return;
   const state=event.state;
   const valid=state?.accRoute&&state.userId===user.id&&state.allianceId===alliance.id&&ACC_VALID_PAGES.has(state.page);
   const page=valid?state.page:"home";
+  if(currentPage==="rankings"&&page==="rankings"&&(rankingProfile||state.rankingProfile)){
+    if(rankingProfile)finishRankingProfile(rankingProfile,{restoreFocus:true});
+    if(state.rankingProfile)history.replaceState(accRouteState("rankings"),"",location.href);
+    return;
+  }
+  if(rankingProfile)finishRankingProfile(rankingProfile);
   // Within DS, let the DS controller restore its own step. Never open a previously
   // visited unrelated section when using the browser's Back button or edge swipe.
   const stayInDS=currentPage==="ds"&&page==="ds";
@@ -439,6 +504,7 @@ window.addEventListener("popstate",event=>{
   }finally{accRestoringBrowserHistory=false}
 });
 function accGoBack(){
+  if(currentPage==="rankings"&&rankingProfile){closeRankingProfile(rankingProfile);return;}
   if(currentPage==="ds"&&window.ACCDSBackToMenu?.())return;
   // All other in-app pages, including Members, Rankings, Trains, Calendar,
   // Notifications and Settings, return directly to Home.
@@ -542,7 +608,7 @@ Object.assign(dict.fr,{"switch-kicker": "ALLIANCES", "home-status": "VUE D’ENS
 Object.assign(dict.es,{"switch-kicker": "ALIANZAS", "home-status": "PANORAMA", "ds-hero-kicker": "DESERT STORM", "members-kicker": "MIEMBROS", "rankings-kicker": "CLASIFICACIONES", "trains-kicker": "TRENES", "notifications-kicker": "NOTIFICACIONES", "guides-kicker": "GUÍAS", "settings-kicker": "CONFIGURACIÓN", "calendar-kicker": "CALENDARIO", "invite-kicker": "INVITACIONES"});
 Object.assign(dict.de,{"switch-kicker": "ALLIANZEN", "home-status": "ÜBERSICHT", "ds-hero-kicker": "DESERT STORM", "members-kicker": "MITGLIEDER", "rankings-kicker": "RANGLISTEN", "trains-kicker": "ZÜGE", "notifications-kicker": "BENACHRICHTIGUNGEN", "guides-kicker": "ANLEITUNGEN", "settings-kicker": "EINSTELLUNGEN", "calendar-kicker": "KALENDER", "invite-kicker": "EINLADUNGEN"});
 
-function showPage(p){if(p==="calendar"&&!alliance)p="home";if(p!==currentPage)accRecordBrowserRoute(p);accRememberPage(p);if(p!==currentPage){previousPage=currentPage;currentPage=p}document.querySelectorAll(".page").forEach(e=>e.classList.add("hidden"));const target=$("page-"+p);if(target)target.classList.remove("hidden");document.querySelectorAll(".nav[data-page]").forEach(e=>e.classList.toggle("selected",e.dataset.page===p));$("page-title").textContent=t(p==="invite"?"invite-title":p==="alliances"?"switch":p);const kickerKey=({calendar:"calendar-kicker",home:"home-kicker",invite:"invite-kicker",ds:"ds-kicker",registrations:"reg-kicker",lineups:"lineup-kicker",strategies:"strategy-kicker",history:"history-kicker",members:"members-kicker",rankings:"rankings-kicker",trains:"trains-kicker",notifications:"notifications-kicker",guides:"guides-kicker",settings:"settings-kicker",alliances:"switch-kicker"})[p];$("kicker").textContent=kickerKey?t(kickerKey):t("home-kicker");$("back-page").classList.toggle("hidden",p==="home");accCloseSidebar();if(p==="home"){accRenderHomeWorkspace();accRefreshArmsRace();accRefreshAllianceVS();accRefreshWeeklyEvents();accRefreshShinyTasks();accRefreshSmartHome();}if(p==="calendar")window.ACCWeeklyEvents?.renderCalendar(document.getElementById("acc-weekly-calendar"),accCalendarOpts());if(p==="guides")window.ACCGuides?.setContext?.({serverNumber:alliance?.server_number,client:sb});if(p==="notifications")window.ACCPush?.open();if(p==="settings"){refreshAllianceSettings();refreshAccountEmail().catch(()=>{});}if(p==="trains")window.ACCTrains?.open();if(p==="rankings")window.ACCTrains?.openRankings();if(p==="members"){window.ACCRoster?.open();loadMembers().catch(e=>{console.error("ACC members initialization",e);setMsg("members-msg",localizedDbError(e,"member-load-error"),true);window.ACCRoster?.setAccounts([],{error:true})})}if(p==="ds"){if(previousPage!=="ds"&&currentPage==="ds")window.ACCDSBackToMenu?.();window.ACCRefreshDSAccess?.();window.ACCDS?.open();}}
+function showPage(p){if(rankingProfile&&(p!=="rankings"||rankingProfile.userId!==user?.id||rankingProfile.allianceId!==alliance?.id))finishRankingProfile(rankingProfile);if(p==="calendar"&&!alliance)p="home";if(p!==currentPage)accRecordBrowserRoute(p);accRememberPage(p);if(p!==currentPage){previousPage=currentPage;currentPage=p}document.querySelectorAll(".page").forEach(e=>e.classList.add("hidden"));const target=$("page-"+p);if(target)target.classList.remove("hidden");document.querySelectorAll(".nav[data-page]").forEach(e=>e.classList.toggle("selected",e.dataset.page===p));$("page-title").textContent=t(p==="invite"?"invite-title":p==="alliances"?"switch":p);const kickerKey=({calendar:"calendar-kicker",home:"home-kicker",invite:"invite-kicker",ds:"ds-kicker",registrations:"reg-kicker",lineups:"lineup-kicker",strategies:"strategy-kicker",history:"history-kicker",members:"members-kicker",rankings:"rankings-kicker",trains:"trains-kicker",notifications:"notifications-kicker",guides:"guides-kicker",settings:"settings-kicker",alliances:"switch-kicker"})[p];$("kicker").textContent=kickerKey?t(kickerKey):t("home-kicker");$("back-page").classList.toggle("hidden",p==="home");accCloseSidebar();if(p==="home"){accRenderHomeWorkspace();accRefreshArmsRace();accRefreshAllianceVS();accRefreshWeeklyEvents();accRefreshShinyTasks();accRefreshSmartHome();}if(p==="calendar")window.ACCWeeklyEvents?.renderCalendar(document.getElementById("acc-weekly-calendar"),accCalendarOpts());if(p==="guides")window.ACCGuides?.setContext?.({serverNumber:alliance?.server_number,client:sb});if(p==="notifications")window.ACCPush?.open();if(p==="settings"){refreshAllianceSettings();refreshAccountEmail().catch(()=>{});}if(p==="trains")window.ACCTrains?.open();if(p==="rankings")window.ACCTrains?.openRankings();if(p==="members"){window.ACCRoster?.open();loadMembers().catch(e=>{console.error("ACC members initialization",e);setMsg("members-msg",localizedDbError(e,"member-load-error"),true);window.ACCRoster?.setAccounts([],{error:true})})}if(p==="ds"){if(previousPage!=="ds"&&currentPage==="ds")window.ACCDSBackToMenu?.();window.ACCRefreshDSAccess?.();window.ACCDS?.open();}}
 async function makeAlliance(e){
   e.preventDefault();
   const name=$("alliance-name").value.trim();

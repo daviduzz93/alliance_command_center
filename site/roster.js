@@ -410,18 +410,35 @@ const profileWords={
  de:{open:'Profil',title:'Spielerprofil',close:'Schließen',loading:'Laden…',error:'Einige Daten sind nicht verfügbar',rank:'Rang',power:'T1-Stärke',type:'T1-Typ',link:'ACC-Konto',connected:'Verknüpft',unconnected:'Nicht verknüpft',scores:'Ranglisten',trains:'Erhaltene Züge',ds:'Desert Storm',starter:'Starter',reserve:'Reserve',excluded:'Ausgeschlossen',noData:'Keine Daten',partial:'Punkte allein bestätigen keine Teilnahme.',points:'Punkte',date:'Datum',place:'Rang',verified:'Aufstellungen (Teilnahme unbestätigt)',unknown:'Nicht verfügbar',legacy:'Historische DS-Punkte',wins:'Siege',losses:'Niederlagen'}
 };
 const profileText=k=>(profileWords[(context().lang||l()).slice(0,2)]||profileWords.it)[k]||k;
-let profileRequest=0,pendingProfileId=null,profileKeyHandler=null;
-function closeProfile(){profileRequest++;pendingProfileId=null;if(profileKeyHandler)document.removeEventListener('keydown',profileKeyHandler);profileKeyHandler=null;$('acc-player-profile-overlay')?.remove()}
+let profileRequest=0,pendingProfileId=null,profileKeyHandler=null,profileOnClose=null;
+function closeProfile(notify=true){
+ const closed=profileOnClose;profileOnClose=null;
+ profileRequest++;pendingProfileId=null;
+ if(profileKeyHandler)document.removeEventListener('keydown',profileKeyHandler);
+ profileKeyHandler=null;$('acc-player-profile-overlay')?.remove();
+ if(notify)closed?.();
+}
 function makeProfileSection(title){const part=el('section','acc-profile-section');part.append(el('h3','',title));return part}
 function profileLine(label,value){const line=el('div','acc-profile-line');line.append(el('span','',label),el('strong','',String(value)));return line}
 function profileDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||'')?s:'—'}
 const profileNumber=n=>Number(n).toLocaleString((context().lang||'it').slice(0,2));
-async function openPlayerProfile(id){
- const player=items.find(x=>x.id===id);const c=context();if(!c.allianceId||!getClient())return;if(!player){pendingProfileId=id;return;}pendingProfileId=null;
- closeProfile();const ticket=++profileRequest,originalAlliance=c.allianceId;
+async function openPlayerProfile(id,options={}){
+ const c=context(),db=getClient();if(!id||!c.allianceId||!db)return false;
+ let player=options.standalone&&currentAlliance!==c.allianceId?null:items.find(x=>x.id===id);
+ if(!player&&options.standalone){
+   const lookup=++profileRequest;
+   const {data,error}=await db.from('alliance_members')
+    .select('id,alliance_id,game_name,rank,t1_power,total_power,hq_level,squad_type,acc_user_id,archived_at')
+    .eq('alliance_id',c.allianceId).eq('id',id).maybeSingle();
+   if(error||!data||data.archived_at||lookup!==profileRequest||context().allianceId!==c.allianceId||context().userId!==c.userId||!options.isCurrent?.())return false;
+   player=data;
+ }
+ if(!player){pendingProfileId=id;return false;}
+ if(options.standalone&&!options.isCurrent?.())return false;
+ closeProfile(false);const ticket=++profileRequest,originalAlliance=c.allianceId;profileOnClose=options.onClose||null;
  const overlay=el('div','acc-player-profile-overlay');overlay.id='acc-player-profile-overlay';overlay.setAttribute('role','presentation');
  const panel=el('section','acc-player-profile');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',profileText('title')+': '+player.game_name);panel.tabIndex=-1;
- const head=el('div','acc-profile-header'),titles=el('div','');titles.append(el('small','muted',profileText('title')),el('h2','',player.game_name));const close=el('button','secondary',profileText('close'));close.type='button';close.onclick=closeProfile;head.append(titles,close);panel.append(head);
+ const head=el('div','acc-profile-header'),titles=el('div','');titles.append(el('small','muted',profileText('title')),el('h2','',player.game_name));const close=el('button','secondary',profileText('close'));close.type='button';close.onclick=()=>closeProfile();head.append(titles,close);panel.append(head);
  const overview=makeProfileSection(profileText('title'));overview.classList.add('acc-profile-overview');overview.append(profileLine(profileText('rank'),player.rank||'—'),profileLine(profileText('power'),formatPower(player.t1_power)),profileLine(growthText('total'),player.total_power==null?'—':formatPower(player.total_power)),profileLine(growthText('hq'),player.hq_level??'—'),profileLine(profileText('type'),player.squad_type?t(player.squad_type):'—'),profileLine(profileText('link'),profileText(player.acc_user_id?'connected':'unconnected')));panel.append(overview);
 
  if(manager(c)){
@@ -444,9 +461,9 @@ async function openPlayerProfile(id){
      }catch(err){result.textContent=growthText('error')+': '+errString(err)}finally{saveButton.disabled=false}
    });box.append(form);panel.append(box);
  }
- const content=el('div','acc-profile-content');content.append(el('p','muted',profileText('loading')));panel.append(content);overlay.append(panel);document.body.append(overlay);panel.focus();
+ const content=el('div','acc-profile-content');content.append(el('p','muted',profileText('loading')));panel.append(content);overlay.append(panel);document.body.append(overlay);panel.focus({preventScroll:true});options.onOpen?.();
  overlay.addEventListener('click',e=>{if(e.target===overlay)closeProfile()});profileKeyHandler=e=>{if(e.key==='Escape')closeProfile()};document.addEventListener('keydown',profileKeyHandler);
- const db=getClient();const queries=[
+ const queries=[
  db.from('acc_leaderboard_scores').select('event_type,event_date,slot,score,leaderboard_rank').eq('alliance_id',originalAlliance).eq('player_id',id).order('event_date',{ascending:false}).limit(250),
  db.from('acc_train_assignments').select('train_date,criterion,status').eq('alliance_id',originalAlliance).eq('player_id',id).eq('status','assigned').order('train_date',{ascending:false}).limit(200),
  db.from('acc_ds_player_scores').select('event_friday,slot,personal_points,leaderboard_rank').eq('alliance_id',originalAlliance).eq('player_id',id).order('event_friday',{ascending:false}).limit(200),
@@ -467,7 +484,7 @@ async function openPlayerProfile(id){
  const dsEvents=[...roles.map(x=>({...x,role:profileText(x.role)})),...exclusions.map(x=>({date:x.event_friday,slot:'',role:profileText('excluded')}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)));const eventBox=el('details','acc-profile-group');eventBox.append(el('summary','',profileText('verified')+' ('+dsEvents.length+')'));for(const x of dsEvents)eventBox.append(profileLine(profileDate(x.date)+(x.slot?' · Team '+x.slot:''),x.role));if(!dsEvents.length)eventBox.append(el('p','muted small',profileText('noData')));ds.append(eventBox);
  const legacy=rows(2);if(legacy.length){const old=el('details','acc-profile-group');old.append(el('summary','',profileText('legacy')+' ('+legacy.length+')'));for(const x of legacy)old.append(profileLine(profileDate(x.event_friday)+(x.slot?' · Team '+x.slot:''),profileNumber(x.personal_points||0)));ds.append(old)}ds.append(el('p','muted small',profileText('partial')));content.append(ds);
 }
-function reset(){restoreSelectedId='';allowNewAfterReview='';$('acc-archive-picker')?.remove();closeProfile();for(const id of ['roster-approval-popup','roster-match-popup','roster-officer-link-popup'])$(id)?.remove();linkRequests=[];aliasesById=new Map();aliasEnabled=false;rosterRequest++;items=[];accounts=[];accountsLoaded=false;accountsError=false;currentAlliance=null;if($('roster-list'))$('roster-list').replaceChildren();status('')}
+function reset(){restoreSelectedId='';allowNewAfterReview='';$('acc-archive-picker')?.remove();closeProfile(false);for(const id of ['roster-approval-popup','roster-match-popup','roster-officer-link-popup'])$(id)?.remove();linkRequests=[];aliasesById=new Map();aliasEnabled=false;rosterRequest++;items=[];accounts=[];accountsLoaded=false;accountsError=false;currentAlliance=null;if($('roster-list'))$('roster-list').replaceChildren();status('')}
 
 const growthStrings={
  it:{total:'Potenza totale',hq:'Livello HQ',edit:'Aggiorna potenza totale e HQ',save:'Salva crescita',saving:'Salvataggio…',saved:'Aggiornato',error:'Errore',invalid:'Inserisci una potenza valida in milioni e/o un HQ fra 1 e 99'},
@@ -495,5 +512,5 @@ async function syncVisionRoster(batch){
  if(error)throw error;return data;
 }
 async function reloadGrowth(){await load();return items.length}
-window.ACCRoster={init,open,translate,reset,validate,setAccounts,openProfile:openPlayerProfile,saveVisionGrowth:applyGrowthBatch,syncVisionRoster,reloadVisionRoster:reloadGrowth,getVisionSnapshot:()=>({canWrite:manager(context()),rank:context().rank,userId:context().userId,allianceId:context().allianceId,members:items.map(p=>({id:p.id,game_name:p.game_name,rank:p.rank,t1_power:p.t1_power,total_power:p.total_power,hq_level:p.hq_level,acc_user_id:p.acc_user_id})),aliases:[...aliasesById.entries()].flatMap(([id,names])=>names.map(nickname=>({id,nickname})))} )};
+window.ACCRoster={init,open,translate,reset,validate,setAccounts,openProfile:openPlayerProfile,closeProfile,saveVisionGrowth:applyGrowthBatch,syncVisionRoster,reloadVisionRoster:reloadGrowth,getVisionSnapshot:()=>({canWrite:manager(context()),rank:context().rank,userId:context().userId,allianceId:context().allianceId,members:items.map(p=>({id:p.id,game_name:p.game_name,rank:p.rank,t1_power:p.t1_power,total_power:p.total_power,hq_level:p.hq_level,acc_user_id:p.acc_user_id})),aliases:[...aliasesById.entries()].flatMap(([id,names])=>names.map(nickname=>({id,nickname})))} )};
 })();

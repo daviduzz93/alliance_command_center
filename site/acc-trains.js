@@ -54,7 +54,7 @@ if(root.dataset.accTrainsBound==='yes')return;root.dataset.accTrainsBound='yes';
 root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.trainTab){tab=b.dataset.trainTab;render();return}
  if(b.dataset.trainAction==='ranking-import'){rankingImportOpen=true;render();const panel=$('acc-ranking-import-panel');if(panel){panel.open=true;panel.scrollIntoView({block:'start',behavior:'smooth'});}return}
- if(b.dataset.trainAction==='ranking-player'){const player=allRoster.find(p=>p.id===b.dataset.playerId);if(!player)return;const nav=document.querySelector('.nav[data-page="members"]');if(!nav)return;nav.click();const search=$('roster-search');if(search){search.value=player.game_name;search.dispatchEvent(new Event('input',{bubbles:true}));}window.ACCRoster?.openProfile?.(player.id);return}
+ if(b.dataset.trainAction==='ranking-player'){void window.ACCOpenRankingProfile?.(b.dataset.playerId,b);return}
  if(b.dataset.trainAction==='ranking-ds-more'){showEarlierDSRankings(b);return}
  if(b.dataset.trainAction==='ranking-period-more'){showEarlierRankingPeriod(b);return}
  if(b.dataset.trainAction==='refresh'){await load();return}
