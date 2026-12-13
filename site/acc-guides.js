@@ -37,7 +37,7 @@ const T=(i)=>labels[lng()][i];
 const esc=(str)=>String(str??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const s3Section=(x)=>`<section class="acc-guide-section"><h4>${esc(x.title)}</h4>${x.content.map(part=>part.text?`<p>${esc(part.text)}</p>`:part.bullets?`<ul>${part.bullets.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:part.tip?`<div class="acc-guide-tip acc-guide-tip-inline"><span aria-hidden="true">✦</span><span>${esc(part.tip)}</span></div>`:'').join('')}</section>`;
 const advice=(s)=>`<div class="acc-guide-tip"><span>✦</span>${esc(s)}</div>`;
-const card=(id,label,subtitle,icon,content)=>`<details class="acc-guide-card"><summary><span class="acc-guide-icon${icon?'':' acc-guide-icon-empty'}">${icon==='acc-pre'?'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6M8 10h2m2 0h4m-8 4h2m2 0h4m-8 4h2m2 0h4"/></svg>':icon==='acc-celebrate'?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 13v5m-4 3h8m-8-3h8"/></svg>':icon==='acc-tips'?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4m-5-5c0-2-4-4-4-8a7 7 0 0 1 14 0c0 4-4 6-4 8H9Z"/></svg>':icon==='acc-air'?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3c-.9-.9-2.7-.4-4.2 1.1L12 8.9 5 6.8 2.4 9.4l6.5 4-3.2 3.2-2.2-.3-1.6 1.6 3.6 1.7 1.7 3.6 1.6-1.6-.3-2.2 3.2-3.2 4 6.5 2.6-2.6-2.1-7 4.8-4.8C21.4 5.7 21.9 3.9 21 3Z"/></svg>`:icon==='acc-tank'?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17h4V5H2v12h3"/><path d="M14 9h4l4 4v4h-3"/><path d="M14 17h-4"/><circle cx="7.5" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>`:icon==='acc-missile'?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2 2 0 0 0-2.91-.09Z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6.05 11A22 22 0 0 1 12 15Z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>`:esc(icon)}</span><span class="acc-guide-card-label"><strong>${esc(label)}</strong>${subtitle?`<small>${esc(subtitle)}</small>`:''}</span><span class="acc-guide-arrow">⌄</span></summary><div class="acc-guide-content">${content}</div></details>`;
+const card=(id,label,subtitle,icon,content)=>`<details class="acc-guide-card" data-guide-id="${esc(id)}"><summary><span class="acc-guide-icon${icon?'':' acc-guide-icon-empty'}">${icon==='acc-pre'?'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6M8 10h2m2 0h4m-8 4h2m2 0h4m-8 4h2m2 0h4"/></svg>':icon==='acc-celebrate'?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 13v5m-4 3h8m-8-3h8"/></svg>':icon==='acc-tips'?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4m-5-5c0-2-4-4-4-8a7 7 0 0 1 14 0c0 4-4 6-4 8H9Z"/></svg>':icon==='acc-air'?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3c-.9-.9-2.7-.4-4.2 1.1L12 8.9 5 6.8 2.4 9.4l6.5 4-3.2 3.2-2.2-.3-1.6 1.6 3.6 1.7 1.7 3.6 1.6-1.6-.3-2.2 3.2-3.2 4 6.5 2.6-2.6-2.1-7 4.8-4.8C21.4 5.7 21.9 3.9 21 3Z"/></svg>`:icon==='acc-tank'?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17h4V5H2v12h3"/><path d="M14 9h4l4 4v4h-3"/><path d="M14 17h-4"/><circle cx="7.5" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>`:icon==='acc-missile'?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2 2 0 0 0-2.91-.09Z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6.05 11A22 22 0 0 1 12 15Z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>`:esc(icon)}</span><span class="acc-guide-card-label"><strong>${esc(label)}</strong>${subtitle?`<small>${esc(subtitle)}</small>`:''}</span><span class="acc-guide-arrow">⌄</span></summary><div class="acc-guide-content">${content}</div></details>`;
 const s4Labels={"it":["In breve","Fonti","Wiki ufficiale: Faro e generatore","Wiki ufficiale: Carte tattiche","Calendario e schermate in gioco","Sarah e commercio","Fine stagione e premi","Guerra del Rame","Caricamento guida S4…","Guida S4 non disponibile.","Riprova","Per orari e sblocchi, consulta il calendario del server."],"en":["At a glance","Sources","Official wiki: Lighthouse and Generator","Official wiki: Tactics Cards","Season calendar and in-game screens","Sarah and Trade Posts","Season settlement and rewards","Copper War","Loading the S4 guide…","The S4 guide could not load.","Retry","Check your server calendar for times and unlocks."],"fr":["En bref","Sources","Wiki officiel : phare et générateur","Wiki officiel : cartes tactiques","Calendrier et captures du jeu","Sarah et comptoirs commerciaux","Fin de saison et récompenses","Guerre du Cuivre","Chargement du guide S4…","Le guide S4 n’a pas pu être chargé.","Réessayer","Consultez le calendrier du serveur pour les horaires et les déblocages."],"es":["En resumen","Fuentes","Wiki oficial: faro y generador","Wiki oficial: cartas tácticas","Calendario y capturas del juego","Sarah y puestos comerciales","Fin de temporada y recompensas","Guerra del Cobre","Cargando la guía de la T4…","No se pudo cargar la guía de la T4.","Reintentar","Consulta el calendario de tu servidor para ver horarios y desbloqueos."],"de":["Auf einen Blick","Quellen","Offizielles Wiki: Leuchtturm und Generator","Offizielles Wiki: Taktikkarten","Saisonkalender und Screenshots aus dem Spiel","Sarah und Handelsposten","Saisonabschluss und Belohnungen","Kupferkrieg","S4-Leitfaden wird geladen…","Der S4-Leitfaden konnte nicht geladen werden.","Erneut versuchen","Zeiten und Freischaltungen findest du im Kalender deines Servers."]};
 const s4Links=["https://lastwarac.com/it/guides/seasons","https://wiki.lastwar.com/en/show/55","https://wiki.lastwar.com/en/show/120","https://www.lastwartutorial.com/season-4-evernight-isle/","https://www.lastwartutorial.com/season-4-week-3/","https://www.lastwartutorial.com/season-4-week-8-end-of-season/","https://www.lastwartutorial.com/season-4-the-ultimate-strategy-guide-for-season-4-evernight-isle-growth-captures-and-war/"];
 const seasonSources={"1":["https://www.lastwartutorial.com/season-1-the-crimson-plague/"],"2":["https://www.lastwartutorial.com/season-2-polar-storm/"],"3":["https://wiki.lastwar.com/en/show/111","https://www.lastwartutorial.com/season-3-the-ultimate-strategy-guide-for-season-3-growth-captures-and-war/"],"5":["https://wiki.lastwar.com/en/show/122","https://www.lastwartutorial.com/season-5-wild-west-the-golden-wasteland-of-the-land-of-liberty/"],"6":["https://wiki.lastwar.com/en/show/272","https://www.lastwartutorial.com/season-6-lost-rainforest/"]};
@@ -106,17 +106,28 @@ const editorUI={
  de:{loading:'Leitfäden werden geladen…',error:'Diese Leitfäden konnten nicht geladen werden.',retry:'Erneut versuchen',sources:'Quellen',profile:'Wie spielst du am liebsten?',choose:'Wähle ein Profil, um passende Tipps zu sehen. Du kannst es jederzeit ändern.',descriptions:['Nur kostenlose Belohnungen und Ressourcen.','Gelegentliche Käufe mit einem Ausgabenlimit.','Geplante Käufe für konkrete Ziele.'],forProfile:'Für dein Profil',groups:['Trupps','Mech','Fortschritt']}
 };
 const editorialAliases={vs:'vs alliance duel duello',arms:'ar corsa armamenti arms race',desert:'ds desert storm',winter:'ws winter storm',canyon:'cs canyon storm',mech:'gorilla mech',equipment:'gear equipaggiamento',ammo:'munizioni ammo bonanza',bullseye:'bottino bersaglio bullseye',energy:'energia stamina energy'};
-const profileIds=['free','low','mid'];
+const profileIds=['free','low','whale'];
+const profileNames=['F2P','Low–Mid Spender','Whale'];
+const profileCopy={
+ it:{description:['Nessun acquisto: diamanti e ricompense di gioco.','Budget limitato: un acquisto mirato alla volta.','Budget alto: pianifica le soglie e i premi rari.'],headings:['Cosa fare','Dove fermarti']},
+ en:{description:['No purchases: in-game diamonds and rewards.','Limited budget: one targeted purchase at a time.','High budget: plan around milestones and rare rewards.'],headings:['What to do','Where to stop']},
+ fr:{description:['Aucun achat : diamants et récompenses du jeu.','Budget limité : un achat ciblé à la fois.','Budget élevé : planifie les paliers et les récompenses rares.'],headings:['Quoi faire','Où s’arrêter']},
+ es:{description:['Sin compras: diamantes y recompensas del juego.','Presupuesto limitado: una compra concreta cada vez.','Presupuesto alto: planifica hitos y premios raros.'],headings:['Qué hacer','Dónde parar']},
+ de:{description:['Keine Käufe: Diamanten und Belohnungen aus dem Spiel.','Begrenztes Budget: ein gezielter Kauf nach dem anderen.','Hohes Budget: plane Meilensteine und seltene Belohnungen.'],headings:['Was du tun kannst','Wo du aufhörst']}
+};
 const groupFor=id=>['air','tank','missile'].includes(id)?0:id==='mech'?1:2;
 function validateEditorial(data,kind){
  const ids=editorialSets[kind];
  if(!Array.isArray(data)||data.length!==ids.length)return false;
  const seen=new Set();
  for(const guide of data){
-  if(!guide||!ids.includes(guide.id)||seen.has(guide.id)||typeof guide.title!=='string'||!guide.title.trim()||!Array.isArray(guide.sections)||!guide.sections.length)return false;
+  if(!guide||!ids.includes(guide.id)||seen.has(guide.id)||typeof guide.title!=='string'||!guide.title.trim() )return false;
   seen.add(guide.id);
-  if(!guide.sections.every(block=>typeof block?.title==='string'&&Array.isArray(block.content)&&block.content.length&&block.content.every(part=>typeof part?.text==='string'||typeof part?.tip==='string'||(Array.isArray(part?.bullets)&&part.bullets.length&&part.bullets.every(x=>typeof x==='string')))))return false;
-  if(kind==='spend'&&!profileIds.every(id=>typeof guide.profiles?.[id]==='string'&&guide.profiles[id].trim()))return false;
+  if(kind==='spend'){
+   if(!profileIds.every(id=>Array.isArray(guide.profiles?.[id])&&guide.profiles[id].length===2&&guide.profiles[id].every(x=>typeof x==='string'&&x.trim())))return false;
+   continue;
+  }
+  if(!Array.isArray(guide.sections)||!guide.sections.length||!guide.sections.every(block=>typeof block?.title==='string'&&Array.isArray(block.content)&&block.content.length&&block.content.every(part=>typeof part?.text==='string'||typeof part?.tip==='string'||(Array.isArray(part?.bullets)&&part.bullets.length&&part.bullets.every(x=>typeof x==='string')))))return false;
  }
  return true;
 }
@@ -126,7 +137,7 @@ function editorialFetch(kind,lang){
  const entry={state:'loading'};
  editorialContentCache.set(key,entry);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
- fetch(new URL('guides/editorial/'+kind+'-'+lang+'.json?v='+(kind==='game'?'gear-20261213':kind==='spend'?'spend-decisions-20261213':'practical-20261213'),seasonAssetBase),{signal:controller.signal})
+ fetch(new URL('guides/editorial/'+(kind==='spend'?'spend-profiles':kind)+'-'+lang+'.json?v='+(kind==='game'?'gear-20261213':kind==='spend'?'spend-profiles-20261213':'practical-20261213'),seasonAssetBase),{signal:controller.signal})
   .then(r=>{if(!r.ok)throw Error('Editorial guide '+r.status);return r.json();})
   .then(data=>{
    if(!validateEditorial(data,kind))throw Error('Invalid editorial guide');
@@ -137,8 +148,9 @@ function editorialFetch(kind,lang){
    clearTimeout(timer);
    if(S.tab!==kind||lng()!==lang)return;
    const focused=document.activeElement?.id==='acc-guide-search'?document.activeElement:null;
-   const start=focused?.selectionStart,end=focused?.selectionEnd;
+   const start=focused?.selectionStart,end=focused?.selectionEnd,profileFocus=document.activeElement?.dataset.profile;
    render();
+   if(profileFocus&&profileIds.includes(profileFocus)) document.querySelector('#acc-guides-root [data-profile="'+profileFocus+'"]')?.focus({preventScroll:true});
    if(focused){const field=document.getElementById('acc-guide-search');field.focus({preventScroll:true});if(start!=null&&end!=null)field.setSelectionRange(start,end);}
   });
  return entry;
@@ -148,14 +160,14 @@ function findEditorialCard(guide,kind){
  const query=normalizeGuideQuery(S.q);
  if(!query)return true;
  const words=[guide.id,guide.title,editorialAliases[guide.id]];
- for(const block of guide.sections)for(const part of block.content)words.push(block.title,part.text,part.tip,...(part.bullets||[]));
- if(kind==='spend'&&S.profile)words.push(guide.profiles[S.profile]);
+ if(kind==='spend')words.push(...(guide.profiles[S.profile]||[]));
+ else for(const block of guide.sections)for(const part of block.content)words.push(block.title,part.text,part.tip,...(part.bullets||[]));
  return query.split(/\s+/).every(word=>normalizeGuideQuery(words.join(' ')).includes(word));
 }
 
 function editorialProfile(ui){
  const chooser='<div class="acc-guide-profile-heading"><h3>'+esc(ui.profile)+'</h3><p>'+esc(ui.choose)+'</p></div>';
- return chooser+`<div class="acc-guide-profiles" role="group" aria-label="${esc(T(3))}">${profileIds.map((id,i)=>`<button type="button" data-profile="${id}" aria-pressed="${S.profile===id}" class="acc-guide-profile-choice ${S.profile===id?'selected':''}"><span class="acc-guide-profile-choice-text"><strong>${esc(T(14+i))}</strong><small>${esc(ui.descriptions[i])}</small></span><span aria-hidden="true" class="acc-guide-profile-chevron">›</span></button>`).join('')}</div>`;
+ return chooser+`<div class="acc-guide-profiles" role="group" aria-label="${esc(T(3))}">${profileIds.map((id,i)=>`<button type="button" data-profile="${id}" aria-pressed="${S.profile===id}" class="acc-guide-profile-choice ${S.profile===id?'selected':''}"><span class="acc-guide-profile-choice-text"><strong>${esc(profileNames[i])}</strong><small>${esc(profileCopy[lng()].description[i])}</small></span><span aria-hidden="true" class="acc-guide-profile-chevron">›</span></button>`).join('')}</div>`;
 }
 function editorialLists(kind){
  const lang=lng(),ui=editorUI[lang];
@@ -172,8 +184,9 @@ function editorialLists(kind){
    const group=groupFor(guide.id);
    if(group!==last){out+='<h3 class="acc-guide-group">'+esc(ui.groups[group])+'</h3>';last=group;}
   }
-  const profile=kind==='spend'?s3Section({title:ui.forProfile,content:[{text:guide.profiles[S.profile]}]}):'';
-  out+=card(guide.id,guide.title,T(kind==='game'?1:kind==='events'?2:3),artwork[guide.id]||'',guide.sections.map(s3Section).join('')+profile);
+  const sections=kind==='spend'?guide.profiles[S.profile].map((line,i)=>s3Section({title:profileCopy[lang].headings[i],content:[i?{tip:line}:{text:line}]})).join(''):guide.sections.map(s3Section).join('');
+  const subtitle=kind==='spend'?profileNames[profileIds.indexOf(S.profile)]:T(kind==='game'?1:2);
+  out+=card(guide.id,guide.title,subtitle,artwork[guide.id]||'',sections);
  }
  return out;
 }
@@ -182,9 +195,16 @@ function render(){let root=document.getElementById('acc-guides-root');if(!root)r
  let content=S.tab==='seasons'?seasons():editorialLists(S.tab);inner+=`<div class="acc-guide-list">${content||`<p>${esc(T(19))}</p>`}</div><p class="acc-guide-disclaimer">${esc(T(17))}</p>`;root.innerHTML=inner;
   const editorialRetry=root.querySelector('[data-editorial-guide-retry]');if(editorialRetry)editorialRetry.onclick=()=>{editorialContentCache.delete(editorKey(S.tab,lng()));render()};
 const retry=root.querySelector('[data-season-guide-retry]');if(retry)retry.onclick=()=>{seasonLocaleCache.delete(seasonKey(S.season,lng()));render()};
- root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;S.q='';if(S.tab==='spend')S.profile=null;render()});root.querySelectorAll('[data-season]').forEach(b=>b.onclick=()=>{S.season=Number(b.dataset.season);S.manual=true;render()});root.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{S.profile=b.dataset.profile;render()});const input=root.querySelector('#acc-guide-search');input.addEventListener('input',()=>{S.q=input.value.toLocaleLowerCase().trim();const pos=input.selectionStart;render();const next=root.querySelector('#acc-guide-search');next.focus();try{next.setSelectionRange(pos,pos)}catch{}});
+ root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;S.q='';render()});root.querySelectorAll('[data-season]').forEach(b=>b.onclick=()=>{S.season=Number(b.dataset.season);S.manual=true;render()});root.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{
+  const selected=b.dataset.profile;
+  if(!profileIds.includes(selected)||selected===S.profile)return;
+  const expanded=new Set([...root.querySelectorAll('details[data-guide-id][open]')].map(c=>c.dataset.guideId));
+  S.profile=selected;render();
+  root.querySelectorAll('details[data-guide-id]').forEach(c=>{if(expanded.has(c.dataset.guideId))c.open=true;});
+  root.querySelector('[data-profile="'+selected+'"]')?.focus({preventScroll:true});
+ });const input=root.querySelector('#acc-guide-search');input.addEventListener('input',()=>{S.q=input.value.toLocaleLowerCase().trim();const pos=input.selectionStart;render();const next=root.querySelector('#acc-guide-search');next.focus();try{next.setSelectionRange(pos,pos)}catch{}});
 }
-window.ACCGuides={build:'spend-decisions-20261213',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
+window.ACCGuides={build:'spend-profiles-20261213',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
 document.addEventListener('DOMContentLoaded',render);
 document.addEventListener('acc:language-changed',render);
 })();
