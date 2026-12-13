@@ -542,7 +542,7 @@ Object.assign(dict.fr,{"switch-kicker": "ALLIANCES", "home-status": "VUE D’ENS
 Object.assign(dict.es,{"switch-kicker": "ALIANZAS", "home-status": "PANORAMA", "ds-hero-kicker": "DESERT STORM", "members-kicker": "MIEMBROS", "rankings-kicker": "CLASIFICACIONES", "trains-kicker": "TRENES", "notifications-kicker": "NOTIFICACIONES", "guides-kicker": "GUÍAS", "settings-kicker": "CONFIGURACIÓN", "calendar-kicker": "CALENDARIO", "invite-kicker": "INVITACIONES"});
 Object.assign(dict.de,{"switch-kicker": "ALLIANZEN", "home-status": "ÜBERSICHT", "ds-hero-kicker": "DESERT STORM", "members-kicker": "MITGLIEDER", "rankings-kicker": "RANGLISTEN", "trains-kicker": "ZÜGE", "notifications-kicker": "BENACHRICHTIGUNGEN", "guides-kicker": "ANLEITUNGEN", "settings-kicker": "EINSTELLUNGEN", "calendar-kicker": "KALENDER", "invite-kicker": "EINLADUNGEN"});
 
-function showPage(p){if(p==="calendar"&&!alliance)p="home";if(p!==currentPage)accRecordBrowserRoute(p);accRememberPage(p);if(p!==currentPage){previousPage=currentPage;currentPage=p}document.querySelectorAll(".page").forEach(e=>e.classList.add("hidden"));const target=$("page-"+p);if(target)target.classList.remove("hidden");document.querySelectorAll(".nav[data-page]").forEach(e=>e.classList.toggle("selected",e.dataset.page===p));$("page-title").textContent=t(p==="invite"?"invite-title":p==="alliances"?"switch":p);const kickerKey=({calendar:"calendar-kicker",home:"home-kicker",invite:"invite-kicker",ds:"ds-kicker",registrations:"reg-kicker",lineups:"lineup-kicker",strategies:"strategy-kicker",history:"history-kicker",members:"members-kicker",rankings:"rankings-kicker",trains:"trains-kicker",notifications:"notifications-kicker",guides:"guides-kicker",settings:"settings-kicker",alliances:"switch-kicker"})[p];$("kicker").textContent=kickerKey?t(kickerKey):t("home-kicker");$("back-page").classList.toggle("hidden",p==="home");accCloseSidebar();if(p==="home"){accRenderHomeWorkspace();accRefreshArmsRace();accRefreshAllianceVS();accRefreshWeeklyEvents();accRefreshShinyTasks();accRefreshSmartHome();}if(p==="calendar")window.ACCWeeklyEvents?.renderCalendar(document.getElementById("acc-weekly-calendar"),accCalendarOpts());if(p==="guides")window.ACCGuides?.setContext?.({serverNumber:alliance?.server_number,client:sb});if(p==="notifications")window.ACCPush?.open();if(p==="settings"){refreshAllianceSettings();refreshAccountEmail().catch(()=>{});}if(p==="trains")window.ACCTrains?.open();if(p==="rankings")window.ACCTrains?.openRankings();if(p==="members"){window.ACCRoster?.open();loadMembers().catch(e=>{console.error("ACC members initialization",e);setMsg("members-msg",localizedDbError(e,"member-load-error"),true);window.ACCRoster?.setAccounts([],{error:true})})}if(p==="ds"){if(previousPage!=="ds"&&currentPage==="ds")window.ACCDSBackToMenu?.();window.ACCRefreshDSAccess?.();window.ACCDS?.open();if(["R4","R5"].includes(memberRank))window.ACCLineups?.open()}}
+function showPage(p){if(p==="calendar"&&!alliance)p="home";if(p!==currentPage)accRecordBrowserRoute(p);accRememberPage(p);if(p!==currentPage){previousPage=currentPage;currentPage=p}document.querySelectorAll(".page").forEach(e=>e.classList.add("hidden"));const target=$("page-"+p);if(target)target.classList.remove("hidden");document.querySelectorAll(".nav[data-page]").forEach(e=>e.classList.toggle("selected",e.dataset.page===p));$("page-title").textContent=t(p==="invite"?"invite-title":p==="alliances"?"switch":p);const kickerKey=({calendar:"calendar-kicker",home:"home-kicker",invite:"invite-kicker",ds:"ds-kicker",registrations:"reg-kicker",lineups:"lineup-kicker",strategies:"strategy-kicker",history:"history-kicker",members:"members-kicker",rankings:"rankings-kicker",trains:"trains-kicker",notifications:"notifications-kicker",guides:"guides-kicker",settings:"settings-kicker",alliances:"switch-kicker"})[p];$("kicker").textContent=kickerKey?t(kickerKey):t("home-kicker");$("back-page").classList.toggle("hidden",p==="home");accCloseSidebar();if(p==="home"){accRenderHomeWorkspace();accRefreshArmsRace();accRefreshAllianceVS();accRefreshWeeklyEvents();accRefreshShinyTasks();accRefreshSmartHome();}if(p==="calendar")window.ACCWeeklyEvents?.renderCalendar(document.getElementById("acc-weekly-calendar"),accCalendarOpts());if(p==="guides")window.ACCGuides?.setContext?.({serverNumber:alliance?.server_number,client:sb});if(p==="notifications")window.ACCPush?.open();if(p==="settings"){refreshAllianceSettings();refreshAccountEmail().catch(()=>{});}if(p==="trains")window.ACCTrains?.open();if(p==="rankings")window.ACCTrains?.openRankings();if(p==="members"){window.ACCRoster?.open();loadMembers().catch(e=>{console.error("ACC members initialization",e);setMsg("members-msg",localizedDbError(e,"member-load-error"),true);window.ACCRoster?.setAccounts([],{error:true})})}if(p==="ds"){if(previousPage!=="ds"&&currentPage==="ds")window.ACCDSBackToMenu?.();window.ACCRefreshDSAccess?.();window.ACCDS?.open();}}
 async function makeAlliance(e){
   e.preventDefault();
   const name=$("alliance-name").value.trim();
@@ -691,6 +691,57 @@ async function refreshAccountEmail(){
   const field=$("account-email-current");if(field)field.value=user.email||"";
   const pending=$("account-email-pending");if(pending)pending.textContent=user.new_email?t("account-email-pending")+user.new_email:"";
 }
+// Keep the planner and its heavy helpers off the login and member routes.
+const lineupAssets = [
+  ["ds-lineups-engine.js?v=ds-rules-integrated-20261125-c", "ACCLineupEngine", "makeSingleTeam"],
+  ["ds-rotation-history.js?v=ds-rules-integrated-20261125-c", "ACCDSRotationHistory", "derive"],
+  ["ds-plan-image.js", "ACCBattlePlanImage", "draw"],
+  ["ds-chat-presets.js", "ACCDSChatPresets", "open"],
+  ["ds-lineups.js?v=ds-confirm-guard-20261213", "ACCLineups", "init"]
+];
+const lineupAssetRequests=new Map();
+let lineupReady=false,lineupOpenToken=0;
+function loadLineupAsset([src,api,method]){
+ if(typeof window[api]?.[method]==="function")return Promise.resolve(true);
+ if(lineupAssetRequests.has(src))return lineupAssetRequests.get(src);
+ const request=new Promise(resolve=>{
+  const script=document.createElement("script");let timer,done=false;
+  const finish=ok=>{if(done)return;done=true;clearTimeout(timer);script.onload=script.onerror=null;if(!ok)script.remove();resolve(ok);};
+  script.src=src;script.async=true;script.onload=()=>finish(typeof window[api]?.[method]==="function");script.onerror=()=>finish(false);
+  timer=setTimeout(()=>finish(false),8000);document.head.append(script);
+ });
+ lineupAssetRequests.set(src,request);
+ void request.then(ok=>{if(!ok)lineupAssetRequests.delete(src);});
+ return request;
+}
+const lineupStatus={
+ it:["Caricamento Formazioni e Laboratorio…","Formazioni e Laboratorio non disponibili. Le altre sezioni DS restano utilizzabili.","Riprova"],
+ en:["Loading Lineups and Lab…","Lineups and Lab could not load. Other DS sections still work.","Retry"],
+ fr:["Chargement des formations et de l’atelier…","Impossible de charger l’atelier. Les autres sections DS restent disponibles.","Réessayer"],
+ es:["Cargando Formaciones y Laboratorio…","No se pudo cargar el Laboratorio. Las demás secciones DS siguen disponibles.","Reintentar"],
+ de:["Aufstellungen und Labor werden geladen…","Das Labor konnte nicht geladen werden. Die anderen DS-Bereiche bleiben verfügbar.","Erneut versuchen"]
+};
+async function openDSLineups(){
+ const area=$("ds-workshop-group"),status=$("ds-workshop-load"),aid=alliance?.id,uid=user?.id;
+ const stillOpen=()=>Boolean(aid&&uid&&aid===alliance?.id&&uid===user?.id&&sb&&currentPage==="ds"&&["R4","R5"].includes(memberRank)&&area&&!area.classList.contains("hidden"));
+ if(!status||!stillOpen())return;
+ if(lineupReady){status.hidden=true;window.ACCLineups.open();return;}
+ const token=++lineupOpenToken;const words=lineupStatus[lang]||lineupStatus.it;
+ status.hidden=false;status.textContent=words[0];
+ try{
+  const result=await Promise.all(lineupAssets.map(loadLineupAsset));
+  if(token!==lineupOpenToken||!stillOpen())return;
+  if(!result.every(Boolean))throw Error("Lineup assets unavailable");
+  window.ACCLineups.init({context:()=>({allianceId:alliance?.id,role,rank:memberRank,userId:user?.id,lang}),client:()=>sb});
+  lineupReady=true;status.hidden=true;
+ }catch(error){
+  if(token!==lineupOpenToken||!stillOpen())return;
+  console.warn("ACC DS lineup loader",error?.message);
+  status.textContent=words[1];const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent=words[2];retry.onclick=()=>void openDSLineups();status.append(" ",retry);
+ }
+}
+window.ACCOpenDSLineups=openDSLineups;
+
 function bind(){
 try{window.ACCPush?.init({context:()=>({allianceId:alliance?.id,rank:memberRank,userId:user?.id,lang}),client:()=>sb});}catch(err){console.warn("ACC Push init",err)}
 window.ACCPreviewReadContext=()=>({client:sb,allianceId:alliance?.id,userId:user?.id,rank:memberRank});
@@ -700,8 +751,6 @@ try{window.ACCTrains?.init({context:()=>({allianceId:alliance?.id,rank:memberRan
 try{window.ACCRoster?.init({context:()=>({allianceId:alliance?.id,rank:memberRank,role,userId:user?.id}),client:()=>sb,refreshAccounts:()=>loadMembers()});}catch(error){console.error("ACC module init Rosa",error);window.ACC_BOOT_WARNINGS.push("Rosa: "+String(error?.name||"Error"));}
 try{
 window.ACCDS?.init({context:()=>({allianceId:alliance?.id,serverNumber:alliance?.server_number,rank:memberRank,role,userId:user?.id,lang,timeZone:window.ACCTimezones?.metadata(user).timeZone}),client:()=>sb});}catch(error){console.error("ACC module init DS",error);window.ACC_BOOT_WARNINGS.push("DS: "+String(error?.name||"Error"));}
-try{
-window.ACCLineups?.init({context:()=>({allianceId:alliance?.id,role,rank:memberRank,userId:user?.id,lang}),client:()=>sb});}catch(error){console.error("ACC module init Formazioni",error);window.ACC_BOOT_WARNINGS.push("Formazioni: "+String(error?.name||"Error"));}
 window.addEventListener("focus",()=>{if(currentPage==="invite"&&alliance&&canManageInvites())refreshInvite()});
 initLanguageControls();setupEmblem();$("alliance-rename-form").onsubmit=saveAllianceName;$("leave-alliance").onclick=leaveCurrentAlliance;
 if(window.ACCTheme){window.ACCTheme.init();const themeSelect=$("theme-app");if(themeSelect){themeSelect.value=window.ACCTheme.get();themeSelect.onchange=()=>window.ACCTheme.set(themeSelect.value)}}
