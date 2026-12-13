@@ -55,11 +55,17 @@ Guida operativa per promuovere in sicurezza la build verificata da `deploy/acc-t
      - `multiple_permissive_policies`: deve essere **0**
      - `auth_rls_initplan`: deve essere **0**
 
-5. **Impostazioni manuali Supabase Auth (Dashboard PROD):**
-   - **Authentication → Settings (Security):** abilita **Leaked Password Protection**.
+5. **Impostazioni manuali Supabase Auth (Dashboard PROD e TEST):**
+   - **Authentication → Settings (Security):** *Leaked Password Protection* richiede il piano **Supabase Pro** o superiore (sul piano Free l’interruttore non è attivabile).
    - **Authentication → URL Configuration:**
-     - `Site URL`: URL HTTPS definitivo di produzione (es. `https://<tuo-dominio-prod>`).
-     - `Redirect URLs`: includi l’URL HTTPS esatto configurato in `AUTH_REDIRECT_URL`.
+     - `Site URL`: URL HTTPS definitivo (`https://acc-test.pages.dev` su TEST; `https://<tuo-dominio-prod>` su PROD).
+     - `Redirect URLs`: includi l’URL HTTPS esatto configurato in `AUTH_REDIRECT_URL` (es. `https://acc-test.pages.dev` e `https://acc-test.pages.dev/`).
+   - **Authentication → Providers (Google e Discord):**
+     - **Callback URL Supabase da registrare in Google Cloud Console e Discord Developer Portal:**
+       - TEST (`acc-test`): `https://tehijaphavnemchizzbm.supabase.co/auth/v1/callback`
+       - PROD (`alliance-command-center`): `https://gxpfultivhwxkjffvbjx.supabase.co/auth/v1/callback`
+     - **Google:** Google Cloud Console → *APIs & Services → Credentials → Create OAuth client ID (Web application)* → aggiungi la Callback URL di Supabase in *Authorized redirect URIs* → copia Client ID e Client Secret in *Supabase → Authentication → Providers → Google*.
+     - **Discord:** Discord Developer Portal → *Applications → New Application → OAuth2 → Redirects* → aggiungi la Callback URL di Supabase → copia Client ID e Client Secret in *Supabase → Authentication → Providers → Discord*.
    - **Edge Functions (se usate, es. Web Push):** verifica che le Edge Functions e i relativi secrets (`VAPID_*`, ecc.) siano presenti e aggiornati su PROD.
 
 ---
@@ -74,7 +80,8 @@ window.APP_CONFIG = {
   SUPABASE_URL: "https://gxpfultivhwxkjffvbjx.supabase.co",
   SUPABASE_ANON_KEY: "<CHIAVE_PUBLISHABLE_ANON_PROD>",
   AUTH_REDIRECT_URL: "https://<DOMINIO_PRODUZIONE>",
-  AUTH_REDIRECT_VERIFIED: true
+  AUTH_REDIRECT_VERIFIED: true,
+  OAUTH_PROVIDERS: ["google", "discord"]
 };
 ```
 

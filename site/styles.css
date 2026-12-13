@@ -426,6 +426,20 @@ button.alliance-chip #server-label{display:block;white-space:nowrap;font-size:.7
 /* Pending v0.8.4 accessibility/copy polish: consistent login and register card size. */
 #auth .auth-support-slot{min-height:44px;display:flex;align-items:center;justify-content:center}
 #auth .auth-support-slot .auth-link{margin:0;padding:8px 12px;min-height:44px}
+#auth .oauth-auth-section{margin-top:16px}
+#auth .auth-divider{display:flex;align-items:center;gap:12px;margin:0 0 14px;color:#9ea2ac;font-size:12px;letter-spacing:.04em;text-transform:lowercase}
+#auth .auth-divider::before,#auth .auth-divider::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.14)}
+#auth .oauth-providers{display:flex;flex-direction:column;gap:10px}
+#auth .oauth-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;line-height:1.2;cursor:pointer;transition:transform .12s ease,filter .15s ease,opacity .15s ease}
+#auth .oauth-btn:disabled{opacity:.65;cursor:wait}
+#auth .oauth-btn:focus-visible{outline:2px solid #ff8b31;outline-offset:2px}
+#auth .oauth-btn-google{background:#fff;color:#1f1f1f;border:1px solid rgba(255,255,255,.22)}
+#auth .oauth-btn-google:hover:not(:disabled){filter:brightness(.95)}
+#auth .oauth-btn-discord{background:#5865F2;color:#fff;border:1px solid rgba(255,255,255,.16)}
+#auth .oauth-btn-discord:hover:not(:disabled){filter:brightness(1.07)}
+#auth .oauth-icon{width:19px;height:19px;flex:none;display:inline-flex;align-items:center;justify-content:center}
+#auth .oauth-icon svg{width:19px;height:19px;display:block}
+@media(prefers-reduced-motion:reduce){#auth .oauth-btn{transition:none}}
 #auth .auth-disclaimer{font-size:10px;line-height:1.55;text-align:center;color:#afb1b7;margin:14px auto 0;max-width:340px}
 @media(max-width:480px){#auth .auth-disclaimer{font-size:10px;line-height:1.45}}
 

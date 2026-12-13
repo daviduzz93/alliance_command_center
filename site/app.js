@@ -37,7 +37,7 @@ function cleanVisibleNewlines(root=document.body){
 }
 
 function applyLocalizedAttributes(){document.querySelectorAll("[data-aria-t]").forEach(el=>el.setAttribute("aria-label",t(el.dataset.ariaT)));document.querySelectorAll("[data-placeholder-t]").forEach(el=>el.placeholder=t(el.dataset.placeholderT));}
-function applyLang(){document.documentElement.lang=lang;["lang","lang-app"].forEach(id=>{if($(id))$(id).value=lang});document.querySelectorAll("[data-t]").forEach(e=>{const value=String(t(e.dataset.t)??"");e.textContent=value.replace(/\\n|\\\/n|\/n|[\r\n]+/g," ").replace(/\s{2,}/g," ").trim()});cleanVisibleNewlines();document.querySelectorAll("[data-title-t]").forEach(e=>e.title=t(e.dataset.titleT));refreshLanguageControls();applyLocalizedAttributes();document.querySelectorAll("[data-player-name-placeholder]").forEach(e=>{e.placeholder=t("player-name-placeholder")});if(membersCache.length)renderMembers();for(const module of [window.ACCRoster,window.ACCDS,window.ACCLineups]){try{module?.translate?.()}catch(err){console.warn("ACC translation module warning",err)}}document.dispatchEvent(new CustomEvent("acc:language-changed",{detail:{language:lang}}));accRefreshArmsRace();accRefreshAllianceVS();window.ACCShinyTasks?.render(document.getElementById("acc-shiny-tasks"),{sb:()=>sb,allianceId:()=>alliance?.id,server:()=>alliance?.server_number,rank:()=>memberRank,lang:()=>lang});window.ACCWeeklyEvents?.renderToday(document.getElementById("acc-weekly-today"),accCalendarOpts());if(currentPage==='calendar')window.ACCWeeklyEvents?.renderCalendar(document.getElementById('acc-weekly-calendar'),accCalendarOpts());}
+function applyLang(){document.documentElement.lang=lang;["lang","lang-app"].forEach(id=>{if($(id))$(id).value=lang});document.querySelectorAll("[data-t]").forEach(e=>{const value=String(t(e.dataset.t)??"");e.textContent=value.replace(/\\n|\\\/n|\/n|[\r\n]+/g," ").replace(/\s{2,}/g," ").trim()});cleanVisibleNewlines();document.querySelectorAll("[data-title-t]").forEach(e=>e.title=t(e.dataset.titleT));refreshLanguageControls();applyLocalizedAttributes();document.querySelectorAll("[data-player-name-placeholder]").forEach(e=>{e.placeholder=t("player-name-placeholder")});if(membersCache.length)renderMembers();if(user)syncAccountSecurityUI(user);for(const module of [window.ACCRoster,window.ACCDS,window.ACCLineups]){try{module?.translate?.()}catch(err){console.warn("ACC translation module warning",err)}}document.dispatchEvent(new CustomEvent("acc:language-changed",{detail:{language:lang}}));accRefreshArmsRace();accRefreshAllianceVS();window.ACCShinyTasks?.render(document.getElementById("acc-shiny-tasks"),{sb:()=>sb,allianceId:()=>alliance?.id,server:()=>alliance?.server_number,rank:()=>memberRank,lang:()=>lang});window.ACCWeeklyEvents?.renderToday(document.getElementById("acc-weekly-today"),accCalendarOpts());if(currentPage==='calendar')window.ACCWeeklyEvents?.renderCalendar(document.getElementById('acc-weekly-calendar'),accCalendarOpts());}
 function setLang(v){
   if(!dict[v])return;
   lang=v;
@@ -72,7 +72,94 @@ function signupConfirmationRedirect(){
   }catch(err){return null}
 }
 
-function authTab(which){$("recovery-form").classList.add("hidden");$("forgot-password").classList.toggle("hidden",which!=="login");$("login-form").classList.toggle("hidden",which!=="login");$("register-form").classList.toggle("hidden",which!=="register");$("show-login").classList.toggle("selected",which==="login");$("show-register").classList.toggle("selected",which==="register");setMsg("auth-msg","")}
+const ACC_OAUTH_CATALOG={
+  google:{
+    labelKey:"oauth-google",
+    name:"Google",
+    cls:"oauth-btn-google",
+    svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.87-3a7.17 7.17 0 0 1-10.68-3.77H1.4v3.09A12 12 0 0 0 12 24Z"/><path fill="#FBBC05" d="M5.4 14.32a7.2 7.2 0 0 1 0-4.64V6.59H1.4a12 12 0 0 0 0 10.82l4-3.09Z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.23 0 12 0A12 12 0 0 0 1.4 6.59l4 3.09A7.18 7.18 0 0 1 12 4.75Z"/></svg>'
+  },
+  discord:{
+    labelKey:"oauth-discord",
+    name:"Discord",
+    cls:"oauth-btn-discord",
+    svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.25a18.27 18.27 0 0 0-5.48 0 12.64 12.64 0 0 0-.62-1.25.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.89 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.05 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.89.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.08.08 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.08.08 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.89a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.05c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03ZM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42Zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42Z"/></svg>'
+  }
+};
+function configuredOAuthProviders(){
+  const list=Array.isArray(window.APP_CONFIG?.OAUTH_PROVIDERS)?window.APP_CONFIG.OAUTH_PROVIDERS:[];
+  return [...new Set(list.map(p=>String(p||"").trim().toLowerCase()).filter(p=>Object.prototype.hasOwnProperty.call(ACC_OAUTH_CATALOG,p)))];
+}
+function renderOAuthButtons(){
+  const section=$("oauth-auth-section"),host=$("oauth-providers");
+  if(!section||!host)return;
+  const providers=configuredOAuthProviders();
+  host.replaceChildren();
+  section.classList.toggle("hidden",providers.length===0);
+  for(const id of providers){
+    const meta=ACC_OAUTH_CATALOG[id];
+    const btn=document.createElement("button");
+    btn.type="button";
+    btn.className="oauth-btn "+meta.cls;
+    btn.dataset.oauthProvider=id;
+    const icon=document.createElement("span");
+    icon.className="oauth-icon";
+    icon.innerHTML=meta.svg;
+    const label=document.createElement("span");
+    label.dataset.t=meta.labelKey;
+    label.textContent=t(meta.labelKey);
+    btn.append(icon,label);
+    btn.onclick=()=>startOAuth(id);
+    host.append(btn);
+  }
+}
+async function startOAuth(provider){
+  if(!sb||!ACC_OAUTH_CATALOG[provider])return;
+  const redirectTo=signupConfirmationRedirect();
+  if(!redirectTo){setMsg("auth-msg",t("signup-redirect-required"),true);return}
+  const buttons=[...document.querySelectorAll(".oauth-btn")];
+  if(buttons.some(b=>b.disabled))return;
+  buttons.forEach(b=>{b.disabled=true});
+  setMsg("auth-msg","");
+  try{
+    const {error}=await sb.auth.signInWithOAuth({provider,options:{redirectTo}});
+    if(error){
+      const raw=String(error.message||error.code||"");
+      setMsg("auth-msg",/not enabled|unsupported provider|provider.*disabled/i.test(raw)?t("oauth-unavailable"):t("oauth-error"),true);
+      buttons.forEach(b=>{b.disabled=false});
+    }
+  }catch(err){
+    setMsg("auth-msg",t("oauth-error"),true);
+    buttons.forEach(b=>{b.disabled=false});
+  }
+}
+function userAuthProviders(u){
+  const list=Array.isArray(u?.app_metadata?.providers)?u.app_metadata.providers:[];
+  const single=u?.app_metadata?.provider?[u.app_metadata.provider]:[];
+  const idents=Array.isArray(u?.identities)?u.identities.map(i=>i?.provider).filter(Boolean):[];
+  return [...new Set([...list,...single,...idents].map(p=>String(p).toLowerCase()))];
+}
+function syncAccountSecurityUI(u=user){
+  const notice=$("account-oauth-notice"),emailForm=$("account-email-form"),pwdForm=$("account-password-form"),divider=$("account-security-divider");
+  if(!notice||!emailForm||!pwdForm)return;
+  const providers=userAuthProviders(u);
+  const oauthOnly=providers.length>0&&!providers.includes("email");
+  if(oauthOnly){
+    const names=providers.map(p=>ACC_OAUTH_CATALOG[p]?.name||p).join(", ");
+    notice.textContent=t("account-oauth-managed").replaceAll("{provider}",names);
+    notice.classList.remove("hidden");
+    emailForm.classList.add("hidden");
+    pwdForm.classList.add("hidden");
+    divider?.classList.add("hidden");
+  }else{
+    notice.textContent="";
+    notice.classList.add("hidden");
+    emailForm.classList.remove("hidden");
+    pwdForm.classList.remove("hidden");
+    divider?.classList.remove("hidden");
+  }
+}
+function authTab(which){$("recovery-form").classList.add("hidden");$("oauth-auth-section")?.classList.toggle("hidden",configuredOAuthProviders().length===0);$("forgot-password").classList.toggle("hidden",which!=="login");$("login-form").classList.toggle("hidden",which!=="login");$("register-form").classList.toggle("hidden",which!=="register");$("show-login").classList.toggle("selected",which==="login");$("show-register").classList.toggle("selected",which==="register");setMsg("auth-msg","")}
 function moveAllianceFlow(intoApp){
   const flow=$("alliance-flow");
   if(intoApp){
@@ -640,9 +727,11 @@ async function copyInvite(share=false){
 
 async function refreshAccountEmail(){
   if(!sb||!user)return;
+  syncAccountSecurityUI(user);
   const {data,error}=await sb.auth.getUser();
   if(error||!data?.user||data.user.id!==user.id)return;
   user=data.user;
+  syncAccountSecurityUI(user);
   const field=$("account-email-current");if(field)field.value=user.email||"";
   const pending=$("account-email-pending");if(pending)pending.textContent=user.new_email?t("account-email-pending")+user.new_email:"";
 }
@@ -707,7 +796,7 @@ try{window.ACCRoster?.init({context:()=>({allianceId:alliance?.id,rank:memberRan
 try{
 window.ACCDS?.init({context:()=>({allianceId:alliance?.id,serverNumber:alliance?.server_number,rank:memberRank,role,userId:user?.id,lang,timeZone:window.ACCTimezones?.metadata(user).timeZone}),client:()=>sb});}catch(error){console.error("ACC module init DS",error);window.ACC_BOOT_WARNINGS.push("DS: "+String(error?.name||"Error"));}
 window.addEventListener("focus",()=>{if(currentPage==="invite"&&alliance&&canManageInvites())refreshInvite()});
-initLanguageControls();setupEmblem();$("alliance-rename-form").onsubmit=saveAllianceName;$("leave-alliance").onclick=leaveCurrentAlliance;
+initLanguageControls();renderOAuthButtons();setupEmblem();$("alliance-rename-form").onsubmit=saveAllianceName;$("leave-alliance").onclick=leaveCurrentAlliance;
 if(window.ACCTheme){window.ACCTheme.init();const themeSelect=$("theme-app");if(themeSelect){themeSelect.value=window.ACCTheme.get();themeSelect.onchange=()=>window.ACCTheme.set(themeSelect.value)}}
 $("lang").onchange=e=>setLang(e.target.value);$("lang-app").onchange=e=>setLang(e.target.value);
 if(window.ACCTimezones){const tz=window.ACCTimezones;tz.populate('new-country','new-timezone');tz.populate('account-country','account-timezone');
@@ -784,7 +873,7 @@ $("copy-invite").onclick=()=>copyInvite();$("share-invite").onclick=()=>copyInvi
 $("open-menu").onclick=()=>accSetSidebarOpen(!$("sidebar").classList.contains("open"));$("close-menu").onclick=accCloseSidebar;$("sidebar-backdrop").onclick=accCloseSidebar;document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("sidebar")?.classList.contains("open"))accCloseSidebar()});$("back-page").onclick=accGoBack;$("back-to-app").onclick=()=>{returnToApp=false;showOnly("app");showPage("home")};
 }
 function showRecovery(){
-  showOnly("auth");$("login-form").classList.add("hidden");$("register-form").classList.add("hidden");$("forgot-password").classList.add("hidden");$("recovery-form").classList.remove("hidden");setMsg("auth-msg","");
+  showOnly("auth");$("login-form").classList.add("hidden");$("register-form").classList.add("hidden");$("oauth-auth-section")?.classList.add("hidden");$("forgot-password").classList.add("hidden");$("recovery-form").classList.remove("hidden");setMsg("auth-msg","");
 }
 async function boot(){
   // Mantieni le schermate di accesso nascoste finché la sessione non è stata verificata.
@@ -794,9 +883,17 @@ async function boot(){
   if(window.ACC_BOOT_WARNINGS?.length){console.warn("ACC optional modules",window.ACC_BOOT_WARNINGS);const note=$("warning");note.classList.remove("hidden");note.textContent=t("bootWarning")+window.ACC_BOOT_WARNINGS.join(", ");}
   if(!missing&&!window.supabase?.createClient&&window.ACCAuthLibrary)await window.ACCAuthLibrary;
   if(missing||!window.supabase?.createClient){$("warning").classList.remove("hidden");$("warning").textContent=t(missing?"config-warning":"supabase-warning");return}
-  const callback=new URLSearchParams(location.hash.slice(1));
-  let recovering=callback.get("type")==="recovery";
-  const callbackError=callback.has("error")||callback.has("error_code");
+  const hashParams=new URLSearchParams(location.hash.slice(1));
+  const queryParams=new URLSearchParams(location.search);
+  let recovering=hashParams.get("type")==="recovery"||queryParams.get("type")==="recovery";
+  const callbackErrorCode=hashParams.get("error")||hashParams.get("error_code")||queryParams.get("error")||queryParams.get("error_code")||"";
+  const callbackErrorDesc=hashParams.get("error_description")||queryParams.get("error_description")||"";
+  const callbackError=Boolean(callbackErrorCode);
+  const hasAuthCallbackParams=callbackError||hashParams.has("access_token")||queryParams.has("code");
+  function clearAuthCallbackUrl(){
+    if(!hasAuthCallbackParams)return;
+    try{history.replaceState(null,"",location.pathname)}catch{}
+  }
   // PWA/Android: persist tokens between app launches and refresh after resuming.
   sb=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{
     auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}
@@ -838,12 +935,21 @@ async function boot(){
       // overlapping getSession calls using Promise.race timeouts.
       const response=await sb.auth.getSession();
       if(response.error)throw response.error;
-      if(callbackError){showOnly("auth");authTab("login");setMsg("auth-msg",t("auth-error"),true);return}
+      if(callbackError){
+        clearAuthCallbackUrl();
+        showOnly("auth");authTab("login");
+        const detail=callbackErrorCode+" "+callbackErrorDesc;
+        const msgKey=/access_denied|cancel/i.test(detail)?"oauth-cancelled":/provider.*disabled|not enabled|unsupported/i.test(detail)?"oauth-unavailable":"auth-error";
+        setMsg("auth-msg",t(msgKey),true);
+        return;
+      }
       if(response.data?.session?.user){
+        clearAuthCallbackUrl();
         if(recovering){showRecovery();restored=true;return}
         await afterAuth(response.data.session.user,{restoreView:true});
         restored=true;
       }else{
+        clearAuthCallbackUrl();
         // A confirmed empty session is distinct from a transient network error.
         showOnly("auth");authTab("login");
       }
