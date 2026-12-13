@@ -329,7 +329,7 @@ test('Trains: Train 2 supports independent ranks, R1-R3 sees both departures in 
   const trainSrc = read('acc-trains.js');
   const injected = trainSrc.replace(
     'window.ACCTrains={init,open,openRankings',
-    'window.__fx={ruleFor,renderRules,renderPlan,setWeek:w=>{selectedWeek=w},setPending:(k,v)=>pendingEdits.set(k,v),getPending:k=>pendingEdits.get(k),saveTrain};window.ACCTrains={init,open,openRankings'
+    'window.__fx={ruleFor,renderRules,renderPlan,applyPreset,getRules:()=>rules,setWeek:w=>{selectedWeek=w},setPending:(k,v)=>pendingEdits.set(k,v),getPending:k=>pendingEdits.get(k),saveTrain};window.ACCTrains={init,open,openRankings'
   );
   let currentCtx = { allianceId: 'ally-1', rank: 'R4', userId: 'u1', lang: 'it' };
   const rootEl = makeEl('div', 'acc-train-root');
@@ -406,13 +406,35 @@ test('Trains: Train 2 supports independent ranks, R1-R3 sees both departures in 
   assert.match(planHtml, /Treno 2/);
   assert.doesNotMatch(planHtml, /Treno gratuito/);
 
-  // R1-R3 Rules view displays both Treno 1 and Treno 2
+  // R4/R5 Rules view displays 14 separate Train 1 / Train 2 slot blocks (2 per day)
+  const officerRulesHtml = env.__fx.renderRules();
+  assert.equal((officerRulesHtml.match(/class="acc-train-rule-slot"/g) || []).length, 14);
+  assert.match(officerRulesHtml, /Modello rapido \(2 treni\/giorno\)/);
+
+  // R1-R3 Rules view displays both Treno 1 and Treno 2 cards plus wait summary
   currentCtx = { ...currentCtx, rank: 'R2' };
   const memberRulesHtml = env.__fx.renderRules();
+  assert.equal((memberRulesHtml.match(/acc-train-rule-readonly/g) || []).length, 7);
   assert.match(memberRulesHtml, /Treno 1/);
   assert.match(memberRulesHtml, /Treno 2/);
   assert.doesNotMatch(memberRulesHtml, /Treno gratuito/);
   assert.match(memberRulesHtml, /VS giornaliero/);
+  assert.match(memberRulesHtml, /R1: 30g/);
+
+  // Presets configure both Train 1 and Train 2 explicitly for 2 trains/day
+  currentCtx = { ...currentCtx, rank: 'R4' };
+  env.__fx.applyPreset('rotation');
+  let rAfter = JSON.parse(JSON.stringify(env.__fx.getRules()));
+  assert.equal(rAfter.days.every(d => d.method === 'rotation' && d.secondMethod === 'rotation' && d.secondRanks.length === 5), true);
+
+  env.__fx.applyPreset('rankings');
+  rAfter = JSON.parse(JSON.stringify(env.__fx.getRules()));
+  assert.equal(rAfter.days.every(d => d.method && d.secondMethod && d.method !== d.secondMethod), true);
+
+  env.__fx.applyPreset('mixed');
+  rAfter = JSON.parse(JSON.stringify(env.__fx.getRules()));
+  assert.deepEqual(rAfter.days[0].ranks, ['R4', 'R5']);
+  assert.deepEqual(rAfter.days[0].secondRanks, ['R1', 'R2', 'R3']);
 });
 
 test('Mobile login & PWA cache: upward auth language menu, 44px targets, localized register labels, and _headers present', () => {
