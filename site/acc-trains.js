@@ -117,27 +117,40 @@ function groupRankingScores(type,search){
  return [...groups.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
 }
 const rankingWeek=([key])=>key.split('|')[0];
-function renderRankingEvent([key,values],t,open){
+function renderRankingEvent([key,values],t,open,insideWeek=false){
  const [date,slot]=key.split('|');
+ const team=slot?'Team '+slot:t.ds;
+ const title=insideWeek?team:prettyDate(date)+(slot?' · '+team:'');
  const players=[...values].sort((a,b)=>(a.leaderboard_rank||9999)-(b.leaderboard_rank||9999)||b.score-a.score);
- return `<details class="acc-ranking-event" ${open?'open':''}><summary><span>${esc(prettyDate(date))}${slot?' · Team '+esc(slot):''}</span><small>${values.length} ${esc(t.players)}</small></summary><div class="acc-train-week-list">${players.map((v,i)=>`<div class="acc-ranking-player-row"><span>${v.leaderboard_rank||i+1}.</span><button type="button" class="acc-ranking-player-link" data-train-action="ranking-player" data-player-id="${esc(v.player_id)}" title="${esc(t.openMember)}">${esc(playerName(v.player_id))}</button><small>${Number(v.score).toLocaleString(getCtx().lang||'it')}</small></div>`).join('')}</div></details>`;
+ return `<details class="acc-ranking-event" ${open?'open':''}><summary><span>${esc(title)}</span><small>${values.length} ${esc(t.players)}</small></summary><div class="acc-train-week-list">${players.map((v,i)=>`<div class="acc-ranking-player-row"><span>${v.leaderboard_rank||i+1}.</span><button type="button" class="acc-ranking-player-link" data-train-action="ranking-player" data-player-id="${esc(v.player_id)}" title="${esc(t.openMember)}">${esc(playerName(v.player_id))}</button><small>${Number(v.score).toLocaleString(getCtx().lang||'it')}</small></div>`).join('')}</div></details>`;
 }
-function rankingDays(groups){
- return [...new Set(groups.map(rankingWeek))];
+function groupDSRankingWeeks(groups){
+ const weeks=new Map();
+ for(const group of groups){
+  const day=rankingWeek(group);
+  if(!weeks.has(day))weeks.set(day,[]);
+  weeks.get(day).push(group);
+ }
+ return [...weeks.entries()];
+}
+function renderDSRankingWeek([day,teams],t,search){
+ const slots=teams.map(([key])=>key.split('|')[1]).filter(slot=>slot==='A'||slot==='B').sort();
+ const meta=slots.length?slots.map(slot=>'Team '+slot).join(' · '):'';
+ return `<details class="acc-ranking-event acc-ranking-ds-week" data-ranking-week="${esc(day)}" ${search?'open':''}><summary><span>${esc(prettyDate(day))}</span>${meta?`<small>${esc(meta)}</small>`:''}</summary><div class="acc-ranking-ds-teams">${[...teams].sort((a,b)=>a[0].localeCompare(b[0])).map(g=>renderRankingEvent(g,t,search,true)).join('')}</div></details>`;
 }
 function renderRankingDS(groups,t,search){
- const days=rankingDays(groups),shown=new Set(days.slice(0,rankingDsWeekLimit));
+ const weeks=groupDSRankingWeeks(groups);
  const more=dsRankingMoreLabels[(getCtx().lang||'it').slice(0,2)]||dsRankingMoreLabels.en;
- return `<div id="acc-ranking-ds-events" class="acc-ranking-ds-events">${groups.filter(g=>shown.has(rankingWeek(g))).map(g=>renderRankingEvent(g,t,search)).join('')}</div>${days.length>rankingDsWeekLimit?`<div class="acc-train-toolbar"><button type="button" class="acc-action acc-action--secondary" data-train-action="ranking-ds-more">${esc(more)}</button></div>`:''}`;
+ return `<div id="acc-ranking-ds-events" class="acc-ranking-ds-events">${weeks.slice(0,rankingDsWeekLimit).map(g=>renderDSRankingWeek(g,t,search)).join('')}</div>${weeks.length>rankingDsWeekLimit?`<div class="acc-train-toolbar"><button type="button" class="acc-action acc-action--secondary" data-train-action="ranking-ds-more">${esc(more)}</button></div>`:''}`;
 }
 function showEarlierDSRankings(button){
  const host=$('acc-ranking-ds-events');if(!host||tab!=='ranking')return;
- const search=norm(rankingSearch),groups=groupRankingScores('ds',search),days=rankingDays(groups);
+ const search=norm(rankingSearch),weeks=groupDSRankingWeeks(groupRankingScores('ds',search));
  const start=rankingDsWeekLimit;
  rankingDsWeekLimit+=RANK_DS_WEEK_PAGE;
- const shown=new Set(days.slice(start,rankingDsWeekLimit)),previousCount=host.children.length,t=rankingLabels();
- host.insertAdjacentHTML('beforeend',groups.filter(g=>shown.has(rankingWeek(g))).map(g=>renderRankingEvent(g,t,search)).join(''));
- if(days.length<=rankingDsWeekLimit)button.parentElement?.remove();
+ const previousCount=host.children.length,t=rankingLabels();
+ host.insertAdjacentHTML('beforeend',weeks.slice(start,rankingDsWeekLimit).map(week=>renderDSRankingWeek(week,t,search)).join(''));
+ if(weeks.length<=rankingDsWeekLimit)button.parentElement?.remove();
  host.children[previousCount]?.querySelector('summary')?.focus();
 }
 function renderSavedScores(){

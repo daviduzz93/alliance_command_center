@@ -2466,7 +2466,8 @@ button.ds-lab-progress-step{cursor:pointer}
 .acc-ranking-type>summary:hover,.acc-ranking-event>summary:hover{background:var(--accent-soft)}
 .acc-ranking-last{font-size:11px;color:var(--muted);margin-left:auto}
 .acc-ranking-type-content{padding:7px;display:grid;gap:6px;border-top:1px solid var(--line)}
-.acc-ranking-ds-events{display:grid;gap:6px;min-width:0}
+.acc-ranking-ds-events,.acc-ranking-ds-teams{display:grid;gap:6px;min-width:0}
+.acc-ranking-ds-teams{padding:0 7px 7px}
 .acc-ranking-event{background:var(--panel)}
 .acc-ranking-event>summary{font-size:12px;padding:9px}
 .acc-ranking-event .acc-train-week-list{padding:0 10px 8px}
