@@ -126,7 +126,7 @@ function editorialFetch(kind,lang){
  const entry={state:'loading'};
  editorialContentCache.set(key,entry);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
- fetch(new URL('guides/editorial/'+kind+'-'+lang+'.json?v='+(kind==='game'?'gear-20261213':'practical-20261213'),seasonAssetBase),{signal:controller.signal})
+ fetch(new URL('guides/editorial/'+kind+'-'+lang+'.json?v='+(kind==='game'?'gear-20261213':kind==='spend'?'spend-decisions-20261213':'practical-20261213'),seasonAssetBase),{signal:controller.signal})
   .then(r=>{if(!r.ok)throw Error('Editorial guide '+r.status);return r.json();})
   .then(data=>{
    if(!validateEditorial(data,kind))throw Error('Invalid editorial guide');
@@ -184,7 +184,7 @@ function render(){let root=document.getElementById('acc-guides-root');if(!root)r
 const retry=root.querySelector('[data-season-guide-retry]');if(retry)retry.onclick=()=>{seasonLocaleCache.delete(seasonKey(S.season,lng()));render()};
  root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;S.q='';if(S.tab==='spend')S.profile=null;render()});root.querySelectorAll('[data-season]').forEach(b=>b.onclick=()=>{S.season=Number(b.dataset.season);S.manual=true;render()});root.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{S.profile=b.dataset.profile;render()});const input=root.querySelector('#acc-guide-search');input.addEventListener('input',()=>{S.q=input.value.toLocaleLowerCase().trim();const pos=input.selectionStart;render();const next=root.querySelector('#acc-guide-search');next.focus();try{next.setSelectionRange(pos,pos)}catch{}});
 }
-window.ACCGuides={build:'gear-20261213',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
+window.ACCGuides={build:'spend-decisions-20261213',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
 document.addEventListener('DOMContentLoaded',render);
 document.addEventListener('acc:language-changed',render);
 })();
