@@ -22,11 +22,11 @@ Object.assign(labels.fr,{verifyLegacy:'à vérifier',addPast:'Saisir une semaine
 Object.assign(labels.es,{verifyLegacy:'por verificar',addPast:'Registrar semana pasada',editTrain:'Editar',removeTrain:'Eliminar',removeConfirm:'¿Eliminar asignación?',replaceConfirm:'¿Cambiar conductor registrado?'});
 Object.assign(labels.de,{verifyLegacy:'zu prüfen',addPast:'Vergangene Woche erfassen',editTrain:'Bearbeiten',removeTrain:'Entfernen',removeConfirm:'Eintrag löschen?',replaceConfirm:'Gespeicherten Fahrer ändern?'});
 const secondTrainLabels={
- it:{firstFree:'Treno gratuito 1',secondFree:'Treno gratuito 2',secondCriterion:'Criterio treno 2',secondRanks:'Ranghi treno 2',sameCriterion:'Come il treno 1',verifySuggestion:'Proposta da verificare e salvare',trainProposals:'Proposte pronte: verifica e salva ciascuna partenza.',suggestionNone:'Nessun nuovo conducente idoneo.',manualException:'Il conducente è già assegnato o non rispetta le regole. Confermi l’eccezione?',actualDeparture:'Partenza'},
- en:{firstFree:'Free train 1',secondFree:'Free train 2',secondCriterion:'Train 2 criterion',secondRanks:'Train 2 ranks',sameCriterion:'Same as train 1',verifySuggestion:'Review and save this suggestion',trainProposals:'Suggestions ready: review and save each departure.',suggestionNone:'No new eligible drivers.',manualException:'This driver is already assigned or does not meet the rules. Confirm the exception?',actualDeparture:'Departure'},
- fr:{firstFree:'Train gratuit 1',secondFree:'Train gratuit 2',secondCriterion:'Critère du train 2',secondRanks:'Rangs du train 2',sameCriterion:'Comme le train 1',verifySuggestion:'Vérifie et enregistre la proposition',trainProposals:'Propositions prêtes : vérifie et enregistre chaque départ.',suggestionNone:'Pas de nouveau conducteur admissible.',manualException:'Ce conducteur est déjà attribué ou ne respecte pas les règles. Confirmer l’exception ?',actualDeparture:'Départ'},
- es:{firstFree:'Tren gratuito 1',secondFree:'Tren gratuito 2',secondCriterion:'Criterio del tren 2',secondRanks:'Rangos del tren 2',sameCriterion:'Igual que el tren 1',verifySuggestion:'Revisa y guarda la propuesta',trainProposals:'Propuestas listas: revisa y guarda cada salida.',suggestionNone:'No hay nuevos conductores aptos.',manualException:'Este conductor ya está asignado o no cumple las reglas. ¿Confirmas la excepción?',actualDeparture:'Salida'},
- de:{firstFree:'Gratiszug 1',secondFree:'Gratiszug 2',secondCriterion:'Kriterium für Zug 2',secondRanks:'Ränge für Zug 2',sameCriterion:'Wie Zug 1',verifySuggestion:'Vorschlag prüfen und speichern',trainProposals:'Vorschläge bereit: Prüfe und speichere jede Abfahrt.',suggestionNone:'Keine neuen geeigneten Zugführer.',manualException:'Dieser Zugführer ist bereits eingeplant oder erfüllt die Regeln nicht. Ausnahme bestätigen?',actualDeparture:'Abfahrt'}
+ it:{firstFree:'Treno 1',secondFree:'Treno 2',secondCriterion:'Criterio treno 2',secondRanks:'Ranghi treno 2',sameCriterion:'Come il treno 1',verifySuggestion:'Proposta da verificare e salvare',trainProposals:'Proposte pronte: verifica e salva ciascuna partenza.',suggestionNone:'Nessun nuovo conducente idoneo.',manualException:'Il conducente è già assegnato o non rispetta le regole. Confermi l’eccezione?',actualDeparture:'Partenza'},
+ en:{firstFree:'Train 1',secondFree:'Train 2',secondCriterion:'Train 2 criterion',secondRanks:'Train 2 ranks',sameCriterion:'Same as train 1',verifySuggestion:'Review and save this suggestion',trainProposals:'Suggestions ready: review and save each departure.',suggestionNone:'No new eligible drivers.',manualException:'This driver is already assigned or does not meet the rules. Confirm the exception?',actualDeparture:'Departure'},
+ fr:{firstFree:'Train 1',secondFree:'Train 2',secondCriterion:'Critère du train 2',secondRanks:'Rangs du train 2',sameCriterion:'Comme le train 1',verifySuggestion:'Vérifie et enregistre la proposition',trainProposals:'Propositions prêtes : vérifie et enregistre chaque départ.',suggestionNone:'Pas de nouveau conducteur admissible.',manualException:'Ce conducteur est déjà attribué ou ne respecte pas les règles. Confirmer l’exception ?',actualDeparture:'Départ'},
+ es:{firstFree:'Tren 1',secondFree:'Tren 2',secondCriterion:'Criterio del tren 2',secondRanks:'Rangos del tren 2',sameCriterion:'Igual que el tren 1',verifySuggestion:'Revisa y guarda la propuesta',trainProposals:'Propuestas listas: revisa y guarda cada salida.',suggestionNone:'No hay nuevos conductores aptos.',manualException:'Este conductor ya está asignado o no cumple las reglas. ¿Confirmas la excepción?',actualDeparture:'Salida'},
+ de:{firstFree:'Zug 1',secondFree:'Zug 2',secondCriterion:'Kriterium für Zug 2',secondRanks:'Ränge für Zug 2',sameCriterion:'Wie Zug 1',verifySuggestion:'Vorschlag prüfen und speichern',trainProposals:'Vorschläge bereit: Prüfe und speichere jede Abfahrt.',suggestionNone:'Keine neuen geeigneten Zugführer.',manualException:'Dieser Zugführer ist bereits eingeplant oder erfüllt die Regeln nicht. Ausnahme bestätigen?',actualDeparture:'Abfahrt'}
 };
 for(const [lang,t] of Object.entries(secondTrainLabels))Object.assign(labels[lang],t);
 const L=k=>(labels[(getCtx().lang||'it').slice(0,2)]||labels.it)[k]||labels.it[k]||k;
@@ -46,10 +46,10 @@ const slotOf=a=>a?.departure===2?2:1;
 const slotKey=(date,slot)=>date+'-'+slot;
 const recordAt=(date,slot,records=assignments)=>records.find(a=>a.train_date===date&&slotOf(a)===slot);
 const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&Number.isFinite(dateUtc(s).getTime())&&iso(dateUtc(s))===s;
-// ACC calendar cutover, not a claim about the official game rollout date.
-const twoTrainCalendarFrom='2026-12-13';
-const hasSecond=(date,records=assignments)=>date>=twoTrainCalendarFrom||!!recordAt(date,2,records);
-const trainSlots=(date,records=assignments)=>hasSecond(date,records)?[1,2]:[1];
+// Planning always offers both daily trains; archive keeps legacy 1-train weeks clean unless they have Train 2 data or are current/future.
+const planSlots=()=>[1,2];
+const hasSecondInArchive=(date,records=assignments)=>date>=weekStart(trainToday())||records.some(a=>slotOf(a)===2&&weekStart(a.train_date)===weekStart(date));
+const archiveSlots=(date,records=assignments)=>hasSecondInArchive(date,records)?[1,2]:[1];
 const labelSlot=slot=>L(slot===2?'secondFree':'firstFree');
 const tableFor=slot=>slot===2?secondTable:firstTable;
 const ruleFor=(date,slot)=>{
@@ -104,20 +104,20 @@ root.addEventListener('change',e=>{if(e.target.id==='train-week'&&e.target.value
 function render(){if(!root)shell();if(!root)return;root.querySelectorAll('[data-train-tab]').forEach(x=>x.classList.toggle('active',x.dataset.trainTab===tab));const b=root.querySelector('#acc-train-body');if(!b)return;b.innerHTML=tab==='plan'?renderPlan():tab==='archive'?renderArchive():tab==='ranking'?renderRanking():renderRules();if(tab==='ranking')drawRows();}
 function renderPlan(){
  const week=selectedWeek||weekStart(trainToday());
- const entries=Array.from({length:7},(_,i)=>addDays(week,i)).flatMap(date=>trainSlots(date).map(slot=>({date,slot,entry:recordAt(date,slot)})));
+ const entries=Array.from({length:7},(_,i)=>addDays(week,i)).flatMap(date=>planSlots().map(slot=>({date,slot,entry:recordAt(date,slot)})));
  return `<div class="acc-train-toolbar"><label>${L('week')} <input type="date" id="train-week" value="${week}"></label><button class="acc-action acc-action--secondary" data-train-action="refresh">${L('refresh')}</button>${canWrite()?`<button type="button" class="acc-action acc-action--primary" data-train-action="suggest">${L('suggest')}</button>`:''}</div><div class="acc-train-days">${entries.map(({date,slot,entry})=>{
   const key=slotKey(date,slot),draft=pendingEdits.get(key);
   const current=draft&&Object.hasOwn(draft,'player')?draft.player:(entry?.status==='cancelled'?'':(entry?.player_id||suggestedDraft.get(key)?.player.id||''));
   const last=lastAssigned(current,date,slot);
   const slotName=labelSlot(slot);
-  const stamp=hasSecond(date)?`<small class="acc-train-slot-badge">${esc(slotName)}</small>`:'';
+  const stamp=`<small class="acc-train-slot-badge">${esc(slotName)}</small>`;
   const actionContext=`${prettyDate(date)} · ${slotName}`;
   return `<article class="acc-train-day" data-train-key="${key}" data-train-slot="${slot}"><div><b>${esc(weekday(date))}</b><small>${esc(prettyDate(date))}</small>${stamp}</div><div class="acc-train-day-main"><label>${L('criterion')} <select data-criterion="${key}" ${canWrite()?'':'disabled'}>${methodOptions()}</select></label><label>${L('driver')} <select data-player="${key}" ${canWrite()?'':'disabled'}>${optionPlayers(current,null,!!entry?.player_id)}</select></label><small>${suggestedDraft.has(key)&&!entry?.player_id&&!draft?.player?esc(L('verifySuggestion'))+' · ':''}${L('last')}: ${last?prettyDate(last.train_date):'—'}</small></div>${canWrite()?`<div class="acc-train-row-buttons"><button class="acc-action acc-action--secondary" data-train-action="train-save" data-date="${date}" data-slot="${slot}" aria-label="${esc(L('save')+' · '+actionContext)}">${L('save')}</button>${entry?`<button class="acc-action acc-action--secondary" data-train-action="train-remove" data-date="${date}" data-slot="${slot}" aria-label="${esc(L('removeTrain')+' · '+actionContext)}">${L('removeTrain')}</button>`:''}</div>`:''}</article>`;
  }).join('')}</div>`;
 }
 function hydratePlan(){
  const week=selectedWeek||weekStart(trainToday());
- for(let i=0;i<7;i++){const date=addDays(week,i);for(const slot of trainSlots(date)){
+ for(let i=0;i<7;i++){const date=addDays(week,i);for(const slot of planSlots()){
   const key=slotKey(date,slot),a=root.querySelector(`[data-criterion="${key}"]`);
   if(a)a.value=pendingEdits.get(key)?.criterion||recordAt(date,slot)?.criterion||ruleFor(date,slot).method;
  }}
@@ -126,9 +126,9 @@ function renderArchive(){
  const weeks=[...new Set(assignments.map(a=>weekStart(a.train_date)))].sort().reverse();
  const list=weeks.length?weeks.map(w=>{
   const entries=assignments.filter(a=>weekStart(a.train_date)===w);
-  const scheduled=Array.from({length:7},(_,i)=>addDays(w,i)).flatMap(date=>trainSlots(date,entries).map(slot=>({date,slot})));
+  const scheduled=Array.from({length:7},(_,i)=>addDays(w,i)).flatMap(date=>archiveSlots(date,entries).map(slot=>({date,slot})));
   return `<details class="acc-train-week"><summary><strong>${esc(prettyDate(w))} – ${esc(prettyDate(addDays(w,6)))}</strong><span class="muted">${entries.filter(a=>a.player_id&&a.status!=='cancelled').length} / ${scheduled.length}</span></summary><div class="acc-train-week-list">${scheduled.map(({date,slot})=>{
-   const a=recordAt(date,slot,entries),showSlot=hasSecond(date,entries);
+   const a=recordAt(date,slot,entries),showSlot=hasSecondInArchive(date,entries);
    return `<div><span>${esc(weekday(date))} ${esc(prettyDate(date))}${showSlot?' · '+esc(labelSlot(slot)):''}</span><strong>${a?esc(playerName(a.player_id)):'—'}</strong><small>${a?esc(L(a.criterion))+(a.status!=='assigned'?' · '+esc(L('verifyLegacy')):''):'—'}</small>${canWrite()?`<button type="button" class="acc-action acc-action--secondary acc-train-edit-archive" data-train-action="train-edit" data-date="${date}" data-slot="${slot}">${L('editTrain')}</button>`:''}</div>`;
   }).join('')}</div></details>`;
  }).join(''):`<p class="muted">${L('noEntries')}</p>`;
@@ -389,7 +389,7 @@ async function suggest(){
  const week=selectedWeek||weekStart(trainToday());suggestedDraft.clear();pendingEdits.clear();
  for(let i=0;i<7;i++){
   const date=addDays(week,i);
-  for(const slot of trainSlots(date)){
+  for(const slot of planSlots()){
    const old=recordAt(date,slot);
    if(old?.player_id&&old.status!=='cancelled')continue;
    const original=assignments;
@@ -405,7 +405,7 @@ async function suggest(){
  signal(suggestedDraft.size?suggestedDraft.size+' · '+L('trainProposals'):L('suggestionNone'));
 }
 async function saveTrain(date,slot=1){
- if(!canWrite()||busy||!validDate(date)||!trainSlots(date).includes(slot))return;
+ if(!canWrite()||busy||!validDate(date)||![1,2].includes(slot))return;
  const c=getCtx(),key=slotKey(date,slot),departureTag=`${prettyDate(date)} · ${labelSlot(slot)}`;
  const player_id=root.querySelector(`[data-player="${key}"]`)?.value||null;
  const criterion=root.querySelector(`[data-criterion="${key}"]`)?.value||'manual',status='assigned';

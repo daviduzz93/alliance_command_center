@@ -329,7 +329,7 @@ test('Trains: Train 2 supports independent ranks, R1-R3 sees both departures in 
   const trainSrc = read('acc-trains.js');
   const injected = trainSrc.replace(
     'window.ACCTrains={init,open,openRankings',
-    'window.__fx={ruleFor,renderRules,renderPlan,setPending:(k,v)=>pendingEdits.set(k,v),getPending:k=>pendingEdits.get(k),saveTrain};window.ACCTrains={init,open,openRankings'
+    'window.__fx={ruleFor,renderRules,renderPlan,setWeek:w=>{selectedWeek=w},setPending:(k,v)=>pendingEdits.set(k,v),getPending:k=>pendingEdits.get(k),saveTrain};window.ACCTrains={init,open,openRankings'
   );
   let currentCtx = { allianceId: 'ally-1', rank: 'R4', userId: 'u1', lang: 'it' };
   const rootEl = makeEl('div', 'acc-train-root');
@@ -396,11 +396,22 @@ test('Trains: Train 2 supports independent ranks, R1-R3 sees both departures in 
   assert.equal(upserts[0].table, 'acc_train_assignments');
   assert.deepEqual(JSON.parse(JSON.stringify(env.__fx.getPending('2026-12-14-2'))), { player: 'p-r2', criterion: 'vs_daily' });
 
-  // R1-R3 Rules view displays both Free Train 1 and Free Train 2
+  // Planning renders 2 trains/day (14 slots) for all 7 days even on dates before 2026-12-13, labeled Treno 1 / Treno 2
+  env.__fx.setWeek('2026-04-13');
+  const planHtml = env.__fx.renderPlan();
+  assert.equal((planHtml.match(/class="acc-train-day"/g) || []).length, 14);
+  assert.match(planHtml, /data-train-key="2026-04-13-1"/);
+  assert.match(planHtml, /data-train-key="2026-04-13-2"/);
+  assert.match(planHtml, /Treno 1/);
+  assert.match(planHtml, /Treno 2/);
+  assert.doesNotMatch(planHtml, /Treno gratuito/);
+
+  // R1-R3 Rules view displays both Treno 1 and Treno 2
   currentCtx = { ...currentCtx, rank: 'R2' };
   const memberRulesHtml = env.__fx.renderRules();
-  assert.match(memberRulesHtml, /Treno gratuito 1/);
-  assert.match(memberRulesHtml, /Treno gratuito 2/);
+  assert.match(memberRulesHtml, /Treno 1/);
+  assert.match(memberRulesHtml, /Treno 2/);
+  assert.doesNotMatch(memberRulesHtml, /Treno gratuito/);
   assert.match(memberRulesHtml, /VS giornaliero/);
 });
 
