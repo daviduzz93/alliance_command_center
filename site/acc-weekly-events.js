@@ -47,9 +47,11 @@ function renderToday(host,opts){
  if(!host)return;const t=get(opts),now=new Date();let zone=opts.zone?.()||'UTC';
  try{new Intl.DateTimeFormat('en',{timeZone:zone})}catch{zone='UTC'}
  const items=upcomingEvents(current.records,now).slice(0,6);
- host.replaceChildren();host.append(elements('h3',null,t.homeNext));
+ host.hidden=!current.loadError&&!items.length;
+ host.replaceChildren();
+ if(host.hidden)return;
+ host.append(elements('h3',null,t.homeNext));
  if(current.loadError){host.append(elements('p','acc-week-muted',t.error));return;}
- if(!items.length){host.append(elements('p','acc-week-muted',t.homeEmpty));return;}
  for(const {event,start,end,date} of items){
   const row=elements('button','acc-week-today-row acc-week-home-link');row.type='button';
   const dateText=new Intl.DateTimeFormat(opts.lang?.()||'it',{day:'numeric',month:'short',timeZone:zone}).format(start);
