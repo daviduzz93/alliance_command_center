@@ -788,6 +788,7 @@ async function boot(){
   try{const saved=localStorage.getItem("acc_demo_language");if(dict[saved])lang=saved}catch{}
   try{bind();applyLang()}catch(error){console.error("ACC init failed",error);const loc=String(error?.stack||"").match(/app\.js:(\d+):(\d+)/);$("warning").classList.remove("hidden");$("warning").textContent=t("startup-error")+String(error?.name||"UnknownError")+(loc?" · app.js:"+loc[1]:"")+" · "+String(error?.message||"").slice(0,110);return}
   if(window.ACC_BOOT_WARNINGS?.length){console.warn("ACC optional modules",window.ACC_BOOT_WARNINGS);const note=$("warning");note.classList.remove("hidden");note.textContent=t("bootWarning")+window.ACC_BOOT_WARNINGS.join(", ");}
+  if(!missing&&!window.supabase?.createClient&&window.ACCAuthLibrary)await window.ACCAuthLibrary;
   if(missing||!window.supabase?.createClient){$("warning").classList.remove("hidden");$("warning").textContent=t(missing?"config-warning":"supabase-warning");return}
   const callback=new URLSearchParams(location.hash.slice(1));
   let recovering=callback.get("type")==="recovery";
