@@ -136,6 +136,157 @@ function tacticalLabel(p){return p.game_name||p.name||String(p.id)}
 let simpleTab='home',simpleSide='a',simplePhase='start_0_10',simpleSelected=null;
 let simpleFinalEnabled={a:false,b:false},simpleConfirmed={a:false,b:false},simplePlanLanguage='it';
 let simplePicks={a:new Map(),b:new Map()},simpleInitialized=new Set();
+// Unsaved formations belong to one account, alliance and Friday in this browser.
+// Only IDs, roles, tactical placements and revision checks are persisted.
+const LOCAL_DRAFT_PREFIX='acc.ds.local-draft.v1:';
+const LOCAL_DRAFT_WORDS={
+ it:['Hai una bozza DS su questo dispositivo.','Riprendi bozza','Scarta bozza','Scartare la bozza locale? Le formazioni salvate su ACC non cambieranno.','Bozza ripresa. Ricontrolla disponibilità e assegnazioni prima di confermare.','Il browser non è riuscito a salvare la bozza su questo dispositivo.','La bozza locale è stata aggiornata in un’altra scheda. Le modifiche qui non vengono salvate in locale.','Confronta il piano più recente nell’archivio prima di salvare questa bozza.','Copia della bozza salvata su questo dispositivo.','Scartare la bozza locale di questo Team e aprire il piano dall’archivio?'],
+ en:['A DS draft is saved on this device.','Resume draft','Discard draft','Discard this local draft? Lineups saved in ACC will not change.','Draft restored. Review availability and assignments before confirming.','The browser could not save the draft on this device.','The local draft was updated in another tab. Changes here are not saved locally.','Compare the latest plan in the archive before saving this draft.','A copy of the draft is saved on this device.','Discard this team’s local draft and open the plan from the archive?'],
+ fr:['Un brouillon DS est enregistré sur cet appareil.','Reprendre le brouillon','Abandonner le brouillon','Abandonner le brouillon local ? Les formations enregistrées dans ACC ne changeront pas.','Brouillon repris. Vérifiez les disponibilités et les affectations avant de confirmer.','Le navigateur n’a pas pu enregistrer le brouillon sur cet appareil.','Le brouillon local a été modifié dans un autre onglet. Les changements ici ne sont pas enregistrés localement.','Comparez avec le dernier plan dans les archives avant d’enregistrer ce brouillon.','Copie du brouillon enregistrée sur cet appareil.','Abandonner le brouillon local de cette équipe et ouvrir le plan des archives ?'],
+ es:['Hay un borrador de DS en este dispositivo.','Retomar borrador','Descartar borrador','¿Descartar el borrador local? Las formaciones guardadas en ACC no cambiarán.','Borrador recuperado. Revisa las disponibilidades y las asignaciones antes de confirmar.','El navegador no pudo guardar el borrador en este dispositivo.','El borrador local se actualizó en otra pestaña. Los cambios aquí no se guardan en local.','Compara el plan más reciente en el archivo antes de guardar el borrador.','Copia del borrador guardada en este dispositivo.','¿Descartar el borrador local de este equipo y abrir el plan del archivo?'],
+ de:['Auf diesem Gerät ist ein DS-Entwurf gespeichert.','Entwurf fortsetzen','Entwurf verwerfen','Lokalen Entwurf verwerfen? In ACC gespeicherte Aufstellungen bleiben unverändert.','Entwurf geladen. Verfügbarkeiten und Zuweisungen vor dem Bestätigen prüfen.','Der Browser konnte den Entwurf auf diesem Gerät nicht speichern.','Der lokale Entwurf wurde in einem anderen Tab aktualisiert. Änderungen hier werden nicht lokal gespeichert.','Vergleiche vor dem Speichern den neuesten Plan im Archiv.','Kopie des Entwurfs auf diesem Gerät gespeichert.','Lokalen Entwurf für dieses Team verwerfen und den Plan aus dem Archiv öffnen?']
+};
+const localDraftWords=()=>LOCAL_DRAFT_WORDS[(getContext()?.lang||'it').slice(0,2)]||LOCAL_DRAFT_WORDS.it;
+const LOCAL_DRAFT_DAYS=8*86400000;
+let localDraftScope='',localDraftRaw=null,localDraftStatus='',localDraftPending=null;
+let localDraftSides={},localDraftRecovered={},localDraftSeq={a:0,b:0};
+function resetLocalDraftState(){
+ localDraftScope='';localDraftRaw=null;localDraftStatus='';localDraftPending=null;
+ localDraftSides={};localDraftRecovered={};localDraftSeq={a:0,b:0};
+}
+function localDraftKey(){
+ const c=getContext();
+ if(!c?.userId||!officer(c)||!sameIdentity({allianceId:loadedAllianceId,week})||!week||week!==getWeek())return '';
+ return LOCAL_DRAFT_PREFIX+encodeURIComponent(c.userId)+':'+encodeURIComponent(c.allianceId);
+}
+const localRevision=n=>Number.isSafeInteger(n)&&n>=0?n:null;
+const draftBuilding=key=>typeof key==='string'&&(key==='unassigned'||Object.hasOwn(root.ACCTactical?.BUILDINGS||{},key));
+function decodeLocalPickList(rows,members){
+ if(!Array.isArray(rows)||rows.length>30)return new Map();
+ const picks=new Map();let starters=0,reserves=0;
+ for(const row of rows){
+  if(!Array.isArray(row)||!members.has(row[0])||picks.has(row[0]))continue;
+  if(row[1]==='starter'&&starters<20){picks.set(row[0],'starter');starters++;}
+  else if(row[1]==='reserve'&&reserves<10){picks.set(row[0],'reserve');reserves++;}
+ }
+ return picks;
+}
+function decodeLocalPlan(saved,starters){
+ if(!saved||!starters.length||!root.ACCTactical?.PHASES)return null;
+ const roster=new Map(starters.map(p=>[p.id,p]));
+ const phases={};
+ for(const phase of root.ACCTactical.PHASES){
+  const rows=saved.phases?.[phase];
+  if(!Array.isArray(rows)||rows.length!==starters.length)return null;
+  const seen=new Set();phases[phase]=[];
+  for(const entry of rows){
+   const p=roster.get(entry?.playerId);
+   if(!p||seen.has(p.id)||!draftBuilding(entry.building))return null;
+   seen.add(p.id);
+   phases[phase].push({playerId:p.id,name:p.game_name||p.id,building:entry.building,slot:phases[phase].length,manual:Boolean(entry.manual),
+    additionalBuildings:[...new Set((Array.isArray(entry.additionalBuildings)?entry.additionalBuildings:[]).filter(key=>draftBuilding(key)&&key!=='unassigned'&&key!==entry.building))].slice(0,2)});
+  }
+ }
+ return {strategyId:typeof saved.strategyId==='string'&&saved.strategyId.length<=80?saved.strategyId:'manual',finalCounter:'none',phases};
+}
+function readLocalDraft(){
+ const key=localDraftKey();if(!key)return;
+ localDraftScope=key;
+ try{
+  localDraftRaw=localStorage.getItem(key);if(!localDraftRaw)return;
+  if(localDraftRaw.length>48000)throw Error('Local draft payload too large');
+  const draft=JSON.parse(localDraftRaw),now=Date.now();
+  if(draft?.version!==1||draft.week!==week||!Number.isFinite(draft.updated)||draft.updated>now+300000||now-draft.updated>LOCAL_DRAFT_DAYS){localStorage.removeItem(key);localDraftRaw=null;return;}
+  if(['a','b'].some(side=>Array.isArray(draft.sides?.[side]?.picks)&&battleCanEdit(week,side)))localDraftPending=draft;
+  else{localStorage.removeItem(key);localDraftRaw=null;}
+ }catch{localDraftStatus='unavailable';}
+}
+function persistLocalDraft(){
+ const key=localDraftKey();if(!key||key!==localDraftScope||localDraftPending)return false;
+ try{
+  if(localStorage.getItem(key)!==localDraftRaw){localDraftStatus='otherTab';return false;}
+  const raw=Object.keys(localDraftSides).length?JSON.stringify({version:1,week,updated:Date.now(),side:simpleSide,sides:localDraftSides}):null;
+  if(raw)localStorage.setItem(key,raw);else localStorage.removeItem(key);
+  localDraftRaw=raw;localDraftStatus=raw?'saved':'';
+  return true;
+ }catch{localDraftStatus='unavailable';return false;}
+}
+function recordLocalDraft(side){
+ if(!localDraftScope||localDraftScope!==localDraftKey()||localDraftPending||!battleCanEdit(week,side))return;
+ const event=generated?.result?.events?.[side];
+ const picks=[...(simplePicks[side]||new Map())];
+ const starters=picks.filter(([,role])=>role==='starter').map(([id])=>id);
+ let plan=null;
+ if(event&&starters.length&&event.starters.length===starters.length&&event.starters.every(p=>starters.includes(p.id))&&tacticalPlans?.[side]){
+  const source=tacticalPlans[side];
+  plan={strategyId:source.strategyId,phases:Object.fromEntries(root.ACCTactical.PHASES.map(phase=>[phase,(source.phases[phase]||[]).map(({playerId,building,manual,additionalBuildings})=>({playerId,building,manual,additionalBuildings}))]))};
+ }
+ localDraftSides[side]={picks,plan,finalEnabled:Boolean(simpleFinalEnabled[side]),confirmedRevision:localRevision(confirmedRevision[side]),
+  battleRevision:Object.hasOwn(localDraftRecovered,side)?localDraftRecovered[side]:battleRevisionIdentity===loadedAllianceId+'|'+week?localRevision(battleRevisions[side]):null};
+ localDraftSeq[side]++;
+ persistLocalDraft();renderLocalDraftNotice();
+}
+function forgetLocalDraftSide(side,expected=localDraftSeq[side]){
+ if(expected!==localDraftSeq[side])return;
+ delete localDraftRecovered[side];
+ if(Object.hasOwn(localDraftSides,side)){delete localDraftSides[side];persistLocalDraft();}
+}
+function resumeLocalDraft(){
+ const draft=localDraftPending,key=localDraftKey();
+ if(!draft||!key||key!==localDraftScope)return;
+ try{if(localStorage.getItem(key)!==localDraftRaw){localDraftStatus='otherTab';renderLocalDraftNotice();return;}}catch{localDraftStatus='unavailable';renderLocalDraftNotice();return;}
+ const roster=new Map(allRoster.map(p=>[p.id,p]));
+ const events={a:{starters:[],reserves:[]},b:{starters:[],reserves:[]}};
+ const restored=[];
+ for(const side of ['a','b']){
+  const saved=draft.sides?.[side];
+  if(!saved||!Array.isArray(saved.picks)||!battleCanEdit(week,side))continue;
+  const picks=decodeLocalPickList(saved.picks,roster);
+  simplePicks[side]=picks;simpleInitialized.add(side);
+  const event={starters:[],reserves:[]};
+  for(const [id,role] of picks)event[role==='starter'?'starters':'reserves'].push(roster.get(id));
+  events[side]=event;
+  const plan=decodeLocalPlan(saved.plan,event.starters);
+  if(plan){if(!tacticalPlans)tacticalPlans={};tacticalPlans[side]=plan;}
+  simpleConfirmed[side]=false;simpleFinalEnabled[side]=Boolean(plan&&saved.finalEnabled);
+  confirmedRevision[side]=localRevision(saved.confirmedRevision);
+  localDraftRecovered[side]=localRevision(saved.battleRevision);
+  localDraftSides[side]=saved;restored.push(side);
+ }
+ if(!restored.length)return;
+ if(tacticalPlans)generated={result:{events,complete:true,metrics:{},excluded:[],errors:[],warnings:[]},starters:Math.max(events.a.starters.length,events.b.starters.length),reserves:Math.max(events.a.reserves.length,events.b.reserves.length),identity:saveIdentity()};
+ simpleSide=restored.includes(draft.side)?draft.side:restored[0];
+ simpleTab=tacticalPlans?.[simpleSide]?'map':'team';simplePhase='start_0_10';simpleSelected=null;
+ localDraftPending=null;localDraftStatus='saved';
+ setSaveButtons();simpleRender();setSimpleStatus(localDraftWords()[4]);
+}
+function discardLocalDraft(){
+ const key=localDraftKey();
+ if(!localDraftPending||key!==localDraftScope||!window.confirm(localDraftWords()[3]))return;
+ try{
+  if(localStorage.getItem(key)!==localDraftRaw){localDraftStatus='otherTab';renderLocalDraftNotice();return;}
+  localStorage.removeItem(key);localDraftRaw=null;localDraftPending=null;localDraftStatus='';simpleRender();
+ }catch{localDraftStatus='unavailable';renderLocalDraftNotice();}
+}
+function renderLocalDraftNotice(){
+ const content=$('ds-simple-content');if(!content?.parentNode)return;
+ let host=$('ds-local-draft-notice');
+ if(!host){host=document.createElement('section');host.id='ds-local-draft-notice';host.className='ds-lab-postclose-notice';host.setAttribute('aria-live','polite');content.before(host);}
+ const visible=Boolean(officer(getContext())&&(localDraftPending||localDraftStatus));
+ host.hidden=!visible;
+ if(!visible){if(host.firstChild)host.replaceChildren();return;}
+ const words=localDraftWords(),marker=String(Boolean(localDraftPending))+'|'+localDraftStatus+'|'+(getContext()?.lang||'it');
+ if(host.dataset.localDraftMarker===marker&&host.firstChild)return;
+ host.dataset.localDraftMarker=marker;host.replaceChildren();
+ if(localDraftPending){
+  host.append(textNode('strong',words[0]));
+  const resume=textNode('button',words[1],'primary');resume.type='button';resume.onclick=resumeLocalDraft;
+  const discard=textNode('button',words[2],'secondary');discard.type='button';discard.onclick=discardLocalDraft;
+  host.append(resume,discard);
+ }
+ if(localDraftStatus)host.append(textNode('p',words[{unavailable:5,otherTab:6,saved:8}[localDraftStatus]],'muted small'));
+}
+
 // Shared battle plan archive is separate from DS attendance/history.
 let battleArchive=[],archiveLoadedFor='',battleRevisions={a:0,b:0},battleRevisionIdentity='',archiveSelected=null,archiveLanguage='it',archiveBusy=false,archiveWeek='';
 const ARCHIVE_LANG={it:{archive:'Archivio piani di battaglia',saved:'Piano salvato su ACC',save:'Salva piano di battaglia',load:'Apri piano',edit:'Modifica piano',locked:'Bloccato · solo lettura',editable:'Modificabile fino all’inizio del Team',empty:'Nessun piano salvato',failed:'Archivio non disponibile',saving:'Salvataggio...',conflict:'Un altro ufficiale ha aggiornato il piano. Ricarica l’archivio.',week:'Venerdì',refresh:'Aggiorna archivio',filterWeek:'Settimana del venerdì',delete:'Elimina piano',confirmDelete:'Eliminare definitivamente il piano di TEAM {team} di venerdì {date}? Questa operazione non può essere annullata.',deleted:'Piano eliminato',deleteFailed:'Impossibile eliminare il piano. Verifica i permessi del database e riprova.',changed:'Il piano è stato aggiornato da un altro ufficiale. Ricarica l’archivio.'},en:{archive:'Battle plan archive',saved:'Plan saved on ACC',save:'Save battle plan',load:'Open plan',edit:'Edit plan',locked:'Locked · read only',editable:'Editable until team start',empty:'No saved plans',failed:'Archive unavailable',saving:'Saving...',conflict:'Another officer changed this plan. Reload the archive.',week:'Friday',refresh:'Refresh archive',filterWeek:'Friday week',delete:'Delete plan',confirmDelete:'Permanently delete TEAM {team} plan for Friday {date}? This cannot be undone.',deleted:'Plan deleted',deleteFailed:'Unable to delete plan. Check database permissions.',changed:'Another officer updated this plan. Refresh the archive.'},fr:{archive:'Archives des plans de bataille',saved:'Plan enregistré',save:'Enregistrer le plan',load:'Ouvrir le plan',edit:'Modifier le plan',locked:'Verrouillé · lecture seule',editable:'Modifiable jusqu’au reset du jeudi',empty:'Aucun plan enregistré',failed:'Archives indisponibles',saving:'Enregistrement...',conflict:'Plan modifié par un autre officier.',week:'Vendredi',refresh:'Actualiser',filterWeek:'Semaine du vendredi',delete:'Supprimer le plan',confirmDelete:'Supprimer définitivement le plan TEAM {team} du vendredi {date} ? Action irréversible.',deleted:'Plan supprimé',deleteFailed:'Suppression impossible. Vérifiez les autorisations.',changed:'Un autre officier a modifié ce plan. Actualisez.'},es:{archive:'Archivo de planes de batalla',saved:'Plan guardado',save:'Guardar plan',load:'Abrir plan',edit:'Editar plan',locked:'Bloqueado · solo lectura',editable:'Editable hasta el reinicio del jueves',empty:'No hay planes guardados',failed:'Archivo no disponible',saving:'Guardando...',conflict:'Otro oficial cambió el plan.',week:'Viernes',refresh:'Actualizar',filterWeek:'Semana del viernes',delete:'Eliminar plan',confirmDelete:'¿Eliminar definitivamente el plan TEAM {team} del viernes {date}? No se puede deshacer.',deleted:'Plan eliminado',deleteFailed:'No se pudo eliminar. Comprueba los permisos.',changed:'Otro oficial actualizó el plan. Recarga.'},de:{archive:'Schlachtplan-Archiv',saved:'Plan gespeichert',save:'Schlachtplan speichern',load:'Plan öffnen',edit:'Plan bearbeiten',locked:'Gesperrt · nur lesen',editable:'Bis zum Donnerstag-Reset bearbeitbar',empty:'Keine gespeicherten Pläne',failed:'Archiv nicht verfügbar',saving:'Speichere...',conflict:'Ein anderer Offizier hat den Plan geändert.',week:'Freitag',refresh:'Archiv aktualisieren',filterWeek:'Freitagswoche',delete:'Plan löschen',confirmDelete:'TEAM {team}-Plan für Freitag {date} endgültig löschen? Dies kann nicht rückgängig gemacht werden.',deleted:'Plan gelöscht',deleteFailed:'Löschen fehlgeschlagen. Berechtigungen prüfen.',changed:'Ein anderer Offizier hat den Plan geändert. Archiv aktualisieren.'}};
@@ -161,16 +312,40 @@ return {schema:'ACC_BATTLE_PLAN_V1',starters:event.starters.map(person),reserves
 async function fetchBattleArchive(){const identity=saveIdentity();if(!identity.allianceId||!officer(getContext()))return;archiveBusy=true;try{const {data,error}=await getClient().from('acc_ds_battle_plans').select('alliance_id,event_friday,team,plan,revision,updated_at').eq('alliance_id',identity.allianceId).order('event_friday',{ascending:false}).order('team',{ascending:true});if(error)throw error;if(getContext()?.allianceId!==identity.allianceId)return;battleArchive=data||[];archiveLoadedFor=identity.allianceId;// A list refresh must NEVER advance the revision of an open, possibly stale editor.
 const revisionIdentity=identity.allianceId+'|'+identity.week;
 if(battleRevisionIdentity!==revisionIdentity){battleRevisions={a:0,b:0};for(const row of battleArchive.filter(r=>r.event_friday===week))battleRevisions[row.team]=Number(row.revision)||0;battleRevisionIdentity=revisionIdentity}}catch(error){console.warn('Battle archive load error',error);setSimpleStatus(al('failed')+': '+(error.message||error))}finally{archiveBusy=false;simpleRender()}}
-async function saveBattlePlan(side){if(!simpleAllowed()||!battleCanEdit(week,side)||archiveBusy)return;archiveBusy=true;setSimpleStatus(al('saving'));try{const team=generated?.result?.events?.[side];if(!team||!await signupsPermitConfirmation(side,[...team.starters,...team.reserves].map(p=>p.id)))return;const plan=battleSnapshot(side);const expected=battleRevisions[side]||0;
-// Show a meaningful stale-editor warning before calling the revision-checked RPC.
-const latest=await getClient().from('acc_ds_battle_plans').select('revision').eq('alliance_id',loadedAllianceId).eq('event_friday',week).eq('team',side);
-if(latest.error)throw latest.error;
-if((Number(latest.data?.[0]?.revision)||0)!==expected){setSimpleStatus(al('conflict')+' '+conflictDetails('battle'));return}
-const {data,error}=await getClient().rpc('acc_ds_save_battle_plan',{p_alliance_id:loadedAllianceId,p_event_friday:week,p_team:side,p_plan:plan,p_expected_revision:expected});if(error)throw error;battleRevisions[side]=Number(data);setSimpleStatus(al('saved'));await fetchBattleArchive();
- if(battleArchive.some(r=>r.event_friday===week&&r.team==='a')&&battleArchive.some(r=>r.event_friday===week&&r.team==='b')){
-  const sync=await getClient().rpc('acc_ds_sync_rotation_exclusions',{p_alliance_id:loadedAllianceId,p_event_friday:week});
-  if(sync.error){console.warn('Rotation snapshot not saved',sync.error);setSimpleStatus(al('saved')+' · '+sync.error.message)}
- }}catch(error){console.warn('Battle plan save error',error);setSimpleStatus(error.code==='40001'?al('conflict')+' '+conflictDetails('battle'):(error.message||al('failed')))}finally{archiveBusy=false}}
+async function saveBattlePlan(side){
+ if(!simpleAllowed()||!battleCanEdit(week,side)||archiveBusy)return;
+ const identity=saveIdentity(),client=getClient(),userId=getContext()?.userId,token=request;
+ const valid=()=>token===request&&sameIdentity(identity)&&userId===getContext()?.userId;
+ if(!client)return;
+ archiveBusy=true;setSimpleStatus(al('saving'));
+ try{
+  const team=generated?.result?.events?.[side];
+  if(!team||!await signupsPermitConfirmation(side,[...team.starters,...team.reserves].map(p=>p.id))||!valid())return;
+  const revision=localDraftSeq[side];
+  const plan=battleSnapshot(side);
+  const expected=Object.hasOwn(localDraftRecovered,side)?localDraftRecovered[side]:battleRevisions[side]||0;
+  const latest=await client.from('acc_ds_battle_plans').select('revision').eq('alliance_id',identity.allianceId).eq('event_friday',identity.week).eq('team',side);
+  if(!valid())return;
+  if(latest.error)throw latest.error;
+  const actual=Number(latest.data?.[0]?.revision)||0;
+  if(expected===null&&actual>0){setSimpleStatus(localDraftWords()[7]);return;}
+  if(actual!==(expected??0)){setSimpleStatus(al('conflict')+' '+conflictDetails('battle'));return;}
+  if(!battleCanEdit(identity.week,side))return;
+  const {data,error}=await client.rpc('acc_ds_save_battle_plan',{p_alliance_id:identity.allianceId,p_event_friday:identity.week,p_team:side,p_plan:plan,p_expected_revision:expected??0});
+  if(!valid())return;
+  if(error)throw error;
+  battleRevisions[side]=Number(data);delete localDraftRecovered[side];
+  if(revision===localDraftSeq[side])forgetLocalDraftSide(side,revision);
+  else if(Object.hasOwn(localDraftSides,side))recordLocalDraft(side);
+  setSimpleStatus(al('saved'));await fetchBattleArchive();
+  if(!valid())return;
+  if(battleArchive.some(r=>r.event_friday===identity.week&&r.team==='a')&&battleArchive.some(r=>r.event_friday===identity.week&&r.team==='b')){
+   const sync=await client.rpc('acc_ds_sync_rotation_exclusions',{p_alliance_id:identity.allianceId,p_event_friday:identity.week});
+   if(valid()&&sync.error){console.warn('Rotation snapshot not saved',sync.error);setSimpleStatus(al('saved')+' · '+sync.error.message);}
+  }
+ }catch(error){if(valid()){console.warn('Battle plan save error',error);setSimpleStatus(error.code==='40001'?al('conflict')+' '+conflictDetails('battle'):(error.message||al('failed')));}}
+ finally{archiveBusy=false;}
+}
 const CONFLICT_GUIDE={
  it:{battle:'La tua bozza resta aperta e non è stata sovrascritta. Apri l’archivio per confrontare le modifiche; ricarica il piano aggiornato prima di un nuovo salvataggio.',draft:'La tua composizione rimane visibile e non è stata salvata. Ricarica le iscrizioni per consultare la versione aggiornata prima di riprovare.'},
  en:{battle:'Your unsaved plan remains open. Compare it with the archive, then load the latest plan before saving again.',draft:'Your unsaved lineup remains visible. Reload registrations to review the latest draft before saving again.'},
@@ -179,9 +354,11 @@ const CONFLICT_GUIDE={
  de:{battle:'Dein lokaler Plan bleibt geöffnet. Vergleiche ihn mit dem Archiv und lade die neueste Version vor erneutem Speichern.',draft:'Deine lokale Aufstellung bleibt sichtbar. Lade die Anmeldungen neu, bevor du erneut speicherst.'}
 };
 function conflictDetails(kind){const lang=(getContext()?.lang||'it').slice(0,2);return (CONFLICT_GUIDE[lang]||CONFLICT_GUIDE.it)[kind]}
-function restoreBattlePlan(row){if(row.event_friday!==week||!battleCanEdit(row.event_friday,row.team)||!officer(getContext())||!sameIdentity({allianceId:loadedAllianceId,week})){setSimpleStatus(al('locked'));return}const snap=row.plan;const byId=new Map(loaded.map(p=>[p.id,p]));const events={};for(const slot of ['a','b']){const previous=generated?.result?.events?.[slot];events[slot]=previous||{starters:[],reserves:[]}};
+function restoreBattlePlan(row){if(localDraftPending)return;if(row.event_friday!==week||!battleCanEdit(row.event_friday,row.team)||!officer(getContext())||!sameIdentity({allianceId:loadedAllianceId,week})){setSimpleStatus(al('locked'));return}const snap=row.plan;const byId=new Map(loaded.map(p=>[p.id,p]));const events={};for(const slot of ['a','b']){const previous=generated?.result?.events?.[slot];events[slot]=previous||{starters:[],reserves:[]}};
 const roster=type=>(snap[type]||[]).map(p=>byId.get(p.id)).filter(Boolean);if(roster('starters').length!==snap.starters.length||roster('reserves').length!==snap.reserves.length){setSimpleStatus('Giocatori non più disponibili: il piano storico resta consultabile.');return}
-events[row.team]={starters:roster('starters'),reserves:roster('reserves')};generated={result:{events,complete:true,errors:[],warnings:[],excluded:[],metrics:{}},starters:events[row.team].starters.length,reserves:events[row.team].reserves.length,identity:saveIdentity()};tacticalPlans=tacticalPlans||{};tacticalPlans[row.team]={strategyId:'manual',finalCounter:'none',phases:structuredClone(snap.phases)};simpleConfirmed[row.team]=true;simpleFinalEnabled[row.team]=Boolean(snap.phase3Enabled);battleRevisions[row.team]=row.revision;simplePicks[row.team]=new Map([...events[row.team].starters.map(p=>[p.id,'starter']),...events[row.team].reserves.map(p=>[p.id,'reserve'])]);simpleInitialized.add(row.team);simpleSide=row.team;simpleTab='preview';simplePlanLanguage=snap.language||'it';setSimpleStatus('');simpleRender()}
+ if(Object.hasOwn(localDraftSides,row.team)&&!window.confirm(localDraftWords()[9]))return;
+ forgetLocalDraftSide(row.team);
+ events[row.team]={starters:roster('starters'),reserves:roster('reserves')};generated={result:{events,complete:true,errors:[],warnings:[],excluded:[],metrics:{}},starters:events[row.team].starters.length,reserves:events[row.team].reserves.length,identity:saveIdentity()};tacticalPlans=tacticalPlans||{};tacticalPlans[row.team]={strategyId:'manual',finalCounter:'none',phases:structuredClone(snap.phases)};simpleConfirmed[row.team]=true;simpleFinalEnabled[row.team]=Boolean(snap.phase3Enabled);battleRevisions[row.team]=row.revision;simplePicks[row.team]=new Map([...events[row.team].starters.map(p=>[p.id,'starter']),...events[row.team].reserves.map(p=>[p.id,'reserve'])]);simpleInitialized.add(row.team);simpleSide=row.team;simpleTab='preview';simplePlanLanguage=snap.language||'it';setSimpleStatus('');simpleRender()}
 async function deleteBattlePlan(row){
  if(archiveBusy||!officer(getContext())||!row)return;
  const message=al('confirmDelete').replace('{team}',row.team.toUpperCase()).replace('{date}',row.event_friday);
@@ -230,7 +407,7 @@ const simpleLanguages={
 };
 function st(k){const lang=(getContext()?.lang||'it').slice(0,2);return (simpleLanguages[lang]||simpleLanguages.it)[k]||simpleLanguages.it[k]||k}
 function setSimpleStatus(message){const e=$('ds-simple-status');if(e)e.textContent=message||''}
-function simpleAllowed(){return officer(getContext())&&sameIdentity({allianceId:loadedAllianceId,week})&&battleCanEdit(week,simpleSide)}
+function simpleAllowed(){return !localDraftPending&&officer(getContext())&&sameIdentity({allianceId:loadedAllianceId,week})&&battleCanEdit(week,simpleSide)}
 function simpleSwitcher(parent,options,value,onChange){const bar=document.createElement('div');bar.className='ds-simple-switch';for(const [code,label] of options){const b=textNode('button',label);b.type='button';b.className=value===code?'active':'';b.onclick=()=>onChange(code);bar.append(b)}parent.append(bar)}
 
 // ACC v5.22: stesse icone SVG lineari della Home, senza font/emoji diversi per sistema.
@@ -387,14 +564,14 @@ function renderLabHome(host){
  const archive=labLabelIcon(textNode('button',''),'archive',labText('archive')+' · '+labText('archiveHint'));archive.type='button';archive.className='ds-lab-archive-shortcut';archive.onclick=()=>labOpenTab('archive');host.append(archive);
 }
 
-function simpleRender(){const rootNode=$('ds-simple-content');if(!rootNode)return;const weekSummary=$('ds-lab-week-summary');if(weekSummary)weekSummary.textContent=week||'Prepara i piani di Team A e Team B';rootNode.replaceChildren();renderSignupNotice();const nav=$('ds-simple-planner');if(!nav)return;const chatWrap=$('ds-chat-presets-wrap');if(chatWrap){const visible=simpleTab==='preview'&&Boolean(simpleConfirmed[simpleSide])&&Boolean(generated?.result?.complete)&&officer(getContext());chatWrap.classList.toggle('hidden',!visible);if(!visible)chatWrap.open=false;const language=(getContext()?.lang||'it').slice(0,2);const titles={it:'Messaggi salvati · Chat alleanza',en:'Saved messages · Alliance chat',fr:'Messages enregistrés · Chat alliance',es:'Mensajes guardados · Chat alianza',de:'Gespeicherte Nachrichten · Allianz-Chat'};const summary=$('ds-chat-presets-summary');if(summary)labLabelIcon(summary,'chat',titles[language]||titles.it);}
+function simpleRender(){const rootNode=$('ds-simple-content');if(!rootNode)return;const weekSummary=$('ds-lab-week-summary');if(weekSummary)weekSummary.textContent=week||'Prepara i piani di Team A e Team B';rootNode.replaceChildren();renderSignupNotice();renderLocalDraftNotice();const nav=$('ds-simple-planner');if(!nav)return;const chatWrap=$('ds-chat-presets-wrap');if(chatWrap){const visible=simpleTab==='preview'&&Boolean(simpleConfirmed[simpleSide])&&Boolean(generated?.result?.complete)&&officer(getContext());chatWrap.classList.toggle('hidden',!visible);if(!visible)chatWrap.open=false;const language=(getContext()?.lang||'it').slice(0,2);const titles={it:'Messaggi salvati · Chat alleanza',en:'Saved messages · Alliance chat',fr:'Messages enregistrés · Chat alliance',es:'Mensajes guardados · Chat alianza',de:'Gespeicherte Nachrichten · Allianz-Chat'};const summary=$('ds-chat-presets-summary');if(summary)labLabelIcon(summary,'chat',titles[language]||titles.it);}
  nav.classList.toggle('hidden',!officer(getContext()));if(!officer(getContext()))return;
  nav.querySelectorAll('[data-simple-tab]').forEach(b=>{const code=b.dataset.simpleTab;labLabelIcon(b,code,labText(code));b.classList.toggle('active',code===simpleTab);b.setAttribute('aria-current',String(code===simpleTab))});
  if(simpleTab==='home'){renderLabHome(rootNode);return}
  if(simpleTab==='archive'){renderBattleArchive(rootNode);return}
  if(!loaded.length){rootNode.append(textNode('p',st('empty'),'muted'));const b=textNode('button',tr('load'));b.type='button';b.className='primary';b.onclick=load;rootNode.append(b);return}
  if(postCloseManual()){rootNode.append(textNode('p',postCloseHelp(),'muted small ds-lab-postclose-notice'));}
- if(simpleTab==='team'&&!simpleAllowed()){
+ if(simpleTab==='team'&&!simpleAllowed()&&!localDraftPending){
   const date=week||getWeek();const lockedByTime=Date.now()>=serverCutoff(date,Number(schedule?.server_utc_offset_minutes??-120));
   const explanation=!battleCanEdit(date,simpleSide)?al('locked'):'Caricamento non completato. Ricarica le disponibilità.';
   const note=textNode('p',explanation,'ds-lineups-result-error');rootNode.append(note);
@@ -423,7 +600,7 @@ function applySelectedTeamForPlan(side){
  if(tacticalPlans)tacticalPlans[side]=null;
  simpleConfirmed[side]=false;simpleFinalEnabled[side]=false;
  simpleInitialized.add(side);setSaveButtons();showTactical();
- simpleTab='map';simplePhase='start_0_10';setSimpleStatus('');simpleRender();return true;
+ simpleTab='map';simplePhase='start_0_10';setSimpleStatus('');recordLocalDraft(side);simpleRender();return true;
 }
 // Clear only the in-memory selection of the currently edited team.
 // This never writes to Supabase, resets DS registrations or deletes archived plans.
@@ -450,7 +627,7 @@ function clearSelectedTeam(side){
  }
  if(tacticalPlans)tacticalPlans[side]=null;
  simpleConfirmed[side]=false;simpleFinalEnabled[side]=false;
- setSaveButtons();simpleRender();setSimpleStatus(clearSelectionText('done',side));
+ setSaveButtons();recordLocalDraft(side);simpleRender();setSimpleStatus(clearSelectionText('done',side));
  return true;
 }
 const DS_CONFIRM_WORDS={
@@ -491,7 +668,7 @@ function renderConfirmationConflict(host,side){
    panel.append(textNode('p',label+': '+(conflict.lineup[key]||[]).map(signupName).join(', ')));
   }
   const button=textNode('button',w[2],'secondary');button.type='button';
-  button.onclick=()=>{confirmedRevision[side]=conflict.revision;confirmedConflict[side]=null;simpleRender();setSimpleStatus(w[5]);$('ds-simple-status')?.focus();};panel.append(button);
+  button.onclick=()=>{confirmedRevision[side]=conflict.revision;confirmedConflict[side]=null;if(Object.hasOwn(localDraftSides,side))recordLocalDraft(side);simpleRender();setSimpleStatus(w[5]);$('ds-simple-status')?.focus();};panel.append(button);
  }else{
   const button=textNode('button',w[3],'secondary');button.type='button';
   button.onclick=async()=>{button.disabled=true;const identity=saveIdentity(),token=request;try{await loadConfirmationConflict(side,identity,{allowMissing:confirmedRevision[side]===null});}catch(e){if(token===request&&sameIdentity(identity))setSimpleStatus(w[4]);}finally{if(token===request&&sameIdentity(identity))simpleRender();}};panel.append(button);
@@ -520,7 +697,7 @@ async function confirmSimpleLineup(side){
   if(token!==request||!sameIdentity(identity)||identity.week!==getWeek())return;
   if(JSON.stringify([...(simplePicks[side]||new Map())])!==JSON.stringify(picks)){setSimpleStatus(confirmGuardWords()[5]);return;}
   const signup_snapshot=Object.fromEntries([...signupReviewed].filter(([,choice])=>['a','b','both'].includes(choice)));
-  const next={lineup:{...lineup,signup_snapshot},revision:expected+1};
+  const next={lineup:{...lineup,signup_snapshot},revision:expected+1},localSequence=localDraftSeq[side];
   const table=client.from('acc_ds_confirmed_lineups');
   const write=expected===0
    ?table.insert({alliance_id:identity.allianceId,event_friday:identity.week,team:side,...next})
@@ -536,7 +713,7 @@ async function confirmSimpleLineup(side){
    await readSignups({report:true});return;
   }
   if(result.error||result.data?.team!==side||result.data?.revision!==next.revision)throw result.error||new Error('Missing confirmation');
-  confirmedRevision[side]=result.data.revision;setSimpleStatus(words[2]);
+  confirmedRevision[side]=result.data.revision;if(Object.hasOwn(localDraftSides,side)){if(!localDraftSides[side].plan&&localSequence===localDraftSeq[side])forgetLocalDraftSide(side,localSequence);else recordLocalDraft(side);}setSimpleStatus(words[2]);
  }catch(e){if(token===request&&sameIdentity(identity))setSimpleStatus(words[3]+': '+(e.message||''));}
  finally{confirmingLineup=false;if(token===request&&sameIdentity(identity)){simpleRender();if(simpleTab==='team'&&simpleSide===side&&confirmedConflict[side])$('ds-confirmation-conflict')?.focus();}}
 }
@@ -624,7 +801,7 @@ function simpleRenderTeam(host){
   simplePicks[side]=next;simpleInitialized.add(side);
   if(tacticalPlans)tacticalPlans[side]=null;
   simpleConfirmed[side]=false;simpleFinalEnabled[side]=false;
-  generated=null;setSaveButtons();simpleRender();
+  generated=null;setSaveButtons();simpleRender();recordLocalDraft(side);
   // Report the action next to the new button after the re-render.
   const status=document.querySelector('.ds-team-suggest-feedback');
   const selectedCounts={starter:0,reserve:0};for(const role of next.values())if(role in selectedCounts)selectedCounts[role]++;
@@ -663,7 +840,7 @@ function simpleRenderTeam(host){
  const matches=(card)=>card.dataset.playerName?.includes(labSearch.trim().toLocaleLowerCase())&&(labRosterFilter==='all'||card.dataset.role===labRosterFilter);
  const searchBox=document.createElement('label');searchBox.className='ds-lab-search';const search=document.createElement('input');search.type='search';search.autocomplete='off';search.placeholder=labText('search');search.setAttribute('aria-label',labText('search'));search.value=labSearch;
  search.oninput=()=>{labSearch=search.value;const list=host.querySelector('.ds-simple-grid');if(!list)return;let shown=0;for(const card of list.children){const visible=matches(card);card.hidden=!visible;if(visible)shown++}const empty=host.querySelector('.ds-lab-no-results');if(empty)empty.hidden=shown>0};searchBox.append(search);host.append(searchBox);
- const grid=document.createElement('div');grid.className='ds-simple-grid';for(const p of [...players].sort((a,b)=>(Number(b.t1_power)||0)-(Number(a.t1_power)||0)||a.game_name.localeCompare(b.game_name))){const card=document.createElement('div');card.className='ds-simple-person';card.dataset.playerName=String(p.game_name||'').toLocaleLowerCase();card.dataset.role=chosen.get(p.id)||'none';card.hidden=!matches(card);const details=document.createElement('div');details.className='ds-lab-person-details';details.append(textNode('strong',p.game_name),textNode('small',`T1 ${Number(p.t1_power)>0?new Intl.NumberFormat(getContext()?.lang||'it').format(Number(p.t1_power)):'—'}`));if(!availableIds.has(p.id))details.append(textNode('small',signupWords()[7],'muted'));card.append(details);const actions=document.createElement('div');actions.className='ds-simple-roles';for(const [role,label] of [['none',st('none')],['starter',st('starter')],['reserve',st('reserve')]]){const b=textNode('button',label);b.type='button';b.className=(chosen.get(p.id)||'none')===role?'active':'';b.disabled=!simpleAllowed()||(role!=='none'&&(!availableIds.has(p.id)||simplePicks[simpleSide==='a'?'b':'a'].has(p.id)));b.onclick=()=>{if(role==='none')chosen.delete(p.id);else{const limit=role==='starter'?20:10;const count=[...chosen.values()].filter(x=>x===role).length;if(chosen.get(p.id)!==role&&count>=limit){setSimpleStatus(st('missing'));return}chosen.set(p.id,role)}setSimpleStatus('');card.dataset.role=chosen.get(p.id)||'none';actions.querySelectorAll('button').forEach((button,i)=>{button.classList.toggle('active',['none','starter','reserve'][i]===card.dataset.role)});refreshRosterUI();renderSignupNotice()};actions.append(b)}card.append(actions);grid.append(card)}host.append(grid);const noResults=textNode('p',labText('emptySearch'),'muted ds-lab-no-results');noResults.hidden=[...grid.children].some(c=>!c.hidden);host.append(noResults); const footer=document.createElement('div');footer.className='ds-lineups-controls ds-step-footer';
+ const grid=document.createElement('div');grid.className='ds-simple-grid';for(const p of [...players].sort((a,b)=>(Number(b.t1_power)||0)-(Number(a.t1_power)||0)||a.game_name.localeCompare(b.game_name))){const card=document.createElement('div');card.className='ds-simple-person';card.dataset.playerName=String(p.game_name||'').toLocaleLowerCase();card.dataset.role=chosen.get(p.id)||'none';card.hidden=!matches(card);const details=document.createElement('div');details.className='ds-lab-person-details';details.append(textNode('strong',p.game_name),textNode('small',`T1 ${Number(p.t1_power)>0?new Intl.NumberFormat(getContext()?.lang||'it').format(Number(p.t1_power)):'—'}`));if(!availableIds.has(p.id))details.append(textNode('small',signupWords()[7],'muted'));card.append(details);const actions=document.createElement('div');actions.className='ds-simple-roles';for(const [role,label] of [['none',st('none')],['starter',st('starter')],['reserve',st('reserve')]]){const b=textNode('button',label);b.type='button';b.className=(chosen.get(p.id)||'none')===role?'active':'';b.disabled=!simpleAllowed()||(role!=='none'&&(!availableIds.has(p.id)||simplePicks[simpleSide==='a'?'b':'a'].has(p.id)));b.onclick=()=>{if(role==='none')chosen.delete(p.id);else{const limit=role==='starter'?20:10;const count=[...chosen.values()].filter(x=>x===role).length;if(chosen.get(p.id)!==role&&count>=limit){setSimpleStatus(st('missing'));return}chosen.set(p.id,role)}setSimpleStatus('');card.dataset.role=chosen.get(p.id)||'none';actions.querySelectorAll('button').forEach((button,i)=>{button.classList.toggle('active',['none','starter','reserve'][i]===card.dataset.role)});refreshRosterUI();renderSignupNotice();recordLocalDraft(simpleSide)};actions.append(b)}card.append(actions);grid.append(card)}host.append(grid);const noResults=textNode('p',labText('emptySearch'),'muted ds-lab-no-results');noResults.hidden=[...grid.children].some(c=>!c.hidden);host.append(noResults); const footer=document.createElement('div');footer.className='ds-lineups-controls ds-step-footer';
  const clearButton=textNode('button',clearSelectionText('button'));
  clearButton.type='button';clearButton.className='secondary';
  clearButton.disabled=!simpleAllowed()||busy||!chosen.size;
@@ -746,7 +923,7 @@ function simpleApplyStrategy(side,id){
  plan.phases.middle_10_25=rows.map(x=>({...x}));
  plan.phases.final_25_30=rows.map(x=>({...x}));
  simpleFinalEnabled[side]=false;simpleConfirmed[side]=false;
- return true;
+ recordLocalDraft(side);return true;
 }
 function simpleRenderStrategyAssist(host){
  const strategies=root.ACCTactical?.STRATEGIES||[];if(!strategies.length)return;
@@ -792,7 +969,7 @@ function simplePlayerPicker(host,active,sourceCode,destCode,destination,query,on
   const previous=source.get(player.id),atDestination=simpleTargetKey(current)===destination;
   const button=textNode('button',(player.game_name||player.name||player.id)+(atDestination?' ✓':''));button.type='button';button.className='ds-move-player'+(atDestination?' selected':'');button.disabled=!simpleAllowed()||!!simpleConfirmed[simpleSide]||atDestination;
   button.title=atDestination?planLang('alreadyThere'):planLang('moveHere');
-  button.onclick=()=>{const targets=destination.split('+');current.building=targets[0];current.additionalBuildings=targets.slice(1);current.manual=true;simpleConfirmed[simpleSide]=false;if(destCode==='middle_10_25'&&!simpleFinalEnabled[simpleSide])simpleFollowBaseline(active,'middle_10_25','final_25_30');setSimpleStatus(planLang('edited'));simpleRender()};
+  button.onclick=()=>{const targets=destination.split('+');current.building=targets[0];current.additionalBuildings=targets.slice(1);current.manual=true;simpleConfirmed[simpleSide]=false;if(destCode==='middle_10_25'&&!simpleFinalEnabled[simpleSide])simpleFollowBaseline(active,'middle_10_25','final_25_30');setSimpleStatus(planLang('edited'));recordLocalDraft(simpleSide);simpleRender()};
   playerBox.append(button);
  }};
  searchable.oninput=()=>{onQuery(searchable.value);paint()};host.append(searchable,playerBox);paint();
@@ -800,7 +977,7 @@ function simplePlayerPicker(host,active,sourceCode,destCode,destination,query,on
  if(!moves.length)summary.append(textNode('p',planLang('noMoves'),'muted'));
  else {const groups=new Map();for(const item of moves){const key=simpleTargetKey(item);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item)}
   for(const [building,people] of groups){const line=document.createElement('div');line.className='ds-move-group';line.append(textNode('strong',building.split('+').map(buildingName).join(' + ')));
-   const chips=document.createElement('div');chips.className='ds-move-chips';for(const person of people){const button=textNode('button',person.name+' ×');button.type='button';button.title=planLang('undoMove');button.disabled=!simpleAllowed()||!!simpleConfirmed[simpleSide];button.onclick=()=>{person.building=source.get(person.playerId)||'unassigned';delete person.additionalBuildings;person.manual=true;simpleRender()};chips.append(button)}line.append(chips);summary.append(line)}
+   const chips=document.createElement('div');chips.className='ds-move-chips';for(const person of people){const button=textNode('button',person.name+' ×');button.type='button';button.title=planLang('undoMove');button.disabled=!simpleAllowed()||!!simpleConfirmed[simpleSide];button.onclick=()=>{person.building=source.get(person.playerId)||'unassigned';delete person.additionalBuildings;person.manual=true;recordLocalDraft(simpleSide);simpleRender()};chips.append(button)}line.append(chips);summary.append(line)}
  }host.append(summary);
 }
 function simpleRenderMap(host){
@@ -810,7 +987,7 @@ function simpleRenderMap(host){
  const active=simpleEnsurePlan(simpleSide);
  simpleSwitcher(host,[['start_0_10',planLang('phase1')],['middle_10_25',planLang('phase2')],['final_25_30',planLang('phase3')]],simplePhase,v=>{simplePhase=v;simpleRender()});
  if(simplePhase==='final_25_30'){
-  const control=document.createElement('label');control.className='ds-optional-toggle';const check=document.createElement('input');check.type='checkbox';check.checked=simpleFinalEnabled[simpleSide];check.disabled=!simpleAllowed()||!!simpleConfirmed[simpleSide];check.onchange=()=>{simpleFinalEnabled[simpleSide]=check.checked;if(check.checked){simpleFollowBaseline(active,'start_0_10','middle_10_25');active.phases.final_25_30=active.phases.middle_10_25.map(x=>({...x}))}simpleRender()};control.append(check,textNode('span',planLang('boxesOnly')));host.append(control);
+  const control=document.createElement('label');control.className='ds-optional-toggle';const check=document.createElement('input');check.type='checkbox';check.checked=simpleFinalEnabled[simpleSide];check.disabled=!simpleAllowed()||!!simpleConfirmed[simpleSide];check.onchange=()=>{simpleFinalEnabled[simpleSide]=check.checked;if(check.checked){simpleFollowBaseline(active,'start_0_10','middle_10_25');active.phases.final_25_30=active.phases.middle_10_25.map(x=>({...x}))}recordLocalDraft(simpleSide);simpleRender()};control.append(check,textNode('span',planLang('boxesOnly')));host.append(control);
   if(!simpleFinalEnabled[simpleSide]){host.append(textNode('p',planLang('phase3Off'),'muted'));return}
   const header=textNode('p',planLang('boxesHelp'),'ds-simple-info');host.append(header);
   simplePlayerPicker(host,active,'middle_10_25','final_25_30','boxes',boxQuery,v=>{boxQuery=v});
@@ -834,7 +1011,7 @@ function simpleRenderMap(host){
   for(const person of generated.result.events[simpleSide].starters){const row=rows.find(p=>p.playerId===person.id);if(!row)continue;
    const card=document.createElement('label');card.className='ds-assign-card';card.dataset.playerName=String(person.game_name||person.name||person.id).toLocaleLowerCase();card.hidden=!card.dataset.playerName.includes(labAssignmentSearch.trim().toLocaleLowerCase());card.append(textNode('strong',person.game_name||person.name||person.id));
    const field=document.createElement('select');simpleAssignmentOptions(field,row.building,'start_0_10');field.disabled=!simpleAllowed()||!!simpleConfirmed[simpleSide];
-   field.onchange=()=>{const before=row.building;row.building=field.value;row.manual=true;for(const nextPhase of ['middle_10_25','final_25_30']){const target=active.phases[nextPhase].find(p=>p.playerId===person.id);if(target&&(target.building===before||target.building==='unassigned')){target.building=field.value;delete target.additionalBuildings}}simpleConfirmed[simpleSide]=false;setSimpleStatus(planLang('edited'));simpleRender()};card.append(field);fields.append(card)
+   field.onchange=()=>{const before=row.building;row.building=field.value;row.manual=true;for(const nextPhase of ['middle_10_25','final_25_30']){const target=active.phases[nextPhase].find(p=>p.playerId===person.id);if(target&&(target.building===before||target.building==='unassigned')){target.building=field.value;delete target.additionalBuildings}}simpleConfirmed[simpleSide]=false;setSimpleStatus(planLang('edited'));recordLocalDraft(simpleSide);simpleRender()};card.append(field);fields.append(card)
   }host.append(fields);emptyAssignments.hidden=[...fields.children].some(c=>!c.hidden);host.append(emptyAssignments);
  }
  const footer=document.createElement('div');footer.className='ds-lineups-controls ds-step-footer';
@@ -842,14 +1019,14 @@ function simpleRenderMap(host){
  confirm.onclick=()=>{if(simpleConfirmed[simpleSide]){simpleConfirmed[simpleSide]=false;simpleRender();return}
   simpleFollowBaseline(active,'start_0_10','middle_10_25');if(!simpleFinalEnabled[simpleSide])active.phases.final_25_30=active.phases.middle_10_25.map(p=>({...p}));
   const phases=simpleFinalEnabled[simpleSide]?root.ACCTactical.PHASES:['start_0_10','middle_10_25'];if(phases.some(key=>active.phases[key].some(row=>row.building==='unassigned'))){setSimpleStatus(planLang('notAssigned'));return}
-  simpleConfirmed[simpleSide]=true;simpleTab='preview';setSimpleStatus('');renderFinalActions();simpleRender()};footer.append(confirm);host.append(footer);
+  simpleConfirmed[simpleSide]=true;simpleTab='preview';setSimpleStatus('');recordLocalDraft(simpleSide);renderFinalActions();simpleRender()};footer.append(confirm);host.append(footer);
 }
 function simpleMove(playerId,building){if(!simpleAllowed()||!tacticalPlans||!generated?.result?.complete||!root.ACCTactical.BUILDINGS[building])return;
  const plan=tacticalPlans[simpleSide],phase=plan?.phases?.[simplePhase],target=phase?.find(x=>x.playerId===playerId);if(!target||target.building===building)return;
  // Swap with first player at destination: respects strategy's building quotas and server-side plan validation.
  const other=phase.find(x=>x.building===building&&x.playerId!==playerId);if(!other){setSimpleStatus('Edificio vuoto nella strategia: usa una strategia che preveda questo edificio.');return}
  const next=root.ACCTactical.swapAssignments(plan,simplePhase,playerId,other.playerId,generated.result.events[simpleSide].starters);
- if(next.error){setSimpleStatus(next.error);return}tacticalPlans={...tacticalPlans,[simpleSide]:next};simpleSelected=null;renderTactical();setSimpleStatus(st('moved'));simpleRender();
+ if(next.error){setSimpleStatus(next.error);return}tacticalPlans={...tacticalPlans,[simpleSide]:next};simpleSelected=null;recordLocalDraft(simpleSide);renderTactical();setSimpleStatus(st('moved'));simpleRender();
 }
 const PLAN_WORDS={
  it:{title:'Piano tattico',phase1:'FASE 1 · Assegnazioni iniziali',phase2:'FASE 2 · Spostamenti',phase3:'FASE 3 · Operazione opzionale',none:'Nessuno spostamento',reserves:'RISERVE',ready:'Rimanete pronti a intervenire in qualsiasi momento della battaglia, seguendo le indicazioni degli ufficiali.',condition:'Solo se il Nuclear Silo cade nel finale e rilascia Supply Boxes di valore.',note:'Strikers: concentrarsi sui nemici prioritari.'},
@@ -957,7 +1134,7 @@ function generateTactical(){if(!officer(getContext())||!generated?.result?.compl
 
 const tr=k=>(translations[getContext()?.lang]||translations.it)[k]||translations.it[k]||k;
 function msg(s='',error=false){const el=$('ds-lineups-msg');if(el){el.textContent=s;el.classList.toggle('error',error)}}
-function clear(){confirmedRevision={a:null,b:null};confirmedConflict={a:null,b:null};signupSeq++;signupReviewed=null;signupPending=null;signupFailed=false;renderSignupNotice();archiveSelected=null;archiveLoadedFor='';battleArchive=[];battleRevisions={a:0,b:0};battleRevisionIdentity='';simplePicks={a:new Map(),b:new Map()};simpleInitialized.clear();simpleTab="home";simpleFinalEnabled={a:false,b:false};simpleConfirmed={a:false,b:false};resetTactical();tacticalPreferences.clear();loaded=[];allRoster=[];loadedAllianceId='';groups.clear();savedGroups.clear();rotationStats.clear();previousExclusions.clear();rotationHistoryAvailable=false;manualRosterFallback=false;week='';schedule=null;locked=false;persistAvailable=false;savedDraft=null;generated=null;const persist=$('ds-lineups-persist');if(persist)persist.textContent='';setSaveButtons();$('ds-lineups-output')?.replaceChildren();$('ds-manual-editor')?.classList.add('hidden');$('ds-lineups-classifications')?.replaceChildren();$('ds-lineups-editor')?.classList.add('hidden');if($('ds-lineups-generate'))$('ds-lineups-generate').disabled=true;if($('ds-lineups-week'))$('ds-lineups-week').textContent=''}
+function clear(){resetLocalDraftState();renderLocalDraftNotice();confirmedRevision={a:null,b:null};confirmedConflict={a:null,b:null};signupSeq++;signupReviewed=null;signupPending=null;signupFailed=false;renderSignupNotice();archiveSelected=null;archiveLoadedFor='';battleArchive=[];battleRevisions={a:0,b:0};battleRevisionIdentity='';simplePicks={a:new Map(),b:new Map()};simpleInitialized.clear();simpleTab="home";simpleFinalEnabled={a:false,b:false};simpleConfirmed={a:false,b:false};resetTactical();tacticalPreferences.clear();loaded=[];allRoster=[];loadedAllianceId='';groups.clear();savedGroups.clear();rotationStats.clear();previousExclusions.clear();rotationHistoryAvailable=false;manualRosterFallback=false;week='';schedule=null;locked=false;persistAvailable=false;savedDraft=null;generated=null;const persist=$('ds-lineups-persist');if(persist)persist.textContent='';setSaveButtons();$('ds-lineups-output')?.replaceChildren();$('ds-manual-editor')?.classList.add('hidden');$('ds-lineups-classifications')?.replaceChildren();$('ds-lineups-editor')?.classList.add('hidden');if($('ds-lineups-generate'))$('ds-lineups-generate').disabled=true;if($('ds-lineups-week'))$('ds-lineups-week').textContent=''}
 function setSaveButtons(){const a=$('ds-lineups-save-groups'),b=$('ds-lineups-save-draft');if(a)a.disabled=busy||!persistAvailable||!loaded.length||!officer(getContext());if(b)b.disabled=busy||!persistAvailable||!generated||!officer(getContext())||locked;}
 function persistenceMessage(text){const el=$('ds-lineups-persist');if(el)el.textContent=text;}
 function missingSchema(e){return ['42P01','PGRST205','PGRST116'].includes(e?.code)||/relation .*does not exist|could not find the table/i.test(e?.message||'')}
@@ -1018,6 +1195,7 @@ async function load(){const ctx=getContext();if(!officer(ctx)||!ctx.allianceId){
   if(savedDraft){$('ds-lineups-starters').value=String(savedDraft.starters_per_slot);$('ds-lineups-reserves').value=String(savedDraft.reserves_per_slot)}
  }
  loadAlgorithmSettings();await loadRotationHistory(aid,when,token);if(token!==request||getContext()?.allianceId!==aid)return;
+ readLocalDraft();
  renderRows();simpleRender();setSaveButtons();fetchBattleArchive();persistenceMessage(tr(persistAvailable?'schemaReady':'schemaMissing'));
  if(savedDraft)renderSavedDraft();
  msg((locked?tr('closed')+' ':'')+tr('ready')+loaded.length+(loaded.length?'. '+tr('refresh'):''),!loaded.length);
