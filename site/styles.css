@@ -405,6 +405,7 @@ button.alliance-chip #server-label{display:block;white-space:nowrap;font-size:.7
    Replace only --acc-login-background in a deployment stylesheet to change artwork. */
 #auth.center {min-height:100svh;padding:36px 18px 20px;justify-content:center;color:#f4f4f4;gap:0}
 #auth .auth-card{width:min(100%,420px);padding:28px 32px 22px;margin:0;border-color:#ffffff24;box-shadow:0 24px 80px #0009;text-align:left}
+#auth .auth-game-picture{display:contents}
 #auth .auth-game-logo{display:block;width:200px;height:auto;margin:0 auto 20px;filter:drop-shadow(0 4px 10px #0008)}
 #auth .auth-brand{margin:0;text-align:center;text-transform:uppercase;font-size:29px;line-height:1.05;letter-spacing:.065em;color:#fff}
 #auth .auth-brand span{display:block;color:#ff8b31;font-size:21px;letter-spacing:.04em;margin-top:7px}
@@ -2977,6 +2978,13 @@ body{background:var(--bg)}
 
 /* v6.12: opt-in browser-side AI OCR; no screenshot uploaded or persisted. */
 .acc-ocr-choice{display:flex;flex:1 1 100%;gap:9px;flex-wrap:wrap;align-items:center;margin:8px 0}.acc-ocr-choice label{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:700}.acc-ocr-choice select{max-width:100%;min-height:40px}.acc-ocr-choice small{display:block;flex-basis:100%;line-height:1.5}
+
+/* Same artwork in a smaller modern format; browsers without image-set keep the PNG. */
+@supports (background-image: image-set(url("assets/login-last-war-desktop.webp") type("image/webp"))) {
+  #auth.center {
+    --acc-login-background: image-set(url("assets/login-last-war-desktop.webp") type("image/webp"), url("assets/login-last-war.png") type("image/png"));
+  }
+}
 
 /* ACC v6.14: Mobile-specific background artwork, no changes to the auth layout. */
 @media (max-width: 650px) {

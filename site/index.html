@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="ACC"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./acc-icon-192.png?v=621"><link rel="icon" type="image/png" sizes="192x192" href="./acc-icon-192.png?v=621">
-<title>Alliance Command Center</title><link rel="stylesheet" href="styles.css?v=ocr-review-fix">
+<title>Alliance Command Center</title><link rel="stylesheet" href="styles.css?v=login-assets-20261213">
 <!-- Start auth library download without blocking HTML parsing. -->
 <script>
  window.ACCAuthLibrary=(async()=>{
@@ -44,7 +44,10 @@
 <div id="language-wrap" class="language"><select id="lang" data-aria-t="ariaLanguage" aria-label="Lingua"><option value="it">IT 🇮🇹</option><option value="fr">FR 🇫🇷</option><option value="en">EN 🇬🇧</option><option value="es">ES 🇪🇸</option><option value="de">DE 🇩🇪</option></select></div>
 <main id="auth" class="center hidden">
   <section class="card auth-card" aria-label="Alliance Command Center">
-    <img class="auth-game-logo" src="assets/last-war-logo.png" alt="Last War" onerror="this.onerror=null;this.src='acc-icon-512.png';this.alt='Alliance Command Center'" width="260" height="150">
+    <picture class="auth-game-picture">
+      <source type="image/webp" srcset="assets/last-war-logo-400.webp 400w, assets/last-war-logo-640.webp 640w" sizes="(max-width: 480px) 170px, 200px">
+      <img class="auth-game-logo" src="assets/last-war-logo.png" alt="Last War" onerror="const source=this.previousElementSibling;if(source?.tagName==='SOURCE'){source.remove();return}this.onerror=null;this.src='acc-icon-512.png';this.alt='Alliance Command Center'" width="260" height="150">
+    </picture>
     <h1 class="auth-brand">Alliance<span>Command Center</span></h1>
     <p class="auth-slogan" data-t="slogan">Pianifica · Organizza · Vinci</p>
     <div class="tabs"><button id="show-login" class="selected" data-t="login">Accedi</button><button id="show-register" data-t="register">Crea account</button></div>
