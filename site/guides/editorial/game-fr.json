@@ -1,1 +1,216 @@
-[{"id":"air","title":"Escouade aérienne","sections":[{"title":"Quand la jouer","content":[{"bullets":["Les avions ont l’avantage sur les chars, mais sont moins efficaces face aux missiles. Regarde le type de la formation adverse, pas seulement sa puissance.","Place les héros qui encaissent devant et garde les attaquants et soutiens à l’arrière."]}]},{"title":"Quand changer la composition","content":[{"bullets":["Essaie cinq héros aériens lorsqu’ils sont prêts : le bonus de type augmente l’attaque, la défense et les PV.","Si tu ajoutes un héros d’un autre type, joue les deux compositions contre le même adversaire. Compare les dégâts et les troupes restantes."]}]}],"sources":[{"url":"https://wiki.lastwar.com/en/show/18","label":"Last War Wiki"}]},{"id":"tank","title":"Escouade de chars","sections":[{"title":"Quand la jouer","content":[{"bullets":["Les chars ont l’avantage sur les missiles, mais sont moins efficaces face aux avions. Un bon choix de type ne compense pas tous les écarts.","Commence par mettre les défenseurs devant et les attaquants et soutiens à l’arrière."]}]},{"title":"Quoi améliorer","content":[{"bullets":["Si la première ligne cède vite, renforce d’abord la défense du héros qui tombe en premier.","Si elle tient mais que les dégâts restent faibles, améliore ton attaquant principal. Vérifie le rapport de combat plutôt que la puissance totale."]}]}],"sources":[{"url":"https://wiki.lastwar.com/en/show/18","label":"Last War Wiki"}]},{"id":"missile","title":"Escouade de missiles","sections":[{"title":"Quand elle est utile","content":[{"bullets":["Les missiles ont l’avantage sur les avions, mais sont moins efficaces contre les chars. Choisis-les selon la formation que tu affrontes réellement.","Ne disperse pas tes fragments universels et médailles de compétence pour le seul avantage de type. Garde ton escouade principale prête."]}]},{"title":"Quand la déployer","content":[{"bullets":["Compare-la à ton escouade principale contre le même adversaire aérien, à niveau et nombre de troupes identiques, avec les mêmes bonus.","Change un seul héros à la fois. Si le bonus de type varie, vérifie si les dégâts ou la survie progressent vraiment."]}]}],"sources":[{"url":"https://wiki.lastwar.com/en/show/18","label":"Last War Wiki"}]},{"id":"mech","title":"Méca Gorille","sections":[{"title":"Avant de dépenser des insignes","content":[{"bullets":["Ouvre les compétences du Gorille et lis l’effet du niveau suivant. Vérifie aussi que la compétence est déjà débloquée.","Choisis une compétence utile dans tes combats les plus fréquents, plutôt que de monter toutes les compétences au même niveau."]}]},{"title":"Comment vérifier le résultat","content":[{"bullets":["Améliore une seule compétence à la fois. Si elle a une condition de déclenchement, fais un essai contre un adversaire qui la remplit.","Compare plusieurs rapports avec la même formation, le même adversaire et des bonus similaires. Après une mise à jour, la description en jeu fait foi."]}]}],"sources":[{"url":"https://lastwarac.com/guides/gorilla-mech","label":"LastWarAC · Gorilla Mech"}]},{"id":"research","title":"Recherche et Forces spéciales","sections":[{"title":"Si tu vises les T10","content":[{"bullets":["Ouvre le déblocage des T10 dans les Forces spéciales et remonte jusqu’aux recherches requises. Inutile de monter tout l’arbre à l’aveugle.","Vérifie aussi le niveau de caserne requis pour pouvoir l’atteindre en parallèle."]}]},{"title":"Gérer la file de recherche","content":[{"bullets":["Note le coût et la durée des prochaines recherches. Vérifie l’or et les médailles de bravoure séparément de la nourriture et du fer.","Lance une recherche longue avant de te déconnecter. Utilise des accélérateurs pendant les événements seulement si ta prochaine priorité est déjà couverte."]}]}],"sources":[{"url":"https://lastwarac.com/calculators/sf","label":"LastWarAC · T10 Special Forces"}]},{"id":"equipment","title":"Équipement des héros","sections":[{"title":"Équipe l’escouade principale","content":[{"bullets":["Pour faire plus de dégâts, commence par le canon et la puce de ton attaquant principal.","Si la première ligne cède trop vite, regarde d’abord l’armure et le radar des défenseurs. Le rapport te montre quel héros tombe en premier."]}]},{"title":"Avant d’utiliser des plans rares","content":[{"bullets":["Vérifie les caractéristiques gagnées et le coût de la prochaine amélioration. Ne te fie pas à la seule puissance affichée.","Si tu peux transférer une meilleure pièce, essaie-la sur son nouvel utilisateur avant d’en fabriquer une autre. Ne change que cette pièce pour comparer les rapports."]}]}],"sources":[{"url":"https://wiki.lastwar.com/en/show/18","label":"Last War Wiki"},{"url":"https://lastwarac.com/calculators/gear-crafting","label":"LastWarAC · Gear Calculator"}]}]
+[
+  {
+    "id": "air",
+    "title": "Escouade aérienne",
+    "sections": [
+      {
+        "title": "Qui aligner",
+        "content": [
+          {
+            "bullets": [
+              "Devant : Carlie et Lucius. Derrière : DVA, Morrison et Schuyler. DVA inflige des dégâts énergétiques et Morrison des dégâts physiques.",
+              "Sans Lucius, mets Cage devant. Sans Morrison, mets Maxwell ; sans Schuyler, essaie Sarah en soutien. Garde DVA en deuxième ligne."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Quoi améliorer en priorité",
+        "content": [
+          {
+            "bullets": [
+              "Donne ton meilleur canon et ta meilleure puce à DVA et améliore d’abord sa salve principale. Réserve ton deuxième ensemble offensif à Morrison plutôt que de répartir les pièces entre trois héros.",
+              "Si DVA tombe avant sa première salve, donne une meilleure armure ou un meilleur radar au défenseur qui tombe le premier. Si la première ligne tient mais que les dégâts manquent, renforce DVA et Morrison."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Quand changer la formation",
+        "content": [
+          {
+            "tip": "Tu passes des chars aux avions ? Monte l’escouade aérienne en deuxième équipe et teste-la contre la même formation de chars avant de déplacer tout l’équipement de ton équipe principale."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tank",
+    "title": "Escouade de chars",
+    "sections": [
+      {
+        "title": "Qui aligner",
+        "content": [
+          {
+            "bullets": [
+              "Pour débuter : Murphy et Violet devant ; Kimberly, Mason et Marshall derrière. Violet et Mason occupent les places libres le temps de monter les héros UR.",
+              "Formation UR classique : Murphy et Williams devant ; Kimberly, Stetmann et Marshall derrière. Williams remplace Violet, Stetmann remplace Mason. Attends si le changement fait baisser tes résultats."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Quoi améliorer en priorité",
+        "content": [
+          {
+            "bullets": [
+              "Donne d’abord à Kimberly tes fragments UR universels, ton canon et ta puce. Avec les médailles, monte sa salve, puis la réduction des dégâts de Murphy et le bonus d’attaque de Marshall.",
+              "Si la première ligne cède, améliore l’armure contre les dégâts physiques ou le radar contre les dégâts énergétiques. Si elle tient sans réussir à finir le combat, renforce Kimberly ou Stetmann."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Quand changer la formation",
+        "content": [
+          {
+            "tip": "Variante avancée : Scarlett UR et Williams devant ; Kimberly, Adam et Marshall derrière. Essaie-la avec Scarlett et Adam bien développés, puis compare plusieurs rapports avec l’équipe 100 % chars."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "missile",
+    "title": "Escouade de missiles",
+    "sections": [
+      {
+        "title": "Qui aligner",
+        "content": [
+          {
+            "bullets": [
+              "Devant : Adam et McGregor. Derrière : Tesla, Swift et Fiona. Tesla inflige des dégâts énergétiques, Swift se concentre sur une cible et McGregor provoque les ennemis.",
+              "S’il te manque un défenseur, mets Elsa devant. S’il te manque un attaquant, essaie Venom derrière. Comble le poste sans te précipiter pour dépenser tes fragments rares."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Quoi améliorer en priorité",
+        "content": [
+          {
+            "bullets": [
+              "Si Tesla est ton attaquant le plus avancé, donne-lui le canon, la puce et les médailles pour sa compétence tactique. Si Swift est plus avancé et fait déjà plus de dégâts dans les rapports, équipe-le en premier. Renforce McGregor s’il tombe dès qu’il attire les coups.",
+              "Quand l’arme exclusive de Fiona est disponible et bien montée, essaie Fiona comme attaquante principale. Ne change pas la première ligne pendant ce test."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Quand changer la formation",
+        "content": [
+          {
+            "tip": "Les missiles ont l’avantage sur les avions, mais le type ne suffit pas. Si Tesla et Swift tombent trop vite face à l’escouade que tu veux battre, consolide la première ligne avant d’investir dans un troisième attaquant."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mech",
+    "title": "Méca Gorille",
+    "sections": [
+      {
+        "title": "Avant de dépenser des insignes",
+        "content": [
+          {
+            "bullets": [
+              "Ouvre les compétences du Gorille et lis l’effet du niveau suivant. Vérifie aussi que la compétence est déjà débloquée.",
+              "Choisis une compétence utile dans tes combats les plus fréquents, plutôt que de monter toutes les compétences au même niveau."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Comment vérifier le résultat",
+        "content": [
+          {
+            "bullets": [
+              "Améliore une seule compétence à la fois. Si elle a une condition de déclenchement, fais un essai contre un adversaire qui la remplit.",
+              "Compare plusieurs rapports avec la même formation, le même adversaire et des bonus similaires. Après une mise à jour, la description en jeu fait foi."
+            ]
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://lastwarac.com/guides/gorilla-mech",
+        "label": "LastWarAC · Gorilla Mech"
+      }
+    ]
+  },
+  {
+    "id": "research",
+    "title": "Recherche et Forces spéciales",
+    "sections": [
+      {
+        "title": "Si tu vises les T10",
+        "content": [
+          {
+            "bullets": [
+              "Ouvre le déblocage des T10 dans les Forces spéciales et remonte jusqu’aux recherches requises. Inutile de monter tout l’arbre à l’aveugle.",
+              "Vérifie aussi le niveau de caserne requis pour pouvoir l’atteindre en parallèle."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Gérer la file de recherche",
+        "content": [
+          {
+            "bullets": [
+              "Note le coût et la durée des prochaines recherches. Vérifie l’or et les médailles de bravoure séparément de la nourriture et du fer.",
+              "Lance une recherche longue avant de te déconnecter. Utilise des accélérateurs pendant les événements seulement si ta prochaine priorité est déjà couverte."
+            ]
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://lastwarac.com/calculators/sf",
+        "label": "LastWarAC · T10 Special Forces"
+      }
+    ]
+  },
+  {
+    "id": "equipment",
+    "title": "Équipement des héros",
+    "sections": [
+      {
+        "title": "Équipe l’escouade principale",
+        "content": [
+          {
+            "bullets": [
+              "Pour faire plus de dégâts, commence par le canon et la puce de ton attaquant principal.",
+              "Si la première ligne cède trop vite, regarde d’abord l’armure et le radar des défenseurs. Le rapport te montre quel héros tombe en premier."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Avant d’utiliser des plans rares",
+        "content": [
+          {
+            "bullets": [
+              "Vérifie les caractéristiques gagnées et le coût de la prochaine amélioration. Ne te fie pas à la seule puissance affichée.",
+              "Si tu peux transférer une meilleure pièce, essaie-la sur son nouvel utilisateur avant d’en fabriquer une autre. Ne change que cette pièce pour comparer les rapports."
+            ]
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://wiki.lastwar.com/en/show/18",
+        "label": "Last War Wiki"
+      },
+      {
+        "url": "https://lastwarac.com/calculators/gear-crafting",
+        "label": "LastWarAC · Gear Calculator"
+      }
+    ]
+  }
+]

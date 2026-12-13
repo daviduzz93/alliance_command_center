@@ -1,1 +1,216 @@
-[{"id":"air","title":"Flugzeugtrupp","sections":[{"title":"Wann er sich lohnt","content":[{"bullets":["Flugzeuge haben einen Vorteil gegen Panzer, sind aber gegen Raketen im Nachteil. Prüfe den Typ der gegnerischen Aufstellung, nicht nur ihre Kampfkraft.","Setze widerstandsfähige Helden nach vorne, Angreifer und Unterstützer zunächst nach hinten."]}]},{"title":"Wann du die Aufstellung änderst","content":[{"bullets":["Teste fünf Flugzeughelden, sobald sie bereit sind: Der Typbonus erhöht Angriff, Verteidigung und LP.","Wenn du einen anderen Heldentyp einwechselst, teste beide Aufstellungen gegen denselben Gegner. Vergleiche Schaden und verbleibende Truppen."]}]}],"sources":[{"url":"https://wiki.lastwar.com/en/show/18","label":"Last War Wiki"}]},{"id":"tank","title":"Panzertrupp","sections":[{"title":"Wann er sich lohnt","content":[{"bullets":["Panzer haben einen Vorteil gegen Raketen, sind aber gegen Flugzeuge im Nachteil. Ein günstiger Typ gleicht nicht jeden Rückstand aus.","Setze Verteidiger nach vorne und Angreifer und Unterstützer zunächst nach hinten."]}]},{"title":"Was du verbessern kannst","content":[{"bullets":["Bricht die Front früh ein, verbessere zunächst die Verteidigung des Helden, der zuerst fällt.","Hält die Front, aber du verursachst zu wenig Schaden, beginne mit deinem Hauptangreifer. Prüfe den Kampfbericht statt nur die Gesamtkampfkraft."]}]}],"sources":[{"url":"https://wiki.lastwar.com/en/show/18","label":"Last War Wiki"}]},{"id":"missile","title":"Raketentrupp","sections":[{"title":"Wann er sich lohnt","content":[{"bullets":["Raketen haben einen Vorteil gegen Flugzeuge, sind aber gegen Panzer im Nachteil. Setze sie passend zur tatsächlichen gegnerischen Aufstellung ein.","Verteile universelle Splitter und Fähigkeitsmedaillen nicht allein für einen Typvorteil. Halte deinen Haupttrupp einsatzbereit."]}]},{"title":"Wann du ihn einsetzt","content":[{"bullets":["Vergleiche Raketen- und Haupttrupp gegen denselben Flugzeuggegner, mit gleicher Truppenzahl, gleicher Stufe und gleichen Boni.","Tausche jeweils nur einen Helden aus. Wenn sich der Typbonus ändert, prüfe, ob Schaden oder Überleben wirklich besser werden."]}]}],"sources":[{"url":"https://wiki.lastwar.com/en/show/18","label":"Last War Wiki"}]},{"id":"mech","title":"Gorilla-Mech","sections":[{"title":"Vor dem Ausgeben von Abzeichen","content":[{"bullets":["Öffne die Gorilla-Fähigkeiten und lies nach, was die nächste Stufe bringt. Prüfe auch, ob die Fähigkeit schon freigeschaltet ist.","Wähle eine Fähigkeit für die Kämpfe, die du am häufigsten bestreitest. Gib keine Abzeichen nur für gleichmäßige Stufen aus."]}]},{"title":"So prüfst du die Wirkung","content":[{"bullets":["Verbessere jeweils nur eine Fähigkeit. Hat sie eine Auslösebedingung, teste sie gegen einen Gegner, bei dem diese erfüllt ist.","Vergleiche mehrere Berichte mit derselben Aufstellung, demselben Gegner und ähnlichen Boni. Nach einem Update gilt die Beschreibung im Spiel."]}]}],"sources":[{"url":"https://lastwarac.com/guides/gorilla-mech","label":"LastWarAC · Gorilla Mech"}]},{"id":"research","title":"Forschung und Spezialkräfte","sections":[{"title":"Wenn du auf T10 hinarbeitest","content":[{"bullets":["Rufe die T10-Freischaltung im Spezialkräfte-Forschungsbaum auf und prüfe die nötigen Vorstufen. Maximiere nicht blind den ganzen Baum.","Prüfe auch die nötige Kasernenstufe und arbeite parallel darauf hin."]}]},{"title":"Die Forschung planen","content":[{"bullets":["Notiere Kosten und Dauer der nächsten Forschungen. Prüfe Gold und Tapferkeitsmedaillen getrennt von Nahrung und Eisen.","Starte längere Forschungen vor dem Ausloggen. Nutze Beschleuniger bei Events erst, wenn dein nächstes Ziel abgesichert ist."]}]}],"sources":[{"url":"https://lastwarac.com/calculators/sf","label":"LastWarAC · T10 Special Forces"}]},{"id":"equipment","title":"Heldenausrüstung","sections":[{"title":"Ausrüstung für den Haupttrupp","content":[{"bullets":["Für mehr Schaden beginne mit Kanone und Chip deines Hauptangreifers.","Bricht die Front früh ein, prüfe zuerst Rüstung und Radar der Verteidiger. Im Kampfbericht siehst du, welcher Held zuerst fällt."]}]},{"title":"Vor dem Einsatz seltener Baupläne","content":[{"bullets":["Prüfe Werte und Kosten der nächsten Aufwertung. Entscheide nicht nur nach der angezeigten Kampfkraft.","Kannst du ein besseres Teil umlegen, teste es am neuen Helden, bevor du ein weiteres herstellst. Ändere zum Vergleich nur dieses Teil."]}]}],"sources":[{"url":"https://wiki.lastwar.com/en/show/18","label":"Last War Wiki"},{"url":"https://lastwarac.com/calculators/gear-crafting","label":"LastWarAC · Gear Calculator"}]}]
+[
+  {
+    "id": "air",
+    "title": "Flugzeugtrupp",
+    "sections": [
+      {
+        "title": "Wen du aufstellst",
+        "content": [
+          {
+            "bullets": [
+              "Vorne: Carlie und Lucius. Hinten: DVA, Morrison und Schuyler. DVA verursacht Energieschaden, Morrison physischen Schaden.",
+              "Fehlt Lucius, stelle Cage nach vorne. Fehlt Morrison, nimm Maxwell. Fehlt Schuyler, teste Sarah als Unterstützung. DVA bleibt in der hinteren Reihe."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Was du zuerst verbesserst",
+        "content": [
+          {
+            "bullets": [
+              "Gib DVA deine beste Kanone und deinen besten Chip. Verbessere zuerst ihre Hauptsalve. Gib das zweite Angriffsset Morrison, statt die Ausrüstung auf drei Helden zu verteilen.",
+              "Fällt DVA vor der ersten Salve, gib dem Verteidiger, der zuerst fällt, bessere Panzerung oder besseres Radar. Hält die Front, aber fehlt Schaden, verbessere DVA und Morrison."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Wann du wechselst",
+        "content": [
+          {
+            "tip": "Du wechselst von Panzern zu Flugzeugen? Baue den Flugzeugtrupp zunächst als zweiten Trupp auf. Teste ihn gegen dieselbe Panzerformation, bevor du die gesamte Ausrüstung vom Haupttrupp abziehst."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tank",
+    "title": "Panzertrupp",
+    "sections": [
+      {
+        "title": "Wen du aufstellst",
+        "content": [
+          {
+            "bullets": [
+              "Für den Einstieg: Murphy und Violet vorne; Kimberly, Mason und Marshall hinten. Violet und Mason füllen die freien Plätze, bis deine UR-Helden bereit sind.",
+              "Klassische UR-Aufstellung: Murphy und Williams vorne; Kimberly, Stetmann und Marshall hinten. Williams ersetzt Violet, Stetmann ersetzt Mason. Warte mit dem Wechsel, wenn die Kampfberichte schlechter ausfallen."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Was du zuerst verbesserst",
+        "content": [
+          {
+            "bullets": [
+              "Gib Kimberly zuerst universelle UR-Splitter, Kanone und Chip. Setze Medaillen erst für ihre Salve ein; verbessere danach Murphys Schadensreduktion und Marshalls Angriffsbonus.",
+              "Bricht die Front, verbessere die Panzerung gegen physischen Schaden oder das Radar gegen Energieschaden. Hält sie, aber du beendest den Kampf nicht, verstärke Kimberly oder Stetmann."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Wann du wechselst",
+        "content": [
+          {
+            "tip": "Fortgeschrittene Variante: UR-Scarlett und Williams vorne; Kimberly, Adam und Marshall hinten. Teste sie erst mit gut ausgebauter Scarlett und gut ausgebautem Adam. Vergleiche mehrere Berichte mit deinem reinen Panzertrupp."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "missile",
+    "title": "Raketentrupp",
+    "sections": [
+      {
+        "title": "Wen du aufstellst",
+        "content": [
+          {
+            "bullets": [
+              "Vorne: Adam und McGregor. Hinten: Tesla, Swift und Fiona. Tesla verursacht Energieschaden, Swift konzentriert sich auf ein Ziel und McGregor provoziert die Gegner.",
+              "Fehlt ein Verteidiger, stelle Elsa nach vorne. Fehlt ein Angreifer, probiere Venom hinten aus. Besetze die freie Rolle, ohne dafür vorschnell seltene Splitter auszugeben."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Was du zuerst verbesserst",
+        "content": [
+          {
+            "bullets": [
+              "Ist Tesla dein am besten ausgebauter Angreifer, gib ihm zuerst Kanone, Chip und Medaillen für seine taktische Fähigkeit. Ist Swift weiter und verursacht laut Berichten mehr Schaden, rüste ihn zuerst aus. Verstärke McGregor, wenn er fällt, sobald er Angriffe auf sich zieht.",
+              "Sobald Fionas Exklusivwaffe verfügbar und ausgebaut ist, teste sie als Hauptangreiferin. Lass die vordere Reihe für diesen Test unverändert."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Wann du wechselst",
+        "content": [
+          {
+            "tip": "Raketen haben einen Vorteil gegen Flugzeuge, doch der Typ allein reicht nicht. Fallen Tesla und Swift gegen den gewünschten Flugzeugtrupp zu früh, stärke die Front, bevor du in einen dritten Angreifer investierst."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mech",
+    "title": "Gorilla-Mech",
+    "sections": [
+      {
+        "title": "Vor dem Ausgeben von Abzeichen",
+        "content": [
+          {
+            "bullets": [
+              "Öffne die Gorilla-Fähigkeiten und lies nach, was die nächste Stufe bringt. Prüfe auch, ob die Fähigkeit schon freigeschaltet ist.",
+              "Wähle eine Fähigkeit für die Kämpfe, die du am häufigsten bestreitest. Gib keine Abzeichen nur für gleichmäßige Stufen aus."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "So prüfst du die Wirkung",
+        "content": [
+          {
+            "bullets": [
+              "Verbessere jeweils nur eine Fähigkeit. Hat sie eine Auslösebedingung, teste sie gegen einen Gegner, bei dem diese erfüllt ist.",
+              "Vergleiche mehrere Berichte mit derselben Aufstellung, demselben Gegner und ähnlichen Boni. Nach einem Update gilt die Beschreibung im Spiel."
+            ]
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://lastwarac.com/guides/gorilla-mech",
+        "label": "LastWarAC · Gorilla Mech"
+      }
+    ]
+  },
+  {
+    "id": "research",
+    "title": "Forschung und Spezialkräfte",
+    "sections": [
+      {
+        "title": "Wenn du auf T10 hinarbeitest",
+        "content": [
+          {
+            "bullets": [
+              "Rufe die T10-Freischaltung im Spezialkräfte-Forschungsbaum auf und prüfe die nötigen Vorstufen. Maximiere nicht blind den ganzen Baum.",
+              "Prüfe auch die nötige Kasernenstufe und arbeite parallel darauf hin."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Die Forschung planen",
+        "content": [
+          {
+            "bullets": [
+              "Notiere Kosten und Dauer der nächsten Forschungen. Prüfe Gold und Tapferkeitsmedaillen getrennt von Nahrung und Eisen.",
+              "Starte längere Forschungen vor dem Ausloggen. Nutze Beschleuniger bei Events erst, wenn dein nächstes Ziel abgesichert ist."
+            ]
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://lastwarac.com/calculators/sf",
+        "label": "LastWarAC · T10 Special Forces"
+      }
+    ]
+  },
+  {
+    "id": "equipment",
+    "title": "Heldenausrüstung",
+    "sections": [
+      {
+        "title": "Ausrüstung für den Haupttrupp",
+        "content": [
+          {
+            "bullets": [
+              "Für mehr Schaden beginne mit Kanone und Chip deines Hauptangreifers.",
+              "Bricht die Front früh ein, prüfe zuerst Rüstung und Radar der Verteidiger. Im Kampfbericht siehst du, welcher Held zuerst fällt."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Vor dem Einsatz seltener Baupläne",
+        "content": [
+          {
+            "bullets": [
+              "Prüfe Werte und Kosten der nächsten Aufwertung. Entscheide nicht nur nach der angezeigten Kampfkraft.",
+              "Kannst du ein besseres Teil umlegen, teste es am neuen Helden, bevor du ein weiteres herstellst. Ändere zum Vergleich nur dieses Teil."
+            ]
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "url": "https://wiki.lastwar.com/en/show/18",
+        "label": "Last War Wiki"
+      },
+      {
+        "url": "https://lastwarac.com/calculators/gear-crafting",
+        "label": "LastWarAC · Gear Calculator"
+      }
+    ]
+  }
+]

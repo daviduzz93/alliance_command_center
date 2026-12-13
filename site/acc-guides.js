@@ -126,7 +126,7 @@ function editorialFetch(kind,lang){
  const entry={state:'loading'};
  editorialContentCache.set(key,entry);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
- fetch(new URL('guides/editorial/'+kind+'-'+lang+'.json?v=editorial-20261213',seasonAssetBase),{signal:controller.signal})
+ fetch(new URL('guides/editorial/'+kind+'-'+lang+'.json?v='+ (kind==='game'?'squads-20261213':'editorial-20261213'),seasonAssetBase),{signal:controller.signal})
   .then(r=>{if(!r.ok)throw Error('Editorial guide '+r.status);return r.json();})
   .then(data=>{
    if(!validateEditorial(data,kind))throw Error('Invalid editorial guide');
@@ -152,19 +152,7 @@ function findEditorialCard(guide,kind){
  if(kind==='spend'&&S.profile)words.push(guide.profiles[S.profile]);
  return query.split(/\s+/).every(word=>normalizeGuideQuery(words.join(' ')).includes(word));
 }
-function editorialSources(sources,ui){
- if(!Array.isArray(sources))return '';
- const links=[];
- for(const item of sources){
-  if(typeof item?.label!=='string'||typeof item.url!=='string')continue;
-  try{
-   const url=new URL(item.url);
-   if(url.protocol!=='https:'||url.username||url.password)continue;
-   links.push('<a href="'+esc(url.href)+'" target="_blank" rel="noopener noreferrer">'+esc(item.label)+'</a>');
-  }catch{}
- }
- return links.length?'<p class="acc-guide-disclaimer">'+esc(ui.sources)+': '+links.join(' · ')+'</p>':'';
-}
+
 function editorialProfile(ui){
  const chooser='<div class="acc-guide-profile-heading"><h3>'+esc(ui.profile)+'</h3><p>'+esc(ui.choose)+'</p></div>';
  return chooser+`<div class="acc-guide-profiles" role="group" aria-label="${esc(T(3))}">${profileIds.map((id,i)=>`<button type="button" data-profile="${id}" aria-pressed="${S.profile===id}" class="acc-guide-profile-choice ${S.profile===id?'selected':''}"><span class="acc-guide-profile-choice-text"><strong>${esc(T(14+i))}</strong><small>${esc(ui.descriptions[i])}</small></span><span aria-hidden="true" class="acc-guide-profile-chevron">›</span></button>`).join('')}</div>`;
@@ -185,7 +173,7 @@ function editorialLists(kind){
    if(group!==last){out+='<h3 class="acc-guide-group">'+esc(ui.groups[group])+'</h3>';last=group;}
   }
   const profile=kind==='spend'?s3Section({title:ui.forProfile,content:[{text:guide.profiles[S.profile]}]}):'';
-  out+=card(guide.id,guide.title,T(kind==='game'?1:kind==='events'?2:3),artwork[guide.id]||'',guide.sections.map(s3Section).join('')+profile+editorialSources(guide.sources,ui));
+  out+=card(guide.id,guide.title,T(kind==='game'?1:kind==='events'?2:3),artwork[guide.id]||'',guide.sections.map(s3Section).join('')+profile);
  }
  return out;
 }
@@ -196,7 +184,7 @@ function render(){let root=document.getElementById('acc-guides-root');if(!root)r
 const retry=root.querySelector('[data-season-guide-retry]');if(retry)retry.onclick=()=>{seasonLocaleCache.delete(seasonKey(S.season,lng()));render()};
  root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;S.q='';if(S.tab==='spend')S.profile=null;render()});root.querySelectorAll('[data-season]').forEach(b=>b.onclick=()=>{S.season=Number(b.dataset.season);S.manual=true;render()});root.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{S.profile=b.dataset.profile;render()});const input=root.querySelector('#acc-guide-search');input.addEventListener('input',()=>{S.q=input.value.toLocaleLowerCase().trim();const pos=input.selectionStart;render();const next=root.querySelector('#acc-guide-search');next.focus();try{next.setSelectionRange(pos,pos)}catch{}});
 }
-window.ACCGuides={build:'editorial-20261213',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
+window.ACCGuides={build:'squads-20261213',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
 document.addEventListener('DOMContentLoaded',render);
 document.addEventListener('acc:language-changed',render);
 })();
