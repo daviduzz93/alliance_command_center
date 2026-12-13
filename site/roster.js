@@ -420,6 +420,34 @@ function closeProfile(notify=true){
 }
 function makeProfileSection(title){const part=el('section','acc-profile-section');part.append(el('h3','',title));return part}
 function profileLine(label,value){const line=el('div','acc-profile-line');line.append(el('span','',label),el('strong','',String(value)));return line}
+const PROFILE_PAGE_SIZE=5;
+const PROFILE_MORE={it:'Mostra precedenti',en:'Show earlier entries',fr:'Afficher les précédents',es:'Mostrar anteriores',de:'Frühere Einträge anzeigen'};
+function appendProfilePage(container,entries,renderRow){
+ if(!entries.length)return;
+ const lang=(context().lang||l()).slice(0,2);
+ const label=PROFILE_MORE[lang]||PROFILE_MORE.en;
+ const list=el('div','acc-profile-records');
+ container.append(list);
+ let end=0;
+ const append=()=>{
+  const batch=document.createDocumentFragment(),start=end;
+  for(const entry of entries.slice(start,start+PROFILE_PAGE_SIZE))batch.append(renderRow(entry));
+  end=Math.min(start+PROFILE_PAGE_SIZE,entries.length);
+  const first=batch.firstElementChild;
+  list.append(batch);
+  return first;
+ };
+ append();
+ if(end===entries.length)return;
+ const toolbar=el('div','acc-train-toolbar');
+ const more=el('button','acc-action acc-action--secondary',label);more.type='button';
+ more.onclick=()=>{
+  const first=append();
+  if(end===entries.length)toolbar.remove();
+  if(first){first.tabIndex=-1;first.focus();}
+ };
+ toolbar.append(more);container.append(toolbar);
+}
 function profileDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||'')?s:'—'}
 const profileNumber=n=>Number(n).toLocaleString((context().lang||'it').slice(0,2));
 async function openPlayerProfile(id,options={}){
@@ -477,12 +505,20 @@ async function openPlayerProfile(id,options={}){
  const partial=results.some(x=>x.status==='rejected'||x.value?.error);content.replaceChildren();
  if(partial)content.append(el('p','muted small',profileText('error')));
  const scoreSection=makeProfileSection(profileText('scores'));const scoreRows=rows(0);const names={vs_daily:'VS · '+profileText('date'),vs_weekly:'VS · '+profileText('scores'),donations_weekly:'Donazioni · '+profileText('scores'),ds:'Desert Storm'};
- for(const group of ['vs_daily','vs_weekly','donations_weekly','ds']){const groupRows=scoreRows.filter(x=>x.event_type===group);const details=el('details','acc-profile-group');const summary=el('summary','', (names[group]||group)+' ('+groupRows.length+')');details.append(summary);if(!groupRows.length)details.append(el('p','muted small',profileText('noData')));for(const r of groupRows){details.append(profileLine(profileDate(r.event_date)+(r.slot?' · '+r.slot:''),profileNumber(r.score)+(r.leaderboard_rank?' · #'+r.leaderboard_rank:'')))}scoreSection.append(details)}content.append(scoreSection);
- const trains=makeProfileSection(profileText('trains')),trainRows=rows(1);trains.append(el('p','muted small',String(trainRows.length)+' '+profileText('trains').toLowerCase()));if(!trainRows.length)trains.append(el('p','muted small',profileText('noData')));for(const r of trainRows)trains.append(profileLine(profileDate(r.train_date),r.criterion||'—'));content.append(trains);
+ for(const group of ['vs_daily','vs_weekly','donations_weekly','ds']){
+  const groupRows=scoreRows.filter(x=>x.event_type===group);
+  if(!groupRows.length)continue;
+  const details=el('details','acc-profile-group');
+  details.append(el('summary','',(names[group]||group)+' ('+groupRows.length+')'));
+  appendProfilePage(details,groupRows,r=>profileLine(profileDate(r.event_date)+(r.slot?' · '+r.slot:''),profileNumber(r.score)+(r.leaderboard_rank?' · #'+r.leaderboard_rank:'')));
+  scoreSection.append(details);
+ }
+ if(scoreSection.querySelector('details'))content.append(scoreSection);
+ const trains=makeProfileSection(profileText('trains')),trainRows=rows(1);trains.append(el('p','muted small',String(trainRows.length)+' '+profileText('trains').toLowerCase()));if(!trainRows.length)trains.append(el('p','muted small',profileText('noData')));appendProfilePage(trains,trainRows,r=>profileLine(profileDate(r.train_date),r.criterion||'—'));content.append(trains);
  const ds=makeProfileSection(profileText('ds'));const correctionMap=new Map(rows(5).map(x=>[x.source+':'+x.source_id,x]));const roles=[];for(const [source,entries] of [['live',rows(3)],['manual',rows(4)]])for(const entry of entries){const fix=correctionMap.get(source+':'+entry.id);const final=fix?.final_roster||entry.final_roster;if(!Array.isArray(final?.starters)||!Array.isArray(final?.reserves))continue;const has=(list)=>list.some(x=>(typeof x==='string'?x:x?.id)===id);const role=has(final.starters)?'starter':has(final.reserves)?'reserve':null;if(role)roles.push({date:entry.event_friday,slot:entry.slot,role});}
  const exclusions=rows(6);const counts={starter:roles.filter(x=>x.role==='starter').length,reserve:roles.filter(x=>x.role==='reserve').length,excluded:exclusions.length};const summary=el('div','acc-profile-ds-counts');for(const k of ['starter','reserve','excluded'])summary.append(profileLine(profileText(k),counts[k]));ds.append(el('h4','',profileText('verified')),summary);
- const dsEvents=[...roles.map(x=>({...x,role:profileText(x.role)})),...exclusions.map(x=>({date:x.event_friday,slot:'',role:profileText('excluded')}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)));const eventBox=el('details','acc-profile-group');eventBox.append(el('summary','',profileText('verified')+' ('+dsEvents.length+')'));for(const x of dsEvents)eventBox.append(profileLine(profileDate(x.date)+(x.slot?' · Team '+x.slot:''),x.role));if(!dsEvents.length)eventBox.append(el('p','muted small',profileText('noData')));ds.append(eventBox);
- const legacy=rows(2);if(legacy.length){const old=el('details','acc-profile-group');old.append(el('summary','',profileText('legacy')+' ('+legacy.length+')'));for(const x of legacy)old.append(profileLine(profileDate(x.event_friday)+(x.slot?' · Team '+x.slot:''),profileNumber(x.personal_points||0)));ds.append(old)}ds.append(el('p','muted small',profileText('partial')));content.append(ds);
+ const dsEvents=[...roles.map(x=>({...x,role:profileText(x.role)})),...exclusions.map(x=>({date:x.event_friday,slot:'',role:profileText('excluded')}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)));const eventBox=el('details','acc-profile-group');eventBox.append(el('summary','',profileText('verified')+' ('+dsEvents.length+')'));appendProfilePage(eventBox,dsEvents,x=>profileLine(profileDate(x.date)+(x.slot?' · Team '+x.slot:''),x.role));if(!dsEvents.length)eventBox.append(el('p','muted small',profileText('noData')));ds.append(eventBox);
+ const legacy=rows(2);if(legacy.length){const old=el('details','acc-profile-group');old.append(el('summary','',profileText('legacy')+' ('+legacy.length+')'));appendProfilePage(old,legacy,x=>profileLine(profileDate(x.event_friday)+(x.slot?' · Team '+x.slot:''),profileNumber(x.personal_points||0)));ds.append(old)}ds.append(el('p','muted small',profileText('partial')));content.append(ds);
 }
 function reset(){restoreSelectedId='';allowNewAfterReview='';$('acc-archive-picker')?.remove();closeProfile(false);for(const id of ['roster-approval-popup','roster-match-popup','roster-officer-link-popup'])$(id)?.remove();linkRequests=[];aliasesById=new Map();aliasEnabled=false;rosterRequest++;items=[];accounts=[];accountsLoaded=false;accountsError=false;currentAlliance=null;if($('roster-list'))$('roster-list').replaceChildren();status('')}
 
