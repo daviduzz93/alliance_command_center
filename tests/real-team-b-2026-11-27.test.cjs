@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const engine=require('../ds-lineups-engine.js');
+const engine=require('../site/ds-lineups-engine.js');
 // Snapshot drawn from TEST database 2026-11-27: T1 and prior saved plan participation.
 // Simulation of documented prior participation, without assuming future signups.
 const rows=[

@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const scores=require('../ds-scores-vision.js');
+const scores=require('../site/ds-scores-vision.js');
 const raw=fs.readFileSync(__dirname+'/ds-score-ocr-sample.txt','utf8');
 const parsed=scores.parseText(raw);
 assert.equal(parsed.length,27,'Three real Last War screenshots should yield 27 name/score pairs');

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const e=require('../ds-lineups-engine.js');
+const e=require('../site/ds-lineups-engine.js');
 const players=(n,side='a')=>Array.from({length:n},(_,i)=>({id:side+i,availability:side,game_name:'P'+i,t1_power:50e6-i*400000,group:'rotation'}));
 for(const n of [0,1,4,20,30,38,100]){
  const g=e.dynamicGroups(players(n));

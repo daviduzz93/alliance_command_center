@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const history=require('../ds-auto-history.js');
-const rotation=require('../ds-rotation-history.js');
+const history=require('../site/ds-auto-history.js');
+const rotation=require('../site/ds-rotation-history.js');
 const event_friday='2026-12-11';
 const registrations=['alice','bob','chris','dana'].map(player_id=>({event_friday,player_id,availability:'both'}));
 const lineup={starters:['bob'],reserves:['chris']};

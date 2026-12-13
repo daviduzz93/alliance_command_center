@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { derive } = require('../ds-rotation-history');
-const { makeSingleTeam } = require('../ds-lineups-engine');
+const { derive } = require('../site/ds-rotation-history');
+const { makeSingleTeam } = require('../site/ds-lineups-engine');
 
 const players = Array.from({length: 30}, (_, i) => ({
   id: 'p' + i, availability: 'a', group: i < 3 ? 'core' : 'rotation', t1_power: 100 - i

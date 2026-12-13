@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
-const hist=require('../ds-rotation-history.js');
-const engine=require('../ds-lineups-engine.js');
+const hist=require('../site/ds-rotation-history.js');
+const engine=require('../site/ds-lineups-engine.js');
 const friday='2026-11-27';
 const people=['BALERION','Fekops','Base64','SoSSaH','SASFR','NickyLarson31','A','B'].map(id=>({id,game_name:id,t1_power:35000000,availability:'b'}));
 const item=id=>({id,name:id});

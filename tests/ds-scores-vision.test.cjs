@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const x=require('../ds-scores-vision.js');
+const x=require('../site/ds-scores-vision.js');
 assert.deepEqual(x.parseText('1 [LADG]take a chill PHIL\n4030767\n2 [LADG]Great Iraq1\n3592738').map(r=>r.score),[4030767,3592738]);
 assert.equal(x.parseText('[LADG]Jxmix\n929080')[0].readName,'Jxmix');
 assert.equal(x.parsePaste('1; PHIL; 4.030.767\n2; Great Iraq1; 3592738').length,2);

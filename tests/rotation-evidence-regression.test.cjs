@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const engine=require('../ds-lineups-engine.js');
-const history=require('../ds-rotation-history.js');
+const engine=require('../site/ds-lineups-engine.js');
+const history=require('../site/ds-rotation-history.js');
 
 test('first-time signup does not displace a strong established applicant as fake 3/4 emergency',()=>{
  const players=Array.from({length:30},(_,i)=>({id:'s'+i,game_name:'Strong '+i,availability:'b',group:'rotation',t1_power:51000000-i*500000,rotationAtRisk:false,rotationKnownMisses:0,rotationDeficit:0}));

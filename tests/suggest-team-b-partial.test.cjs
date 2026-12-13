@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'../ds-lineups.js'),'utf8');
-const engine=require('../ds-lineups-engine.js');
+const src=fs.readFileSync(path.join(__dirname, '../site/ds-lineups.js'),'utf8');
+const engine=require('../site/ds-lineups-engine.js');
 assert.match(src,/const warnings=\[\.\.\.\(suggested\.guaranteeErrors\|\|\[\]\),\.\.\.\(suggested\.warnings\|\|\[\]\)\]\.join/);
 assert.doesNotMatch(src,/if\(!suggested\.complete\)\{/);
 assert.match(src,/automatic\.disabled=false/);

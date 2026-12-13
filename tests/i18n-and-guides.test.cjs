@@ -1,0 +1,186 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const SITE_DIR = path.join(__dirname, '..', 'site');
+const LANGS = ['it', 'en', 'fr', 'es', 'de'];
+const SEASONS = ['s1', 's2', 's3', 's4', 's5', 's6'];
+
+function loadI18nDict() {
+  const ctx = { window: {}, document: {} };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.runInNewContext(fs.readFileSync(path.join(SITE_DIR, 'app-i18n.js'), 'utf8'), ctx);
+  return ctx.ACC_APP_DICT;
+}
+
+function loadGuidesRuntime({ lang = 'es', fetchImpl } = {}) {
+  const searchInput = { value: '', selectionStart: 0, addEventListener() {}, focus() {}, setSelectionRange() {} };
+  const rootEl = {
+    innerHTML: '',
+    querySelector: sel => (sel === '#acc-guide-search' ? searchInput : null),
+    querySelectorAll: () => []
+  };
+  const listeners = {};
+  const doc = {
+    documentElement: { lang },
+    baseURI: 'https://acc-test.pages.dev/',
+    currentScript: { src: 'https://acc-test.pages.dev/acc-guides.js' },
+    activeElement: null,
+    getElementById: id => (id === 'acc-guides-root' ? rootEl : null),
+    querySelector: () => null,
+    addEventListener: (ev, fn) => { listeners[ev] = fn; }
+  };
+  const ctx = {
+    window: {},
+    document: doc,
+    URL,
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    console,
+    fetch: fetchImpl || (() => Promise.reject(new Error('unexpected fetch')))
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.runInNewContext(fs.readFileSync(path.join(SITE_DIR, 'acc-guides.js'), 'utf8'), ctx);
+  return { ACCGuides: ctx.window.ACCGuides, rootEl, doc };
+}
+
+test('app-i18n.js has identical non-empty keysets across all 5 languages and covers index.html data-t', () => {
+  const dict = loadI18nDict();
+  assert.deepEqual(Object.keys(dict).sort(), [...LANGS].sort());
+
+  const baseKeys = Object.keys(dict.it).sort();
+  assert.ok(baseKeys.length >= 320, 'Expected consolidated dictionary with >=320 keys');
+
+  for (const l of LANGS) {
+    assert.deepEqual(Object.keys(dict[l]).sort(), baseKeys, `Key mismatch for ${l}`);
+    for (const k of baseKeys) {
+      assert.equal(typeof dict[l][k], 'string', `${l}.${k} must be a string`);
+      assert.ok(dict[l][k].trim().length > 0, `${l}.${k} must not be empty`);
+    }
+  }
+
+  // Regression: account-security-desc must describe both email and password, and fr save-password must be complete.
+  assert.match(dict.it['account-security-desc'], /email/i);
+  assert.match(dict.en['account-security-desc'], /email/i);
+  assert.match(dict.fr['account-security-desc'], /e-mail/i);
+  assert.match(dict.es['account-security-desc'], /correo/i);
+  assert.match(dict.de['account-security-desc'], /E-Mail/i);
+  assert.equal(dict.fr['save-password'], 'Enregistrer le mot de passe');
+
+  const html = fs.readFileSync(path.join(SITE_DIR, 'index.html'), 'utf8');
+  const dataTKeys = [...new Set([...html.matchAll(/data-t="([^"]+)"/g)].map(m => m[1]))];
+  assert.ok(dataTKeys.length > 100);
+  for (const k of dataTKeys) {
+    for (const l of LANGS) {
+      assert.ok(Object.prototype.hasOwnProperty.call(dict[l], k), `Missing index.html data-t="${k}" in ${l}`);
+    }
+  }
+});
+
+test('S1-S6 seasonal guides are structurally consistent, non-empty, and localized across all 5 languages', () => {
+  for (const s of SEASONS) {
+    const byLang = {};
+    for (const l of LANGS) {
+      const p = path.join(SITE_DIR, 'guides', `${s}-${l}.json`);
+      assert.ok(fs.existsSync(p), `Missing ${p}`);
+      byLang[l] = JSON.parse(fs.readFileSync(p, 'utf8'));
+      assert.equal(Array.isArray(byLang[l]), true, `${s}-${l} must be an array`);
+      assert.equal(byLang[l].length, 11, `${s}-${l} must have 11 weekly/section cards`);
+    }
+
+    const ref = byLang.it;
+    for (const l of LANGS) {
+      for (let i = 0; i < ref.length; i++) {
+        const item = byLang[l][i];
+        const itItem = ref[i];
+        assert.deepEqual(Object.keys(item).sort(), ['label', 'parts', 'quick', 'title'], `${s}-${l}[${i}] keys`);
+        assert.ok(typeof item.label === 'string' && item.label.trim().length > 0);
+        assert.ok(typeof item.title === 'string' && item.title.trim().length > 0);
+        assert.equal(item.quick.length, itItem.quick.length, `${s}-${l}[${i}] quick length`);
+        assert.equal(item.parts.length, itItem.parts.length, `${s}-${l}[${i}] parts length`);
+        if (l !== 'it' && itItem.title.length > 12) {
+          assert.notEqual(item.title, itItem.title, `${s}-${l}[${i}] title appears untranslated`);
+        }
+      }
+    }
+  }
+});
+
+test('Editorial guides (game, events, spend-profiles) validate in all 5 languages', () => {
+  const { ACCGuides } = loadGuidesRuntime();
+  const map = [
+    ['game', 'game'],
+    ['events', 'events'],
+    ['spend', 'spend-profiles']
+  ];
+  for (const [kind, filePrefix] of map) {
+    for (const l of LANGS) {
+      const p = path.join(SITE_DIR, 'guides', 'editorial', `${filePrefix}-${l}.json`);
+      assert.ok(fs.existsSync(p), `Missing editorial guide ${p}`);
+      const data = JSON.parse(fs.readFileSync(p, 'utf8'));
+      assert.equal(
+        ACCGuides._test.validateEditorial(data, kind),
+        true,
+        `Editorial validation failed for ${filePrefix}-${l}.json`
+      );
+    }
+  }
+});
+
+test('S1-S6 guide search matches accent-insensitively across multiple words and seasonFetch attaches AbortSignal', async () => {
+  let seenSignal = null;
+  const s1Es = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'guides', 's1-es.json'), 'utf8'));
+  const { ACCGuides, rootEl } = loadGuidesRuntime({
+    lang: 'es',
+    fetchImpl: (url, opts) => {
+      seenSignal = opts?.signal || null;
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(s1Es) });
+    }
+  });
+
+  ACCGuides._test.S.tab = 'seasons';
+  ACCGuides._test.S.season = 1;
+  ACCGuides._test.S.q = 'carmesi preparate';
+  ACCGuides.open();
+  await new Promise(r => setTimeout(r, 15));
+
+  assert.ok(seenSignal && typeof seenSignal.aborted === 'boolean', 'seasonFetch must pass an AbortController signal');
+  assert.match(rootEl.innerHTML, /data-guide-id="season-1-/, 'Accent-stripped multi-word search should match Spanish S1 guide');
+});
+
+test('site/ contains no non-runtime files and site/_headers enforces HTTP security headers and CSP', () => {
+  const forbiddenExt = new Set(['.md', '.sql', '.py', '.cjs', '.txt']);
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        assert.notEqual(entry.name, 'tests', 'site/tests must not be published');
+        assert.notEqual(entry.name, 'docs', 'site/docs must not be published');
+        walk(full);
+      } else {
+        assert.ok(!forbiddenExt.has(path.extname(entry.name).toLowerCase()), `Non-runtime file in site/: ${full}`);
+      }
+    }
+  };
+  walk(SITE_DIR);
+
+  const headers = fs.readFileSync(path.join(SITE_DIR, '_headers'), 'utf8');
+  for (const required of [
+    'X-Content-Type-Options: nosniff',
+    'Referrer-Policy: strict-origin-when-cross-origin',
+    'X-Frame-Options: DENY',
+    'Permissions-Policy:',
+    'Content-Security-Policy:',
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    'https://*.supabase.co',
+    'wss://*.supabase.co'
+  ]) {
+    assert.ok(headers.includes(required), `Missing required security header directive: ${required}`);
+  }
+});

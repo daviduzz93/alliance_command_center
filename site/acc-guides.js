@@ -56,22 +56,26 @@ const seasonStatus={
  es:['Cargando la guía…','No se pudo cargar esta guía.','Reintentar','Qué hacer esta semana'],
  de:['Leitfaden wird geladen…','Dieser Leitfaden konnte nicht geladen werden.','Erneut versuchen','Diese Woche erledigen']
 };
+function normalizeGuideQuery(str){return String(str||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();}
 function seasonFetch(n,lang){
  const key=seasonKey(n,lang);
  if(seasonLocaleCache.has(key))return seasonLocaleCache.get(key);
  const entry={state:'loading'};
  seasonLocaleCache.set(key,entry);
  const version='season-actions-20261213';
- fetch(new URL('guides/s'+n+'-'+lang+'.json?v='+version,seasonAssetBase))
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ const timer=controller?setTimeout(()=>controller.abort(),9000):null;
+ fetch(new URL('guides/s'+n+'-'+lang+'.json?v='+version,seasonAssetBase),controller?{signal:controller.signal}:undefined)
   .then(r=>{if(!r.ok)throw Error('Season guide '+r.status);return r.json()})
   .then(data=>{if(!Array.isArray(data)||data.length!==11)throw Error('Invalid season guide');entry.data=data;entry.state='ready'})
   .catch(()=>{entry.state='error'})
   .finally(()=>{
+   if(timer!==null)clearTimeout(timer);
    if(S.tab!=='seasons'||S.season!==n||lng()!==lang)return;
    const focused=document.activeElement?.id==='acc-guide-search'?document.activeElement:null;
    const start=focused?.selectionStart,end=focused?.selectionEnd;
    render();
-   if(focused){const field=document.getElementById('acc-guide-search');field.focus({preventScroll:true});if(start!=null&&end!=null)field.setSelectionRange(start,end)}
+   if(focused){const field=document.getElementById('acc-guide-search');field?.focus({preventScroll:true});if(field&&start!=null&&end!=null)field.setSelectionRange(start,end)}
   });
  return entry;
 }
@@ -83,8 +87,12 @@ function seasons(){
  const entry=seasonFetch(n,lang);
  if(entry.state==='loading')return out+'<p class="acc-guide-season-info" role="status">'+esc(st[0])+'</p>';
  if(entry.state==='error')return out+'<p class="acc-guide-season-info" role="status">'+esc(st[1])+' <button type="button" class="secondary" data-season-guide-retry>'+esc(st[2])+'</button></p>';
+ const query=normalizeGuideQuery(S.q),terms=query?query.split(/\s+/):[];
  const cards=entry.data.map((x,i)=>{
-  if(!(x.label+' '+x.title+' '+x.quick.join(' ')+' '+x.parts.flat().join(' ')).toLocaleLowerCase().includes(S.q))return '';
+  if(terms.length){
+   const hay=normalizeGuideQuery(x.label+' '+x.title+' '+x.quick.join(' ')+' '+x.parts.flat().join(' '));
+   if(!terms.every(word=>hay.includes(word)))return '';
+  }
   const content=s3Section({title:st[3],content:[{bullets:x.quick}]})+x.parts.map(([title,body,tip])=>s3Section({title,content:[...(body?[{text:body}]:[]),...(tip?[{tip}]:[])]})).join('');
   return card('season-'+n+'-'+i,x.label,x.title,i===0?'acc-pre':i===9?'acc-celebrate':i===10?'acc-tips':String(i).padStart(2,'0'),content);
  }).join('');
@@ -150,7 +158,6 @@ function editorialFetch(kind,lang){
   });
  return entry;
 }
-const normalizeGuideQuery=str=>String(str||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();
 function findEditorialCard(guide,kind){
  const query=normalizeGuideQuery(S.q);
  if(!query)return true;

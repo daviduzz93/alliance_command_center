@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const e=require('../ds-lineups-engine.js');
+const e=require('../site/ds-lineups-engine.js');
 const roster=Array.from({length:38},(_,i)=>({id:'p'+i,game_name:'P'+i,availability:'b',group:'rotation',t1_power:50e6-i*0.6e6,rotationAtRisk:i>=18,rotationKnownMisses:i>=18?2:0,rotationDeficit:i>=18?2:0}));
 let suggestion=e.makeSingleTeam(roster,'b',{starters:20,reserves:10,mode:'competitive',honorExclusions:false});
 assert.equal(suggestion.starters.length,20);assert.equal(suggestion.reserves.length,10);

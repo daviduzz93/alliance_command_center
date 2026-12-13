@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const SITE_DIR = path.join(__dirname, '..');
+const SITE_DIR = path.join(__dirname, '..', 'site');
 const read = f => fs.readFileSync(path.join(SITE_DIR, f), 'utf8');
 
 function makeEl(tag = 'div', id = '') {

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+const read=f=>fs.readFileSync(path.join(__dirname, '..', 'site',f),'utf8');
 
 function harness(){
  const scripts=[], timers=new Map();let seq=0, ctx={rank:'R4',allianceId:'first'};

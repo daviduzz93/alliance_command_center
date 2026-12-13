@@ -1,5 +1,5 @@
 const vm=require('vm'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const coreScript=fs.readFileSync(path.join(__dirname,'..','acc-vision-import.js'),'utf8');
+const coreScript=fs.readFileSync(path.join(__dirname, '..', 'site','acc-vision-import.js'),'utf8');
 const context={window:{},console};context.window.window=context.window;vm.createContext(context);vm.runInContext(coreScript,context);
 const core=context.window.ACCVisionCore;
 function t(text,x,y,w=80){return {text,x,y,w,h:19}}

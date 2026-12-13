@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '../ds-lineups.js'), 'utf8');
-const tactical = require('../ds-tactical');
+const source = fs.readFileSync(path.join(__dirname, '../site/ds-lineups.js'), 'utf8');
+const tactical = require('../site/ds-tactical');
 
 function screen() {
   function element(tag) {

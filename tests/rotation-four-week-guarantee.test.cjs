@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
-const hist=require('../ds-rotation-history.js');
-const engine=require('../ds-lineups-engine.js');
+const hist=require('../site/ds-rotation-history.js');
+const engine=require('../site/ds-lineups-engine.js');
 const names=Array.from({length:38},(_,i)=>'p'+String(i).padStart(2,'0'));
 const players=names.map((id,i)=>({id,game_name:id,availability:'b',t1_power:60_000_000-i*700_000,group:'rotation'}));
 const dates=['2026-11-06','2026-11-13','2026-11-20','2026-11-27'];

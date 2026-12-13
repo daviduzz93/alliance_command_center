@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const source=fs.readFileSync(require('node:path').join(__dirname,'../ds-lineups.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname, '../site/ds-lineups.js'),'utf8');
 const anchor='root.ACCLineups={init,open,reset,translate,load,ensureLoaded,refreshStrategies:translateTactical};';
 function setup(){
  let listener,reads=[],ctx={allianceId:'fixture',rank:'R4',lang:'it'};

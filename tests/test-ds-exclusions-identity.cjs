@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {derive}=require('../ds-exclusions-view.js');
-const {project}=require('../ds-auto-history.js');
+const {derive}=require('../site/ds-exclusions-view.js');
+const {project}=require('../site/ds-auto-history.js');
 const day='2026-11-13',baba='050044d9-55d2-44d5-8587-fb2bbab0e74c',duplicate='7d21686a-6378-4f1e-bf0a-dce0941a20f4';
 const links=[{roster_id:baba,duplicate_id:duplicate,status:'pending_confirmation'}];
 const roster={starters:[baba],reserves:[],eligible:[baba,duplicate,'real-excluded'],eligibility_complete:true};

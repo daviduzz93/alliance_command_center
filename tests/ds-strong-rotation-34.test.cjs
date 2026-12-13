@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
-const e=require('../ds-lineups-engine.js');
-const hist=require('../ds-rotation-history.js');
+const e=require('../site/ds-lineups-engine.js');
+const hist=require('../site/ds-rotation-history.js');
 const players=Array.from({length:38},(_,i)=>({id:'p'+i,game_name:'p'+i,availability:'b',t1_power:50_000_000-i*1_000_000,group:'rotation'}));
 // Deterministic top-T1 strong classification, excluding three core slots.
 const groups=e.dynamicGroups(players);

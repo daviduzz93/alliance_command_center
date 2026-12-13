@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const src=fs.readFileSync(require('node:path').join(__dirname,'../ds-lineups.js'),'utf8');
+const src=fs.readFileSync(require('node:path').join(__dirname, '../site/ds-lineups.js'),'utf8');
 assert.match(src,/if\(isFull\)\{[\s\S]*?window\.confirm\(warning\)/,'A full team needs an explicit one-click confirmation dialog');
 assert.doesNotMatch(src,/rebalanceConfirmed/,'Do not rely on transient two-click confirmation');
 assert.match(src,/host\.append\(toolbar,inlineNote\)/,'Inline status feedback must be near the button');
