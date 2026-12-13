@@ -404,25 +404,28 @@ button.alliance-chip #server-label{display:block;white-space:nowrap;font-size:.7
 /* v0.8.4 — cinematic auth. Original background image and overlays preserved.
    Replace only --acc-login-background in a deployment stylesheet to change artwork. */
 #auth.center {min-height:100svh;padding:36px 18px 20px;justify-content:center;color:#f4f4f4;gap:0}
-#auth .auth-card{width:min(100%,420px);padding:28px 32px 22px;margin:0;border-color:#ffffff24;box-shadow:0 24px 80px #0009;text-align:left}
+#auth .auth-card{width:min(100%,420px);padding:28px 32px 22px;margin:0;border-color:#ffffff24;box-shadow:0 24px 80px #0009;text-align:left;z-index:5}
 #auth .auth-game-picture{display:contents}
 #auth .auth-game-logo{display:block;width:200px;height:auto;margin:0 auto 20px;filter:drop-shadow(0 4px 10px #0008)}
 #auth .auth-brand{margin:0;text-align:center;text-transform:uppercase;font-size:29px;line-height:1.05;letter-spacing:.065em;color:#fff}
 #auth .auth-brand span{display:block;color:#ff8b31;font-size:21px;letter-spacing:.04em;margin-top:7px}
 #auth .auth-slogan{font-size:11px;letter-spacing:.12em;color:#b9b9bc;text-align:center;margin:15px 0 24px}
-#auth .tabs{margin-bottom:20px} #auth .tabs button{color:#b9b9bc} #auth .tabs button.selected{color:#fff}
+#auth .tabs{margin-bottom:20px} #auth .tabs button{color:#b9b9bc;min-height:44px} #auth .tabs button.selected{color:#fff}
 #auth label{color:#c5c6ca;font-size:12px} #auth input{background:#111318;color:#fff;border-color:#ffffff24}
 #auth .auth-link{border:0;background:transparent;color:#b9b9bc;font-size:12px;padding:14px 0 0;display:block;margin:auto}
 #auth-language-slot .language{position:static;display:flex;justify-content:center;margin-top:16px}
 #auth-language-slot .language-trigger{background:transparent;color:#dedee0;border-color:#ffffff20}
+#auth-language-slot .language-current,#auth-language-slot .language-option{min-height:44px}
+#auth-language-slot .language-options{top:auto;bottom:calc(100% + 7px);left:50%;right:auto;transform:translateX(-50%);z-index:60}
 #auth footer{margin-top:18px;color:#a5a5aa;font-size:10px}
+#auth footer .coffee-donate{min-height:44px}
 #auth .message:empty{display:none}
 #share-invite{margin-right:8px}
 @media(max-width:480px){#auth.center{padding:20px 14px}#auth .auth-card{padding:24px}#auth .auth-game-logo{width:170px}#auth .auth-brand{font-size:26px}#auth .auth-brand span{font-size:19px}.invite-row{flex-wrap:wrap}.invite-row code{overflow-wrap:anywhere;min-width:0}}
 
 /* Pending v0.8.4 accessibility/copy polish: consistent login and register card size. */
-#auth .auth-support-slot{min-height:40px;display:flex;align-items:center;justify-content:center}
-#auth .auth-support-slot .auth-link{margin:0;padding:6px 0;min-height:36px}
+#auth .auth-support-slot{min-height:44px;display:flex;align-items:center;justify-content:center}
+#auth .auth-support-slot .auth-link{margin:0;padding:8px 12px;min-height:44px}
 #auth .auth-disclaimer{font-size:10px;line-height:1.55;text-align:center;color:#afb1b7;margin:14px auto 0;max-width:340px}
 @media(max-width:480px){#auth .auth-disclaimer{font-size:10px;line-height:1.45}}
 

@@ -32,7 +32,8 @@ function signupName(id){return allRoster.find(p=>p.id===id)?.game_name||id}
 function signupEligible(id,side){const p=loaded.find(p=>p.id===id);return Boolean(p&&[side,'both'].includes(p.availability))}
 function signupInvalid(side,ids){
  const event=generated?.result?.events?.[side];
- const raw=ids||[...(simplePicks[side]?.keys()||[]),...(event?.starters||[]).map(p=>p.id),...(event?.reserves||[]).map(p=>p.id)];
+ const picks=simplePicks[side];
+ const raw=ids||(simpleInitialized.has(side)||picks?.size?[...(picks?.keys()||[])]:[...(event?.starters||[]).map(p=>p.id),...(event?.reserves||[]).map(p=>p.id)]);
  return [...new Set(raw)].filter(id=>!signupEligible(id,side));
 }
 function renderSignupNotice(){
@@ -211,15 +212,27 @@ function persistLocalDraft(){
   return true;
  }catch{localDraftStatus='unavailable';return false;}
 }
+function syncTacticalPlanStarters(prev,starters){
+ if(!prev||!starters.length||!root.ACCTactical?.PHASES)return null;
+ const phases={};
+ for(const ph of root.ACCTactical.PHASES){
+  const byId=new Map((prev.phases?.[ph]||[]).map(r=>[r.playerId,r]));
+  phases[ph]=starters.map((p,i)=>{
+   const kept=byId.get(p.id);
+   return kept?{...kept,name:p.game_name||p.name||p.id,slot:i}:{playerId:p.id,name:p.game_name||p.name||p.id,building:'unassigned',slot:i,manual:true};
+  });
+ }
+ return {...prev,phases};
+}
 function recordLocalDraft(side){
  if(!localDraftScope||localDraftScope!==localDraftKey()||localDraftPending||!battleCanEdit(week,side))return;
- const event=generated?.result?.events?.[side];
  const picks=[...(simplePicks[side]||new Map())];
  const starters=picks.filter(([,role])=>role==='starter').map(([id])=>id);
  let plan=null;
- if(event&&starters.length&&event.starters.length===starters.length&&event.starters.every(p=>starters.includes(p.id))&&tacticalPlans?.[side]){
-  const source=tacticalPlans[side];
-  plan={strategyId:source.strategyId,phases:Object.fromEntries(root.ACCTactical.PHASES.map(phase=>[phase,(source.phases[phase]||[]).map(({playerId,building,manual,additionalBuildings})=>({playerId,building,manual,additionalBuildings}))]))};
+ if(starters.length&&tacticalPlans?.[side]){
+  const members=new Map(allRoster.map(p=>[p.id,p]));
+  const synced=syncTacticalPlanStarters(tacticalPlans[side],starters.map(id=>members.get(id)||{id,game_name:id}));
+  if(synced)plan={strategyId:synced.strategyId,phases:Object.fromEntries(root.ACCTactical.PHASES.map(phase=>[phase,(synced.phases[phase]||[]).map(({playerId,building,manual,additionalBuildings})=>({playerId,building,manual,additionalBuildings}))]))};
  }
  localDraftSides[side]={picks,plan,finalEnabled:Boolean(simpleFinalEnabled[side]),confirmedRevision:localRevision(confirmedRevision[side]),
   battleRevision:Object.hasOwn(localDraftRecovered,side)?localDraftRecovered[side]:battleRevisionIdentity===loadedAllianceId+'|'+week?localRevision(battleRevisions[side]):null};
@@ -597,7 +610,7 @@ function applySelectedTeamForPlan(side){
  events[side]={starters:starters.map(id=>members.get(id)),reserves:reserves.map(id=>members.get(id))};
  if(!events[other])events[other]={starters:[],reserves:[]};
  generated={result:{events,metrics:{},excluded:[],errors:[],warnings:[],complete:true},starters:Math.max(events.a.starters.length,events.b.starters.length),reserves:Math.max(events.a.reserves.length,events.b.reserves.length),identity:saveIdentity()};
- if(tacticalPlans)tacticalPlans[side]=null;
+ if(tacticalPlans?.[side])tacticalPlans[side]=syncTacticalPlanStarters(tacticalPlans[side],events[side].starters);
  simpleConfirmed[side]=false;simpleFinalEnabled[side]=false;
  simpleInitialized.add(side);setSaveButtons();showTactical();
  simpleTab='map';simplePhase='start_0_10';setSimpleStatus('');recordLocalDraft(side);simpleRender();return true;

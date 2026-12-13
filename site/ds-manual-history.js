@@ -13,14 +13,6 @@ function mount(section,ctx,players,records,onSaved){if(!section||!players.length
  const w=texts[document.documentElement.lang?.slice(0,2)]||texts.it;
  const btn=node('button',w.add);btn.type='button';btn.className='acc-action acc-action--secondary acc-history-insert';section.append(btn);
  btn.onclick=()=>{
-  // Saved battle plans already appear in the automatic archive. Never ask an
-  // officer to recreate those 30 selections inside the manual recovery form.
-  const saved=records.filter(r=>r.auto_plan&&Array.isArray(r.final_roster?.starters)&&r.final_roster.starters.length);
-  if(saved.length){
-    const latest=saved.sort((a,b)=>b.event_friday.localeCompare(a.event_friday))[0];
-    const day=section.querySelector('.acc-history-week[data-week="'+latest.event_friday+'"]');
-    if(day){day.hidden=false;day.open=true;const entry=[...day.querySelectorAll('.ds-history-entry')].find(x=>x.textContent.includes('Team '+latest.slot));entry?.querySelector('.acc-history-roster')?.setAttribute('open','');day.scrollIntoView({behavior:'smooth',block:'center'});return;}
-  }
   btn.disabled=true;const form=node('form');form.className='ds-manual-form';const status=node('p');status.setAttribute('role','status');const st=new Set(),re=new Set(),ex=new Set();let focusGroup='starters';
  const label=(text,control)=>{const l=node('label',text+' ');l.append(control);form.append(l);return l};
  const date=node('input');date.type='date';date.required=true;date.max=new Date().toISOString().slice(0,10);let recent=new Date();recent.setUTCDate(recent.getUTCDate()-((recent.getUTCDay()+2)%7));date.value=recent.toISOString().slice(0,10);label(w.date,date);

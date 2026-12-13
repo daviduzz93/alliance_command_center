@@ -7,7 +7,7 @@ function update(){const b=button();if(!b)return;const label=window.ACCSmartHome?
  b.hidden=false;b.textContent=label?.install||'Installa ACC';const h=hint();if(h)h.textContent=promptEvent?'':label?.installHint||'Installa dal menu del browser';}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;update()});
 window.addEventListener('appinstalled',()=>{promptEvent=null;try{localStorage.setItem('acc.pwa.installed','1')}catch{}update()});
-document.addEventListener('DOMContentLoaded',()=>{button()?.addEventListener('click',async()=>{if(promptEvent){const p=promptEvent;promptEvent=null;await p.prompt();await p.userChoice.catch(()=>{});update()}else{hint().hidden=false;update()}});update();
+document.addEventListener('DOMContentLoaded',()=>{button()?.addEventListener('click',async()=>{if(promptEvent){const p=promptEvent;promptEvent=null;await p.prompt();await p.userChoice.catch(()=>{});update()}else{const h=hint();if(h)h.hidden=false;update()}});update();
  // Register the already-in-use push worker, without touching subscriptions.
  if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./acc-push-sw.js',{scope:'./'}).catch(err=>console.warn('ACC PWA worker registration',err));
  });

@@ -241,7 +241,7 @@ function stopLive(){if(liveRefreshTimer)clearTimeout(liveRefreshTimer);if(livePo
 function scheduleLiveRefresh(){if(liveRefreshTimer)return;liveRefreshTimer=setTimeout(()=>{liveRefreshTimer=null;if(getContext()?.allianceId&&friday)void fetchAll()},250)}
 function startLive(){stopLive();const client=getClient(),key=getContext()?.allianceId;if(!key)return;
  if(client?.channel){try{liveChannel=client.channel('acc-registration-'+key+'-'+friday).on('postgres_changes',{event:'*',schema:'public',table:'acc_ds_registrations',filter:'alliance_id=eq.'+key},scheduleLiveRefresh).subscribe()}catch(e){console.warn('[DS realtime]',e)}}
- livePollTimer=setInterval(()=>{const section=$('ds-registration-area');if(section&&!section.classList.contains('hidden')&&document.visibilityState==='visible')scheduleLiveRefresh()},20000);
+ livePollTimer=setInterval(()=>{const reg=$('ds-registration-area'),lab=$('ds-workshop-group');if(((reg&&!reg.classList.contains('hidden'))||(lab&&!lab.classList.contains('hidden')))&&document.visibilityState==='visible')scheduleLiveRefresh()},20000);
 }
 function open(){if(!getContext()?.allianceId)return;friday=currentFriday();startLive();fetchAll()}
 function reset(){renderedTeamListsKey=null;renderedPersonalKey=null;stopLive();request++;players=[];answers=new Map();busy.clear();ready=false;schemaError=false;locked=false;schedule=null;saveBusy=false;friday=fridayFor(serverParts(nowSource()).slice(0,10));setMessage('');if($('ds-player-list'))$('ds-player-list').replaceChildren()}

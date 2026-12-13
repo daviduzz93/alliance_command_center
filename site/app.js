@@ -235,9 +235,11 @@ finally{if(restoringDS)accRestoringBrowserHistory=false}
 if(restoringDS)window.ACCRestoreDSStep?.();}
 async function renderAllianceChoices(list){
   const cards=$("alliance-cards");cards.replaceChildren();
+  let failed=0;
   for(const membership of list){
     const {data:a,error}=await sb.from("alliances").select("id,name,server_number").eq("id",membership.alliance_id).single();
-    if(error||!a)continue;
+    if(error){failed++;continue}
+    if(!a)continue;
     const button=document.createElement("button");button.type="button";button.className="choice";
     const heading=document.createElement("b");heading.textContent=a.name+" · #"+a.server_number;
     const player=document.createElement("span");player.className="alliance-choice-player";
@@ -251,6 +253,7 @@ async function renderAllianceChoices(list){
     button.onclick=()=>{returnToApp=false;enterAlliance(a.id,membership.role,membership.rank,membership.game_player_name).catch(err=>setMsg("auth-msg",localizedDbError(err,"operation-error"),true))};
     cards.append(button);
   }
+  if(list.length&&!cards.children.length&&failed===list.length)throw new Error("Alliance lookup temporarily unavailable");
   $("alliance-list-section").classList.toggle("hidden",!cards.children.length);
 }
 async function afterAuth(u,{restoreView=false}={}){
@@ -263,9 +266,12 @@ async function afterAuth(u,{restoreView=false}={}){
     const match=saved?.userId===user?.id?list.find(m=>m.alliance_id===saved.allianceId):null;
     const route=history.state;const routeMatch=route?.accRoute&&route.userId===user.id?list.find(m=>m.alliance_id===route.allianceId):null;
     const target=match||routeMatch||(list.length===1?list[0]:null);
-    if(target){try{await enterAlliance(target.alliance_id,target.role,target.rank,target.game_player_name,(restoreView?accReloadPage(target.alliance_id):"home"));return}catch(err){console.warn("ACC restore failed",err)}}
+    if(target){
+      try{await enterAlliance(target.alliance_id,target.role,target.rank,target.game_player_name,(restoreView?accReloadPage(target.alliance_id):"home"));return}
+      catch(err){if(err?.code!=="PGRST116")throw err;console.warn("ACC restore failed",err)}
+    }
   }
-  showOnboard();await renderAllianceChoices(list);
+  await renderAllianceChoices(list);showOnboard();
 }
 function refreshAllianceSettings(){
   const input=$("alliance-name-edit"),save=$("alliance-name-save"),readonly=$("alliance-name-readonly"),server=$("alliance-server-locked");
@@ -763,7 +769,7 @@ const lineupAssets = [
   ["ds-rotation-history.js?v=ds-rules-integrated-20261125-c", "ACCDSRotationHistory", "derive"],
   ["ds-plan-image.js", "ACCBattlePlanImage", "draw"],
   ["ds-chat-presets.js", "ACCDSChatPresets", "open"],
-  ["ds-lineups.js?v=ds-local-draft-20261213", "ACCLineups", "init"]
+  ["ds-lineups.js?v=ds-tactical-preserve-20261213", "ACCLineups", "init"]
 ];
 const lineupAssetRequests=new Map();
 let lineupReady=false,lineupOpenToken=0;
@@ -916,7 +922,7 @@ async function boot(){
   let restoreInProgress=false;
   let restored=false;
   let recoveryShown=false;
-  const restoredPage=performance.getEntriesByType?.("navigation")?.[0]?.type==="reload";
+  const loadingStrings={it:"Caricamento ACC…",en:"Loading ACC…",fr:"Chargement ACC…",es:"Cargando ACC…",de:"ACC wird geladen…"};
   const recoveryStrings={
     it:["Impossibile ripristinare la sessione per ora. Controlla la connessione e riprova: non sei stato disconnesso.","Riprova","Accedi con un altro account"],
     en:["Unable to restore your session right now. Check your connection and retry: you have not been logged out.","Retry","Sign in with another account"],
@@ -943,7 +949,7 @@ async function boot(){
     restoreInProgress=true;
     recoveryShown=false;
     showOnly("loading");
-    const status=$("acc-boot-status");status.textContent="Caricamento ACC…";
+    const status=$("acc-boot-status");status.textContent=loadingStrings[lang]||loadingStrings.it;
     try{
       // getSession initializes the SDK and refreshes expired tokens; do not start
       // overlapping getSession calls using Promise.race timeouts.
@@ -952,7 +958,7 @@ async function boot(){
       if(callbackError){showOnly("auth");authTab("login");setMsg("auth-msg",t("auth-error"),true);return}
       if(response.data?.session?.user){
         if(recovering){showRecovery();restored=true;return}
-        await afterAuth(response.data.session.user,{restoreView:restoredPage});
+        await afterAuth(response.data.session.user,{restoreView:true});
         restored=true;
       }else{
         // A confirmed empty session is distinct from a transient network error.
@@ -966,9 +972,10 @@ async function boot(){
   sb.auth.onAuthStateChange(event=>{
     if(event==="SIGNED_OUT"){
       verifiedSignOut=true;
-      inviteCode=null;inviteRequest++;inviteBusy=false;user=null;alliance=null;role=null;
+      accClearNavigation();
+      inviteCode=null;inviteRequest++;inviteBusy=false;user=null;alliance=null;role=null;memberRank="R1";currentPlayerName="";
       membersRequest++;membersCache=[];window.ACCRoster?.reset();window.ACCTrains?.reset();
-      window.ACCDS?.reset();window.ACCLineups?.reset();returnToApp=false;
+      window.ACCDS?.reset();window.ACCLineups?.reset();window.ACCDSHistoryView?.clear?.();returnToApp=false;
       recovering=false;recoveryShown=false;showOnly("auth");authTab("login");
     }
     if(event==="PASSWORD_RECOVERY"){recovering=true;setTimeout(showRecovery,0)}

@@ -119,7 +119,7 @@ function loadHistoryEditor(){
  return historyEditorRequest;
 }
 function mountHistoryEditor(row,record,players,ctx,token){
- if(!record.final_roster||!['R4','R5'].includes(ctx?.rank))return;
+ if(record.auto_plan||record.id===null||!record.final_roster||!['R4','R5'].includes(ctx?.rank))return;
  const stillActive=()=>{
   const current=root.ACCPreviewReadContext?.();
   return token===requested&&row.isConnected&&current?.allianceId===ctx.allianceId&&['R4','R5'].includes(current?.rank);
@@ -278,8 +278,8 @@ async function open(){
  const alive=()=>{const current=root.ACCPreviewReadContext?.();return token===requested&&current?.allianceId===ctx.allianceId&&current?.userId===ctx.userId&&current?.rank===ctx.rank;};
  const read=query=>Promise.resolve(query).catch(error=>({data:null,error}));
  const loadScores=()=>Promise.all([
-  read(ctx.client.from('acc_leaderboard_scores').select('event_date,slot,player_id,score,leaderboard_rank').eq('alliance_id',ctx.allianceId).eq('event_type','ds').limit(2500)),
-  read(ctx.client.from('acc_ds_player_scores').select('event_friday,slot,player_id,personal_points,leaderboard_rank').eq('alliance_id',ctx.allianceId).limit(2500))
+  read(ctx.client.from('acc_leaderboard_scores').select('event_date,slot,player_id,score,leaderboard_rank').eq('alliance_id',ctx.allianceId).eq('event_type','ds').order('event_date',{ascending:false}).limit(2500)),
+  read(ctx.client.from('acc_ds_player_scores').select('event_friday,slot,player_id,personal_points,leaderboard_rank').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(2500))
  ]);
  // Start both phases together, but don't wait for score tables to paint lineups.
  const scoreRequest=loadScores();
@@ -287,10 +287,10 @@ async function open(){
   read(ctx.client.from('acc_ds_battle_records').select('id,event_friday,slot,outcome,initial_plan,final_roster').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(100)),
   read(ctx.client.from('alliance_members').select('id,game_name,archived_at,acc_user_id').eq('alliance_id',ctx.allianceId).order('game_name')),
   read(ctx.client.from('acc_ds_manual_history').select('id,event_friday,slot,outcome,final_roster,created_at').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(100)),
-  read(ctx.client.from('acc_ds_history_corrections').select('source,source_id,revision,outcome,final_roster').eq('alliance_id',ctx.allianceId).limit(300)),
-  read(ctx.client.from('acc_ds_rotation_exclusions').select('event_friday,player_id').eq('alliance_id',ctx.allianceId).limit(1000)),
+  read(ctx.client.from('acc_ds_history_corrections').select('source,source_id,revision,outcome,final_roster').eq('alliance_id',ctx.allianceId).order('revision',{ascending:false}).limit(300)),
+  read(ctx.client.from('acc_ds_rotation_exclusions').select('event_friday,player_id').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(1000)),
   read(ctx.client.from('acc_ds_battle_plans').select('event_friday,team,plan,revision').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(150)),
-  read(ctx.client.from('acc_ds_registrations').select('event_friday,player_id,availability').eq('alliance_id',ctx.allianceId).limit(2500)),
+  read(ctx.client.from('acc_ds_registrations').select('event_friday,player_id,availability').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(2500)),
   read(ctx.client.from('acc_roster_link_requests').select('roster_id,requester_id,status').eq('alliance_id',ctx.allianceId).in('status',['pending','pending_confirmation']).limit(150)),
   read(ctx.client.from('acc_ds_confirmed_lineups').select('event_friday,team,lineup').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(150))
  ]);
@@ -330,7 +330,7 @@ async function open(){
    status.replaceChildren();
    const [archive,manual,vision]=await Promise.all([
     loadHistoryModule('ds-historical-archive.js?v=5.54',()=>typeof root.ACCDSHistoricalArchive?.render==='function'),
-    !officer||loadHistoryModule('ds-manual-history.js?v=685-history-hotfix',()=>typeof root.ACCDSManualHistory?.mount==='function'),
+    !officer||loadHistoryModule('ds-manual-history.js?v=ds-manual-unblock-20261213',()=>typeof root.ACCDSManualHistory?.mount==='function'),
     !officer||loadHistoryModule('ds-scores-vision.js?v=ocr-save-diagnostics-20261113',()=>typeof root.ACCDSScoresVision?.mount==='function')
    ]);
    if(!alive()||!section.isConnected)return;

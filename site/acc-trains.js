@@ -5,7 +5,7 @@ const rankPeriodPages=new Map([['vs_daily',7],['vs_weekly',4],['donations_weekly
 const rankingPeriodLimits=new Map();
 let rankingSearch='',rankingImportOpen=false,rankingDsWeekLimit=RANK_DS_WEEK_PAGE;
 let paddleOCRPromise=null,ocrEngine='paddle';
-let getCtx=()=>({}),getClient=()=>null,root=null,tab='plan',allRoster=[],roster=[],rules=null,assignments=[],scores=[],rows=[],busy=false,ocrReady=false,selectedWeek=null,suggestedDraft=new Map(),aliasesByPlayer=new Map(),dsImportOptions={type:'vs_daily',date:'',slot:'',outcome:'',recordAttendance:false,extraStarters:'',extraReserves:''};
+let getCtx=()=>({}),getClient=()=>null,root=null,tab='plan',allRoster=[],roster=[],rules=null,assignments=[],scores=[],rows=[],busy=false,ocrReady=false,selectedWeek=null,suggestedDraft=new Map(),pendingEdits=new Map(),aliasesByPlayer=new Map(),dsImportOptions={type:'vs_daily',date:'',slot:'',outcome:'',recordAttendance:false,extraStarters:'',extraReserves:''};
 const $=(id)=>document.getElementById(id);
 const DAY=86400000,defRules=()=>({days:[
  {method:'rotation',ranks:['R4','R5']},{method:'rotation',ranks:['R4','R5']},{method:'rotation',ranks:['R4','R5']},
@@ -22,11 +22,11 @@ Object.assign(labels.fr,{verifyLegacy:'à vérifier',addPast:'Saisir une semaine
 Object.assign(labels.es,{verifyLegacy:'por verificar',addPast:'Registrar semana pasada',editTrain:'Editar',removeTrain:'Eliminar',removeConfirm:'¿Eliminar asignación?',replaceConfirm:'¿Cambiar conductor registrado?'});
 Object.assign(labels.de,{verifyLegacy:'zu prüfen',addPast:'Vergangene Woche erfassen',editTrain:'Bearbeiten',removeTrain:'Entfernen',removeConfirm:'Eintrag löschen?',replaceConfirm:'Gespeicherten Fahrer ändern?'});
 const secondTrainLabels={
- it:{firstFree:'Treno gratuito 1',secondFree:'Treno gratuito 2',secondCriterion:'Criterio treno 2',sameCriterion:'Come il treno 1',verifySuggestion:'Proposta da verificare e salvare',trainProposals:'Proposte pronte: verifica e salva ciascuna partenza.',suggestionNone:'Nessun nuovo conducente idoneo.',manualException:'Il conducente è già assegnato o non rispetta le regole. Confermi l’eccezione?',actualDeparture:'Partenza'},
- en:{firstFree:'Free train 1',secondFree:'Free train 2',secondCriterion:'Train 2 criterion',sameCriterion:'Same as train 1',verifySuggestion:'Review and save this suggestion',trainProposals:'Suggestions ready: review and save each departure.',suggestionNone:'No new eligible drivers.',manualException:'This driver is already assigned or does not meet the rules. Confirm the exception?',actualDeparture:'Departure'},
- fr:{firstFree:'Train gratuit 1',secondFree:'Train gratuit 2',secondCriterion:'Critère du train 2',sameCriterion:'Comme le train 1',verifySuggestion:'Vérifie et enregistre la proposition',trainProposals:'Propositions prêtes : vérifie et enregistre chaque départ.',suggestionNone:'Pas de nouveau conducteur admissible.',manualException:'Ce conducteur est déjà attribué ou ne respecte pas les règles. Confirmer l’exception ?',actualDeparture:'Départ'},
- es:{firstFree:'Tren gratuito 1',secondFree:'Tren gratuito 2',secondCriterion:'Criterio del tren 2',sameCriterion:'Igual que el tren 1',verifySuggestion:'Revisa y guarda la propuesta',trainProposals:'Propuestas listas: revisa y guarda cada salida.',suggestionNone:'No hay nuevos conductores aptos.',manualException:'Este conductor ya está asignado o no cumple las reglas. ¿Confirmas la excepción?',actualDeparture:'Salida'},
- de:{firstFree:'Gratiszug 1',secondFree:'Gratiszug 2',secondCriterion:'Kriterium für Zug 2',sameCriterion:'Wie Zug 1',verifySuggestion:'Vorschlag prüfen und speichern',trainProposals:'Vorschläge bereit: Prüfe und speichere jede Abfahrt.',suggestionNone:'Keine neuen geeigneten Zugführer.',manualException:'Dieser Zugführer ist bereits eingeplant oder erfüllt die Regeln nicht. Ausnahme bestätigen?',actualDeparture:'Abfahrt'}
+ it:{firstFree:'Treno gratuito 1',secondFree:'Treno gratuito 2',secondCriterion:'Criterio treno 2',secondRanks:'Ranghi treno 2',sameCriterion:'Come il treno 1',verifySuggestion:'Proposta da verificare e salvare',trainProposals:'Proposte pronte: verifica e salva ciascuna partenza.',suggestionNone:'Nessun nuovo conducente idoneo.',manualException:'Il conducente è già assegnato o non rispetta le regole. Confermi l’eccezione?',actualDeparture:'Partenza'},
+ en:{firstFree:'Free train 1',secondFree:'Free train 2',secondCriterion:'Train 2 criterion',secondRanks:'Train 2 ranks',sameCriterion:'Same as train 1',verifySuggestion:'Review and save this suggestion',trainProposals:'Suggestions ready: review and save each departure.',suggestionNone:'No new eligible drivers.',manualException:'This driver is already assigned or does not meet the rules. Confirm the exception?',actualDeparture:'Departure'},
+ fr:{firstFree:'Train gratuit 1',secondFree:'Train gratuit 2',secondCriterion:'Critère du train 2',secondRanks:'Rangs du train 2',sameCriterion:'Comme le train 1',verifySuggestion:'Vérifie et enregistre la proposition',trainProposals:'Propositions prêtes : vérifie et enregistre chaque départ.',suggestionNone:'Pas de nouveau conducteur admissible.',manualException:'Ce conducteur est déjà attribué ou ne respecte pas les règles. Confirmer l’exception ?',actualDeparture:'Départ'},
+ es:{firstFree:'Tren gratuito 1',secondFree:'Tren gratuito 2',secondCriterion:'Criterio del tren 2',secondRanks:'Rangos del tren 2',sameCriterion:'Igual que el tren 1',verifySuggestion:'Revisa y guarda la propuesta',trainProposals:'Propuestas listas: revisa y guarda cada salida.',suggestionNone:'No hay nuevos conductores aptos.',manualException:'Este conductor ya está asignado o no cumple las reglas. ¿Confirmas la excepción?',actualDeparture:'Salida'},
+ de:{firstFree:'Gratiszug 1',secondFree:'Gratiszug 2',secondCriterion:'Kriterium für Zug 2',secondRanks:'Ränge für Zug 2',sameCriterion:'Wie Zug 1',verifySuggestion:'Vorschlag prüfen und speichern',trainProposals:'Vorschläge bereit: Prüfe und speichere jede Abfahrt.',suggestionNone:'Keine neuen geeigneten Zugführer.',manualException:'Dieser Zugführer ist bereits eingeplant oder erfüllt die Regeln nicht. Ausnahme bestätigen?',actualDeparture:'Abfahrt'}
 };
 for(const [lang,t] of Object.entries(secondTrainLabels))Object.assign(labels[lang],t);
 const L=k=>(labels[(getCtx().lang||'it').slice(0,2)]||labels.it)[k]||labels.it[k]||k;
@@ -54,7 +54,7 @@ const labelSlot=slot=>L(slot===2?'secondFree':'firstFree');
 const tableFor=slot=>slot===2?secondTable:firstTable;
 const ruleFor=(date,slot)=>{
  const i=(dateUtc(date).getUTCDay()+6)%7,r=rules.days[i]||defRules().days[i];
- return slot===2?{...r,method:r.secondMethod||r.method}:r;
+ return slot===2?{...r,method:r.secondMethod||r.method,ranks:Array.isArray(r.secondRanks)&&r.secondRanks.length?r.secondRanks:r.ranks}:r;
 };
 const findPlayer=id=>roster.find(p=>p.id===id);
 const playerName=id=>(allRoster.find(p=>p.id===id)||findPlayer(id))?.game_name||'—';
@@ -70,9 +70,11 @@ async function load(){const c=getCtx(),db=getClient();if(!c.allianceId||!db||!ro
  db.from('acc_roster_aliases').select('roster_id,alias').eq('alliance_id',id).limit(2000),
  tab==='ranking'?Promise.resolve({data:[]}):db.from(secondTable).select('*').eq('alliance_id',id).order('train_date',{ascending:false}).limit(500)
  ]);
- for(const q of [p,r,a,s,second])if(q.error)throw q.error;
+ const secondMissing=['42P01','PGRST205'].includes(second.error?.code);
+ if(secondMissing)console.warn('ACC second train table not available yet',second.error);
+ for(const q of [p,r,a,s,...(secondMissing?[]:[second])])if(q.error)throw q.error;
  if(id!==getCtx().allianceId)return;
- aliasesByPlayer=new Map();if(!aliasResult.error)for(const a of aliasResult.data||[]){if(!aliasesByPlayer.has(a.roster_id))aliasesByPlayer.set(a.roster_id,[]);aliasesByPlayer.get(a.roster_id).push(a.alias)}allRoster=p.data||[];roster=allRoster.filter(x=>!x.archived_at);rules={...defRules(),...(r.data?.rules||{})};assignments=[...(a.data||[]).map(x=>({...x,departure:1})),...(second.data||[]).map(x=>({...x,departure:2}))].sort((a,b)=>b.train_date.localeCompare(a.train_date)||slotOf(a)-slotOf(b));scores=s.data||[];render();
+ aliasesByPlayer=new Map();if(!aliasResult.error)for(const a of aliasResult.data||[]){if(!aliasesByPlayer.has(a.roster_id))aliasesByPlayer.set(a.roster_id,[]);aliasesByPlayer.get(a.roster_id).push(a.alias)}allRoster=p.data||[];roster=allRoster.filter(x=>!x.archived_at);rules={...defRules(),...(r.data?.rules||{})};assignments=[...(a.data||[]).map(x=>({...x,departure:1})),...(secondMissing?[]:second.data||[]).map(x=>({...x,departure:2}))].sort((a,b)=>b.train_date.localeCompare(a.train_date)||slotOf(a)-slotOf(b));scores=s.data||[];render();
  }catch(e){signal((e?.message||String(e)),true);console.error('ACC trains load',e)}}
 function shell(){root=root||$('acc-train-root');if(!root)return;root.innerHTML=`${root.id==='acc-ranking-root'?'':`<div class="acc-train-tabs" role="tablist">${['plan','archive','rules'].map(k=>`<button type="button" data-train-tab="${k}" role="tab">${esc(L(k))}</button>`).join('')}</div>`}<div id="acc-train-body" class="acc-train-body"></div><p class="muted small" role="status" id="acc-train-message"></p>`;
 if(root.dataset.accTrainsBound==='yes')return;root.dataset.accTrainsBound='yes';
@@ -97,25 +99,27 @@ root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b
  });
 root.addEventListener('input',e=>{if(e.target.id==='acc-ranking-player-search'){rankingSearch=e.target.value||'';resetRankingPages();const host=$('acc-ranking-saved');if(host)host.innerHTML=renderSavedScores();}});
 root.addEventListener('toggle',e=>{if(e.target.id==='acc-ranking-import-panel')rankingImportOpen=e.target.open;},true);
-root.addEventListener('change',e=>{if(e.target.id==='train-week'&&e.target.value){selectedWeek=weekStart(e.target.value);suggestedDraft.clear();render();}if(e.target.id==='acc-ocr-engine'){ocrEngine=e.target.value==='tesseract'?'tesseract':'paddle';}if(e.target.id==='acc-score-type'){dsImportOptions.type=e.target.value;if(e.target.value==='ds'){const date=$('acc-score-date');if(date&&date.value===today()){const d=dateUtc(date.value);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+2)%7);date.value=iso(d)}}updateDsImportVisibility();}if(e.target.id==='acc-score-date'){dsImportOptions.date=e.target.value;}if(e.target.id==='acc-score-slot'){dsImportOptions.slot=e.target.value;}if(e.target.id==='acc-score-outcome'){dsImportOptions.outcome=e.target.value;}if(e.target.id==='acc-score-attendance'){dsImportOptions.recordAttendance=e.target.checked;updateDsImportVisibility();}if(e.target.id==='acc-score-extra-starters'){dsImportOptions.extraStarters=e.target.value;}if(e.target.id==='acc-score-extra-reserves'){dsImportOptions.extraReserves=e.target.value;}if(e.target.matches('[data-row-field]')){const i=Number(e.target.dataset.i);if(rows[i])rows[i][e.target.dataset.rowField]=e.target.value;} });
+root.addEventListener('change',e=>{if(e.target.id==='train-week'&&e.target.value){selectedWeek=weekStart(e.target.value);suggestedDraft.clear();pendingEdits.clear();render();}if(e.target.dataset?.player){const k=e.target.dataset.player;pendingEdits.set(k,{...(pendingEdits.get(k)||{}),player:e.target.value});}if(e.target.dataset?.criterion){const k=e.target.dataset.criterion;pendingEdits.set(k,{...(pendingEdits.get(k)||{}),criterion:e.target.value});}if(e.target.id==='acc-ocr-engine'){ocrEngine=e.target.value==='tesseract'?'tesseract':'paddle';}if(e.target.id==='acc-score-type'){dsImportOptions.type=e.target.value;if(e.target.value==='ds'){const date=$('acc-score-date');if(date&&date.value===today()){const d=dateUtc(date.value);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+2)%7);date.value=iso(d)}}updateDsImportVisibility();}if(e.target.id==='acc-score-date'){dsImportOptions.date=e.target.value;}if(e.target.id==='acc-score-slot'){dsImportOptions.slot=e.target.value;}if(e.target.id==='acc-score-outcome'){dsImportOptions.outcome=e.target.value;}if(e.target.id==='acc-score-attendance'){dsImportOptions.recordAttendance=e.target.checked;updateDsImportVisibility();}if(e.target.id==='acc-score-extra-starters'){dsImportOptions.extraStarters=e.target.value;}if(e.target.id==='acc-score-extra-reserves'){dsImportOptions.extraReserves=e.target.value;}if(e.target.matches('[data-row-field]')){const i=Number(e.target.dataset.i);if(rows[i])rows[i][e.target.dataset.rowField]=e.target.value;} });
 }
 function render(){if(!root)shell();if(!root)return;root.querySelectorAll('[data-train-tab]').forEach(x=>x.classList.toggle('active',x.dataset.trainTab===tab));const b=root.querySelector('#acc-train-body');if(!b)return;b.innerHTML=tab==='plan'?renderPlan():tab==='archive'?renderArchive():tab==='ranking'?renderRanking():renderRules();if(tab==='ranking')drawRows();}
 function renderPlan(){
  const week=selectedWeek||weekStart(trainToday());
  const entries=Array.from({length:7},(_,i)=>addDays(week,i)).flatMap(date=>trainSlots(date).map(slot=>({date,slot,entry:recordAt(date,slot)})));
  return `<div class="acc-train-toolbar"><label>${L('week')} <input type="date" id="train-week" value="${week}"></label><button class="acc-action acc-action--secondary" data-train-action="refresh">${L('refresh')}</button>${canWrite()?`<button type="button" class="acc-action acc-action--primary" data-train-action="suggest">${L('suggest')}</button>`:''}</div><div class="acc-train-days">${entries.map(({date,slot,entry})=>{
-  const key=slotKey(date,slot);
-  const current=entry?.status==='cancelled'?'':(entry?.player_id||suggestedDraft.get(key)?.player.id||'');
+  const key=slotKey(date,slot),draft=pendingEdits.get(key);
+  const current=draft&&Object.hasOwn(draft,'player')?draft.player:(entry?.status==='cancelled'?'':(entry?.player_id||suggestedDraft.get(key)?.player.id||''));
   const last=lastAssigned(current,date,slot);
-  const stamp=hasSecond(date)?`<small>${esc(labelSlot(slot))}</small>`:'';
-  return `<article class="acc-train-day" data-train-key="${key}"><div><b>${esc(weekday(date))}</b><small>${esc(prettyDate(date))}</small>${stamp}</div><div class="acc-train-day-main"><label>${L('criterion')} <select data-criterion="${key}" ${canWrite()?'':'disabled'}>${methodOptions()}</select></label><label>${L('driver')} <select data-player="${key}" ${canWrite()?'':'disabled'}>${optionPlayers(current,null,!!entry?.player_id)}</select></label><small>${suggestedDraft.has(key)&&!entry?.player_id?esc(L('verifySuggestion'))+' · ':''}${L('last')}: ${last?prettyDate(last.train_date):'—'}</small></div>${canWrite()?`<div class="acc-train-row-buttons"><button class="acc-action acc-action--secondary" data-train-action="train-save" data-date="${date}" data-slot="${slot}">${L('save')}</button>${entry?`<button class="acc-action acc-action--secondary" data-train-action="train-remove" data-date="${date}" data-slot="${slot}">${L('removeTrain')}</button>`:''}</div>`:''}</article>`;
+  const slotName=labelSlot(slot);
+  const stamp=hasSecond(date)?`<small class="acc-train-slot-badge">${esc(slotName)}</small>`:'';
+  const actionContext=`${prettyDate(date)} · ${slotName}`;
+  return `<article class="acc-train-day" data-train-key="${key}" data-train-slot="${slot}"><div><b>${esc(weekday(date))}</b><small>${esc(prettyDate(date))}</small>${stamp}</div><div class="acc-train-day-main"><label>${L('criterion')} <select data-criterion="${key}" ${canWrite()?'':'disabled'}>${methodOptions()}</select></label><label>${L('driver')} <select data-player="${key}" ${canWrite()?'':'disabled'}>${optionPlayers(current,null,!!entry?.player_id)}</select></label><small>${suggestedDraft.has(key)&&!entry?.player_id&&!draft?.player?esc(L('verifySuggestion'))+' · ':''}${L('last')}: ${last?prettyDate(last.train_date):'—'}</small></div>${canWrite()?`<div class="acc-train-row-buttons"><button class="acc-action acc-action--secondary" data-train-action="train-save" data-date="${date}" data-slot="${slot}" aria-label="${esc(L('save')+' · '+actionContext)}">${L('save')}</button>${entry?`<button class="acc-action acc-action--secondary" data-train-action="train-remove" data-date="${date}" data-slot="${slot}" aria-label="${esc(L('removeTrain')+' · '+actionContext)}">${L('removeTrain')}</button>`:''}</div>`:''}</article>`;
  }).join('')}</div>`;
 }
 function hydratePlan(){
  const week=selectedWeek||weekStart(trainToday());
  for(let i=0;i<7;i++){const date=addDays(week,i);for(const slot of trainSlots(date)){
-  const a=root.querySelector(`[data-criterion="${slotKey(date,slot)}"]`);
-  if(a)a.value=recordAt(date,slot)?.criterion||ruleFor(date,slot).method;
+  const key=slotKey(date,slot),a=root.querySelector(`[data-criterion="${key}"]`);
+  if(a)a.value=pendingEdits.get(key)?.criterion||recordAt(date,slot)?.criterion||ruleFor(date,slot).method;
  }}
 }
 function renderArchive(){
@@ -134,10 +138,10 @@ const presetLabels={it:['Modello rapido','Rotazione semplice','Misto (3 rotazion
 function applyPreset(preset){if(!canWrite())return;
  const next=defRules();if(preset==='rotation'){next.days=Array.from({length:7},()=>({method:'rotation',ranks:['R1','R2','R3','R4','R5']}));}
  if(preset==='rankings'){next.days=Array.from({length:7},(_,i)=>({method:['vs_daily','vs_weekly','donations_weekly','ds'][i%4],ranks:['R1','R2','R3','R4','R5']}));}
- next.days.forEach((d,i)=>{if(rules.days[i]?.secondMethod)d.secondMethod=rules.days[i].secondMethod});rules=next;render();signal((getCtx().lang==='it'?'Modello applicato soltanto alla schermata. Premi Salva per confermare.':'Template loaded. Save to confirm.'));
+ next.days.forEach((d,i)=>{if(rules.days[i]?.secondMethod)d.secondMethod=rules.days[i].secondMethod;if(Array.isArray(rules.days[i]?.secondRanks)&&rules.days[i].secondRanks.length)d.secondRanks=rules.days[i].secondRanks;});rules=next;render();signal((getCtx().lang==='it'?'Modello applicato soltanto alla schermata. Premi Salva per confermare.':'Template loaded. Save to confirm.'));
 }
-function renderRules(){if(!canWrite())return `<p class="muted">${L('limit')}</p><div>${(rules.days||[]).map((d,i)=>`<p>${i+1}. ${esc(L(d.method))} · ${esc((d.ranks||[]).join(', '))}</p>`).join('')}</div>`;
-return `<p class="muted small">${L('rulesHint')}</p><div class="acc-train-preset-bar"><span>${esc((presetLabels[getCtx().lang]||presetLabels.it)[0])}</span>${['rotation','mixed','rankings'].map((id,i)=>`<button type="button" class="acc-action acc-action--secondary" data-train-action="rules-preset" data-preset="${id}">${esc((presetLabels[getCtx().lang]||presetLabels.it)[i+1])}</button>`).join('')}</div><div class="acc-train-rule-grid">${rules.days.map((d,i)=>`<div class="acc-train-rule"><b>${esc(weekday(addDays('2026-11-02',i)))}</b><select data-rule-method="${i}">${methodOptions()}</select><label>${esc(L('secondCriterion'))}<select data-rule-second-method="${i}"><option value="">${esc(L('sameCriterion'))}</option>${methodOptions()}</select></label><div class="acc-train-ranks">${['R1','R2','R3','R4','R5'].map(r=>`<label><input type="checkbox" data-rule-rank="${i}" value="${r}" ${(d.ranks||[]).includes(r)?'checked':''}>${r}</label>`).join('')}</div></div>`).join('')}</div><h3>${L('wait')}</h3><div class="acc-train-cooldowns">${['R1','R2','R3','R4','R5'].map(r=>`<label>${r} <input type="number" min="0" max="365" step="1" data-cooldown="${r}" value="${Number(rules.cooldowns?.[r]||0)}"></label>`).join('')}</div><label class="acc-train-check"><input type="checkbox" id="acc-train-same-week" ${rules.avoidSameWeek?'checked':''}>${L('avoid')}</label><label class="acc-train-check"><input type="checkbox" id="acc-train-skip" ${rules.skipIneligible?'checked':''}>${L('skip')}</label><button type="button" class="acc-action acc-action--primary" data-train-action="rules-save">${L('save')}</button>`}
+function renderRules(){if(!canWrite())return `<p class="muted">${L('limit')}</p><div>${(rules.days||[]).map((d,i)=>{const r2=Array.isArray(d.secondRanks)&&d.secondRanks.length?d.secondRanks:(d.ranks||[]);return `<p><strong>${esc(weekday(addDays('2026-11-02',i)))}</strong>: ${esc(L('firstFree'))} — ${esc(L(d.method))} (${esc((d.ranks||[]).join(', '))}) · ${esc(L('secondFree'))} — ${esc(L(d.secondMethod||d.method))} (${esc(r2.join(', '))})</p>`;}).join('')}</div>`;
+return `<p class="muted small">${L('rulesHint')}</p><div class="acc-train-preset-bar"><span>${esc((presetLabels[getCtx().lang]||presetLabels.it)[0])}</span>${['rotation','mixed','rankings'].map((id,i)=>`<button type="button" class="acc-action acc-action--secondary" data-train-action="rules-preset" data-preset="${id}">${esc((presetLabels[getCtx().lang]||presetLabels.it)[i+1])}</button>`).join('')}</div><div class="acc-train-rule-grid">${rules.days.map((d,i)=>{const r2=Array.isArray(d.secondRanks)&&d.secondRanks.length?d.secondRanks:(d.ranks||[]);return `<div class="acc-train-rule"><b>${esc(weekday(addDays('2026-11-02',i)))}</b><label>${esc(L('firstFree'))}<select data-rule-method="${i}">${methodOptions()}</select></label><div class="acc-train-ranks">${['R1','R2','R3','R4','R5'].map(r=>`<label><input type="checkbox" data-rule-rank="${i}" value="${r}" ${(d.ranks||[]).includes(r)?'checked':''}>${r}</label>`).join('')}</div><label>${esc(L('secondCriterion'))}<select data-rule-second-method="${i}"><option value="">${esc(L('sameCriterion'))}</option>${methodOptions()}</select></label><div class="acc-train-ranks" aria-label="${esc(L('secondRanks'))}">${['R1','R2','R3','R4','R5'].map(r=>`<label><input type="checkbox" data-rule-second-rank="${i}" value="${r}" ${r2.includes(r)?'checked':''}>${r}</label>`).join('')}</div></div>`;}).join('')}</div><h3>${L('wait')}</h3><div class="acc-train-cooldowns">${['R1','R2','R3','R4','R5'].map(r=>`<label>${r} <input type="number" min="0" max="365" step="1" data-cooldown="${r}" value="${Number(rules.cooldowns?.[r]||0)}"></label>`).join('')}</div><label class="acc-train-check"><input type="checkbox" id="acc-train-same-week" ${rules.avoidSameWeek?'checked':''}>${L('avoid')}</label><label class="acc-train-check"><input type="checkbox" id="acc-train-skip" ${rules.skipIneligible?'checked':''}>${L('skip')}</label><button type="button" class="acc-action acc-action--primary" data-train-action="rules-save">${L('save')}</button>`}
 function hydrateRules(){root.querySelectorAll('[data-rule-method]').forEach(e=>e.value=rules.days[Number(e.dataset.ruleMethod)].method);root.querySelectorAll('[data-rule-second-method]').forEach(e=>e.value=rules.days[Number(e.dataset.ruleSecondMethod)].secondMethod||'')}
 function updateDsImportVisibility(){const isDs=$('acc-score-type')?.value==='ds';const slotBox=$('acc-ds-slot-wrap'),outcomeBox=$('acc-ds-outcome-wrap'),attendanceBox=$('acc-ds-attendance-wrap'),additional=$('acc-ds-attendance-extra');if(slotBox)slotBox.hidden=!isDs;if(outcomeBox)outcomeBox.hidden=!isDs;if(attendanceBox)attendanceBox.hidden=!isDs;if(additional)additional.hidden=!isDs||!$('acc-score-attendance')?.checked;root?.querySelectorAll('.acc-score-role').forEach(x=>x.hidden=!isDs||!$('acc-score-attendance')?.checked);}
 const importTranslations={
@@ -355,7 +359,7 @@ async function saveScores(){
   if(event_type==='ds')window.ACCDSHistoryView?.open?.();
  }catch(e){signal(e.message,true)}finally{busy=false}
 }
-async function saveRules(){if(!canWrite()||busy)return;const next=defRules();for(let i=0;i<7;i++){next.days[i].method=root.querySelector(`[data-rule-method="${i}"]`)?.value||'manual';next.days[i].secondMethod=root.querySelector(`[data-rule-second-method="${i}"]`)?.value||'';next.days[i].ranks=[...root.querySelectorAll(`[data-rule-rank="${i}"]:checked`)].map(x=>x.value);if(!next.days[i].ranks.length){signal('Seleziona almeno un rango per ogni giorno.',true);return}}for(const r of ['R1','R2','R3','R4','R5'])next.cooldowns[r]=Math.max(0,Math.min(365,Number(root.querySelector(`[data-cooldown="${r}"]`)?.value)||0));next.avoidSameWeek=!!$('acc-train-same-week')?.checked;next.skipIneligible=!!$('acc-train-skip')?.checked;busy=true;try{const {error}=await getClient().from('acc_train_rule_sets').upsert({alliance_id:getCtx().allianceId,rules:next,updated_by:getCtx().userId,updated_at:new Date().toISOString()},{onConflict:'alliance_id'});if(error)throw error;rules=next;render();signal(L('saved'))}catch(e){signal(e.message,true)}finally{busy=false}}
+async function saveRules(){if(!canWrite()||busy)return;const next=defRules();for(let i=0;i<7;i++){next.days[i].method=root.querySelector(`[data-rule-method="${i}"]`)?.value||'manual';next.days[i].secondMethod=root.querySelector(`[data-rule-second-method="${i}"]`)?.value||'';next.days[i].ranks=[...root.querySelectorAll(`[data-rule-rank="${i}"]:checked`)].map(x=>x.value);const secondNodes=[...root.querySelectorAll(`[data-rule-second-rank="${i}"]`)];if(secondNodes.length){const r2=secondNodes.filter(x=>x.checked).map(x=>x.value);if(!r2.length){signal('Seleziona almeno un rango per ogni giorno.',true);return}next.days[i].secondRanks=r2;}if(!next.days[i].ranks.length){signal('Seleziona almeno un rango per ogni giorno.',true);return}}for(const r of ['R1','R2','R3','R4','R5'])next.cooldowns[r]=Math.max(0,Math.min(365,Number(root.querySelector(`[data-cooldown="${r}"]`)?.value)||0));next.avoidSameWeek=!!$('acc-train-same-week')?.checked;next.skipIneligible=!!$('acc-train-skip')?.checked;busy=true;try{const {error}=await getClient().from('acc_train_rule_sets').upsert({alliance_id:getCtx().allianceId,rules:next,updated_by:getCtx().userId,updated_at:new Date().toISOString()},{onConflict:'alliance_id'});if(error)throw error;rules=next;render();signal(L('saved'))}catch(e){signal(e.message,true)}finally{busy=false}}
 function lastAssigned(playerId,date,slot=1){
  return assignments.filter(a=>a.player_id===playerId&&a.status==='assigned'&&(a.train_date<date||a.train_date===date&&slotOf(a)<slot)).sort((a,b)=>b.train_date.localeCompare(a.train_date)||slotOf(b)-slotOf(a))[0]||null;
 }
@@ -382,7 +386,7 @@ function chooseCandidate(date,dayRule,slot){
 }
 async function suggest(){
  if(!canWrite()||busy)return;
- const week=selectedWeek||weekStart(trainToday());suggestedDraft.clear();
+ const week=selectedWeek||weekStart(trainToday());suggestedDraft.clear();pendingEdits.clear();
  for(let i=0;i<7;i++){
   const date=addDays(week,i);
   for(const slot of trainSlots(date)){
@@ -402,31 +406,37 @@ async function suggest(){
 }
 async function saveTrain(date,slot=1){
  if(!canWrite()||busy||!validDate(date)||!trainSlots(date).includes(slot))return;
- const c=getCtx(),key=slotKey(date,slot);
+ const c=getCtx(),key=slotKey(date,slot),departureTag=`${prettyDate(date)} · ${labelSlot(slot)}`;
  const player_id=root.querySelector(`[data-player="${key}"]`)?.value||null;
  const criterion=root.querySelector(`[data-criterion="${key}"]`)?.value||'manual',status='assigned';
  const old=recordAt(date,slot),player=findPlayer(player_id);
  if(!player&&(!old||old.player_id!==player_id||!player_id)){signal(L('choose'),true);return}
- if(player&&!eligible(player,date,ruleFor(date,slot),slot)&&!confirm(L('manualException')))return;
- if(old?.player_id&&old.player_id!==player_id&&!confirm(L('replaceConfirm')))return;
+ if(player&&!eligible(player,date,ruleFor(date,slot),slot)&&!confirm(`${departureTag}\n${L('manualException')}`))return;
+ if(old?.player_id&&old.player_id!==player_id&&!confirm(`${departureTag}\n${L('replaceConfirm')}`))return;
  const payload={alliance_id:c.allianceId,train_date:date,player_id,criterion,status,rank_snapshot:(old?.player_id===player_id?old.rank_snapshot:null)||player?.rank||null,rules_snapshot:old?.rules_snapshot||rules,updated_by:c.userId,updated_at:new Date().toISOString()};
  busy=true;
  try{
   const {error}=await getClient().from(tableFor(slot)).upsert(payload,{onConflict:'alliance_id,train_date'});
   if(error)throw error;
-  suggestedDraft.delete(key);await load();signal(L('saved'));
+  suggestedDraft.delete(key);pendingEdits.delete(key);await load();signal(`${departureTag} · ${L('saved')}`);
  }catch(e){signal(e.message,true)}finally{busy=false}
 }
 async function removeTrain(date,slot=1){
- if(!canWrite()||busy||!validDate(date)||!recordAt(date,slot)||!confirm(L('removeConfirm')))return;
- const {error}=await getClient().from(tableFor(slot)).delete().eq('alliance_id',getCtx().allianceId).eq('train_date',date);
- if(error){signal(error.message,true);return}
- suggestedDraft.delete(slotKey(date,slot));await load();signal(L('saved'));
+ if(!canWrite()||busy||!validDate(date)||!recordAt(date,slot))return;
+ const c=getCtx(),key=slotKey(date,slot),departureTag=`${prettyDate(date)} · ${labelSlot(slot)}`;
+ if(!confirm(`${departureTag}\n${L('removeConfirm')}`))return;
+ busy=true;
+ try{
+  const {error}=await getClient().from(tableFor(slot)).delete().eq('alliance_id',c.allianceId).eq('train_date',date);
+  if(error)throw error;
+  if(getCtx().allianceId!==c.allianceId)return;
+  suggestedDraft.delete(key);pendingEdits.delete(key);await load();signal(`${departureTag} · ${L('saved')}`);
+ }catch(e){signal(e.message,true)}finally{busy=false}
 }
 function init(options){getCtx=options.context;getClient=options.client;shell();}
 function open(){const c=getCtx();if(!c.allianceId)return;const r=$('acc-train-root');if(r&&root!==r){root=r;tab='plan';shell()}selectedWeek=selectedWeek||weekStart(trainToday());load()}
 function openRankings(){resetRankingPages();const c=getCtx();if(!c.allianceId)return;const r=$('acc-ranking-root');if(r){root=r;tab='ranking';shell();load()}}
 // Keep select values synchronized after rerenders (including date changes).
 const originalRender=render;render=function(){originalRender();if(tab==='plan')hydratePlan();if(tab==='rules')hydrateRules();if(tab==='archive'){const input=$('acc-train-history-search');if(input)input.addEventListener('input',()=>{const q=norm(input.value);root.querySelectorAll('.acc-train-week').forEach(d=>{const summary=d.querySelector('summary')?.textContent||'';const items=[...d.querySelectorAll('.acc-train-week-list>div')];items.forEach(item=>item.hidden=!!q&&!norm(item.textContent).includes(q));d.hidden=!!q&&!norm(summary).includes(q)&&items.every(x=>x.hidden);if(q&&!d.hidden)d.open=true})})}if(tab==='ranking'){updateDsImportVisibility();const file=$('acc-score-files');if(file)file.addEventListener('change',()=>{const host=$('acc-score-previews');host.replaceChildren();for(const f of [...file.files].slice(0,15)){const figure=document.createElement('figure'),img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt=f.name;img.onload=()=>URL.revokeObjectURL(img.src);const cap=document.createElement('figcaption');cap.textContent=f.name;figure.append(img,cap);host.append(figure)}})}};
-window.ACCTrains={init,open,openRankings,reset(){resetRankingPages();roster=[];allRoster=[];aliasesByPlayer=new Map();rules=null;assignments=[];scores=[];rows=[];selectedWeek=null;suggestedDraft.clear();tab='plan';if(root)root.innerHTML='';root=null},test:{weekStart,eligible,parseText}};
+window.ACCTrains={init,open,openRankings,reset(){resetRankingPages();roster=[];allRoster=[];aliasesByPlayer=new Map();rules=null;assignments=[];scores=[];rows=[];selectedWeek=null;suggestedDraft.clear();pendingEdits.clear();tab='plan';if(root)root.innerHTML='';root=null},test:{weekStart,eligible,parseText,ruleFor}};
 })();
