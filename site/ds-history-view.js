@@ -51,7 +51,8 @@ function renderBattleCompleteness(row,record,lang){
  if(hasRoster)add(w.lineup,(roster.starters.length||0)+' '+w.roster+' · '+(roster.reserves.length||0)+' '+w.reserves);
  else add(w.lineup,w.missing,true);
  row.append(summary);
- return count=>add(w.points,count?w.available+' ('+count+')':w.missing,!count);
+ // Optional scores are absent, not incomplete, until someone imports them.
+ return count=>{if(count>0)add(w.points,w.available+' ('+count+')');};
 }
 const pointsText={it:'Punteggi DS',en:'DS scores',fr:'Scores DS',es:'Puntos DS',de:'DS-Punkte'};
 function renderScores(row,rec,players,scoreRows,lang){
@@ -160,12 +161,14 @@ function render(records,players,documentedExclusions=[],pendingLinks=[],token=re
  };
 }
 const filterLabels={
- it:['Tutte le settimane','Seleziona venerdì','Cerca giocatore','Giocatori mostrati','Battaglie mostrate','Nessuna battaglia per questa settimana','Nessun giocatore trovato'],
- en:['All weeks','Select Friday','Search player','Players shown','Battles shown','No battles for this week','No matching players'],
- fr:['Toutes les semaines','Choisir vendredi','Rechercher joueur','Joueurs affichés','Batailles affichées','Aucune bataille cette semaine','Aucun joueur trouvé'],
- es:['Todas las semanas','Elegir viernes','Buscar jugador','Jugadores visibles','Batallas visibles','No hay batallas esta semana','No se encontraron jugadores'],
- de:['Alle Wochen','Freitag auswählen','Spieler suchen','Spieler angezeigt','Kämpfe angezeigt','Keine Kämpfe in dieser Woche','Keine Spieler gefunden']
+ it:['Settimane recenti','Seleziona venerdì','Cerca giocatore','Giocatori mostrati','Battaglie mostrate','Nessuna battaglia per questa settimana','Nessun giocatore trovato'],
+ en:['Recent weeks','Select Friday','Search player','Players shown','Battles shown','No battles for this week','No matching players'],
+ fr:['Semaines récentes','Choisir vendredi','Rechercher joueur','Joueurs affichés','Batailles affichées','Aucune bataille cette semaine','Aucun joueur trouvé'],
+ es:['Semanas recientes','Elegir viernes','Buscar jugador','Jugadores visibles','Batallas visibles','No hay batallas esta semana','No se encontraron jugadores'],
+ de:['Letzte Wochen','Freitag auswählen','Spieler suchen','Spieler angezeigt','Kämpfe angezeigt','Keine Kämpfe in dieser Woche','Keine Spieler gefunden']
 };
+const WEEK_PAGE_SIZE=4;
+const moreHistoryLabels={it:'Mostra settimane precedenti',en:'Show earlier weeks',fr:'Afficher les semaines précédentes',es:'Mostrar semanas anteriores',de:'Frühere Wochen anzeigen'};
 function enhanceHistory(box,history,overall,playersSection,records,lang){
  const t=filterLabels[lang]||filterLabels.it;
  box.insertBefore(overall,history);const excluded=box.querySelector('.acc-ds-excluded-by-week');if(excluded)box.insertBefore(excluded,history);
@@ -176,8 +179,28 @@ function enhanceHistory(box,history,overall,playersSection,records,lang){
  const label=el('label',t[1]),select=document.createElement('select');select.setAttribute('aria-label',t[1]);
  label.append(select);bar.append(label);
  const counter=el('span','','muted small');bar.append(counter);
- history.append(bar);
- const apply=(openSelected=false)=>{let shown=0;for(const [week,group] of buckets){const match=!select.value||week===select.value;group.hidden=!match;if(match){shown+=group.querySelectorAll('.ds-history-entry').length;if(select.value&&openSelected)group.open=true;}}counter.textContent=t[4]+': '+shown;};
+ const pager=el('div','','acc-history-toolbar');
+ const more=el('button',moreHistoryLabels[lang]||moreHistoryLabels.en,'acc-action acc-action--secondary');
+ more.type='button';pager.append(more);history.append(bar,pager);
+ counter.setAttribute('role','status');
+ let visibleWeeks=WEEK_PAGE_SIZE;
+ const sortedWeeks=()=>[...buckets.keys()].sort().reverse();
+ const apply=(openSelected=false)=>{
+  const selected=select.value,weeks=sortedWeeks();
+  const shownWeeks=new Set(selected?[selected]:weeks.slice(0,visibleWeeks));
+  let shown=0;
+  for(const [week,group] of buckets){
+   const match=shownWeeks.has(week);group.hidden=!match;
+   if(match){shown+=group.querySelectorAll('.ds-history-entry').length;if(selected&&openSelected)group.open=true;}
+  }
+  counter.textContent=t[4]+': '+shown;
+  pager.classList.toggle('hidden',Boolean(selected)||weeks.length<=visibleWeeks);
+ };
+ more.onclick=()=>{
+  const firstNew=sortedWeeks()[visibleWeeks];
+  visibleWeeks+=WEEK_PAGE_SIZE;apply();
+  buckets.get(firstNew)?.firstElementChild?.focus();
+ };
  const insertRows=rows=>{
   const selected=select.value,newWeeks=[];
   for(const row of rows){
@@ -187,7 +210,7 @@ function enhanceHistory(box,history,overall,playersSection,records,lang){
     const summary=el('summary','','acc-history-week-head');summary.append(el('strong',week),el('small','','muted'));
     const contents=el('div','','acc-history-week-content');group.append(summary,contents);
     const next=[...history.querySelectorAll(':scope > .acc-history-week')].find(other=>other.dataset.week<week);
-    history.insertBefore(group,next||null);buckets.set(week,group);newWeeks.push(week);
+    history.insertBefore(group,next||pager);buckets.set(week,group);newWeeks.push(week);
    }
    const group=buckets.get(week),contents=group.lastElementChild;contents.append(row);
    group.firstElementChild.lastElementChild.textContent=contents.children.length+' '+(lang==='it'?'battaglie':lang==='fr'?'batailles':lang==='es'?'batallas':lang==='de'?'Kämpfe':'battles');
@@ -198,7 +221,7 @@ function enhanceHistory(box,history,overall,playersSection,records,lang){
    select.value=selected;
    if(weeks.length&&newWeeks.length===weeks.length)buckets.get(weeks[0]).open=true;
   }
-  bar.hidden=!buckets.size;apply();
+  bar.classList.toggle('hidden',!buckets.size);apply();
  };
  select.onchange=()=>apply(true);
  insertRows([...history.querySelectorAll(':scope > .ds-history-entry[data-week]')]);
