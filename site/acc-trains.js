@@ -260,7 +260,7 @@ async function loadOCR(){if(window.Tesseract)return window.Tesseract;if(!ocrRead
 async function loadPaddleOCR(){
  // Official PaddleOCR.js package. Dynamic import: legacy ACC remains usable if CDN/model fails.
  if(!paddleOCRPromise){paddleOCRPromise=(async()=>{
-  const sdk=await import('https://esm.sh/@paddleocr/paddleocr-js@0.4.2?bundle');
+  const sdk=await import('https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm');
   if(typeof sdk.PaddleOCR?.create!=='function')throw Error('PaddleOCR API unavailable');
   return sdk.PaddleOCR.create({lang:'en',ocrVersion:'PP-OCRv6',ortOptions:{backend:'wasm'}});
  })().catch(e=>{paddleOCRPromise=null;throw e})}

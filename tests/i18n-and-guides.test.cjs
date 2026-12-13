@@ -179,8 +179,62 @@ test('site/ contains no non-runtime files and site/_headers enforces HTTP securi
     "frame-ancestors 'none'",
     "object-src 'none'",
     'https://*.supabase.co',
-    'wss://*.supabase.co'
+    'wss://*.supabase.co',
+    '/assets/*',
+    '/*.png'
   ]) {
-    assert.ok(headers.includes(required), `Missing required security header directive: ${required}`);
+    assert.ok(headers.includes(required), `Missing required security/cache header directive: ${required}`);
   }
+  const scriptSrcMatch = headers.match(/script-src\s+([^;]+)/);
+  assert.ok(scriptSrcMatch, 'CSP must define script-src');
+  assert.doesNotMatch(scriptSrcMatch[1], /'unsafe-inline'/, 'CSP script-src must not allow unsafe-inline');
+  assert.doesNotMatch(headers, /esm\.sh/, 'esm.sh should not be needed after PaddleOCR CDN unification');
+
+  const html = fs.readFileSync(path.join(SITE_DIR, 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/i, 'index.html must not contain inline <script> blocks');
+  assert.doesNotMatch(html, /\son(?:click|change|input|submit|error|load)\s*=/i, 'index.html must not contain inline event handlers');
+
+  const trainsSrc = fs.readFileSync(path.join(SITE_DIR, 'acc-trains.js'), 'utf8');
+  const visionSrc = fs.readFileSync(path.join(SITE_DIR, 'acc-vision-import.js'), 'utf8');
+  const paddleUrl = 'https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm';
+  assert.ok(trainsSrc.includes(paddleUrl), 'acc-trains.js must use jsDelivr PaddleOCR CDN');
+  assert.ok(visionSrc.includes(paddleUrl), 'acc-vision-import.js must use jsDelivr PaddleOCR CDN');
+  assert.doesNotMatch(trainsSrc, /esm\.sh/, 'acc-trains.js must not reference esm.sh');
+});
+
+test('acc-boot.js binds auth logo fallback cleanly without inline onerror', () => {
+  let sourceRemoved = false;
+  let errorHandler = null;
+  const sourceEl = { tagName: 'SOURCE', remove() { sourceRemoved = true; logoEl.previousElementSibling = null; } };
+  const logoEl = {
+    dataset: {},
+    src: 'assets/last-war-logo.png',
+    alt: 'Last War',
+    complete: false,
+    naturalWidth: 0,
+    previousElementSibling: sourceEl,
+    addEventListener(ev, fn) { if (ev === 'error') errorHandler = fn; },
+    removeEventListener(ev, fn) { if (ev === 'error' && errorHandler === fn) errorHandler = null; }
+  };
+  const appended = [];
+  const doc = {
+    readyState: 'complete',
+    head: { append(el) { appended.push(el); el.onload?.(); } },
+    createElement: () => ({}),
+    querySelector: sel => (sel === 'img.auth-game-logo' ? logoEl : null),
+    addEventListener() {}
+  };
+  const ctx = { window: {}, document: doc, setTimeout: () => 1, clearTimeout() {}, supabase: { createClient: () => ({}) } };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.runInNewContext(fs.readFileSync(path.join(SITE_DIR, 'acc-boot.js'), 'utf8'), ctx);
+
+  assert.equal(typeof errorHandler, 'function', 'acc-boot.js must bind error listener to auth logo');
+  errorHandler();
+  assert.equal(sourceRemoved, true, 'First error removes <source> so PNG fallback can load');
+  assert.equal(logoEl.src, 'assets/last-war-logo.png');
+  errorHandler();
+  assert.equal(logoEl.src, 'acc-icon-512.png', 'Second error falls back to acc-icon-512.png');
+  assert.equal(logoEl.alt, 'Alliance Command Center');
+  assert.equal(errorHandler, null, 'Fallback removes error listener after terminal fallback');
 });
