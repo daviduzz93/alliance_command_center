@@ -38,9 +38,6 @@ const esc=(str)=>String(str??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 const s3Section=(x)=>`<section class="acc-guide-section"><h4>${esc(x.title)}</h4>${x.content.map(part=>part.text?`<p>${esc(part.text)}</p>`:part.bullets?`<ul>${part.bullets.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:part.tip?`<div class="acc-guide-tip acc-guide-tip-inline"><span aria-hidden="true">✦</span><span>${esc(part.tip)}</span></div>`:'').join('')}</section>`;
 const advice=(s)=>`<div class="acc-guide-tip"><span>✦</span>${esc(s)}</div>`;
 const card=(id,label,subtitle,icon,content)=>`<details class="acc-guide-card" data-guide-id="${esc(id)}"><summary><span class="acc-guide-icon${icon?'':' acc-guide-icon-empty'}">${icon==='acc-pre'?'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6M8 10h2m2 0h4m-8 4h2m2 0h4m-8 4h2m2 0h4"/></svg>':icon==='acc-celebrate'?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 13v5m-4 3h8m-8-3h8"/></svg>':icon==='acc-tips'?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4m-5-5c0-2-4-4-4-8a7 7 0 0 1 14 0c0 4-4 6-4 8H9Z"/></svg>':icon==='acc-air'?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3c-.9-.9-2.7-.4-4.2 1.1L12 8.9 5 6.8 2.4 9.4l6.5 4-3.2 3.2-2.2-.3-1.6 1.6 3.6 1.7 1.7 3.6 1.6-1.6-.3-2.2 3.2-3.2 4 6.5 2.6-2.6-2.1-7 4.8-4.8C21.4 5.7 21.9 3.9 21 3Z"/></svg>`:icon==='acc-tank'?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17h4V5H2v12h3"/><path d="M14 9h4l4 4v4h-3"/><path d="M14 17h-4"/><circle cx="7.5" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>`:icon==='acc-missile'?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2 2 0 0 0-2.91-.09Z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6.05 11A22 22 0 0 1 12 15Z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>`:esc(icon)}</span><span class="acc-guide-card-label"><strong>${esc(label)}</strong>${subtitle?`<small>${esc(subtitle)}</small>`:''}</span><span class="acc-guide-arrow">⌄</span></summary><div class="acc-guide-content">${content}</div></details>`;
-const s4Labels={"it":["In breve","Fonti","Wiki ufficiale: Faro e generatore","Wiki ufficiale: Carte tattiche","Calendario e schermate in gioco","Sarah e commercio","Fine stagione e premi","Guerra del Rame","Caricamento guida S4…","Guida S4 non disponibile.","Riprova","Per orari e sblocchi, consulta il calendario del server."],"en":["At a glance","Sources","Official wiki: Lighthouse and Generator","Official wiki: Tactics Cards","Season calendar and in-game screens","Sarah and Trade Posts","Season settlement and rewards","Copper War","Loading the S4 guide…","The S4 guide could not load.","Retry","Check your server calendar for times and unlocks."],"fr":["En bref","Sources","Wiki officiel : phare et générateur","Wiki officiel : cartes tactiques","Calendrier et captures du jeu","Sarah et comptoirs commerciaux","Fin de saison et récompenses","Guerre du Cuivre","Chargement du guide S4…","Le guide S4 n’a pas pu être chargé.","Réessayer","Consultez le calendrier du serveur pour les horaires et les déblocages."],"es":["En resumen","Fuentes","Wiki oficial: faro y generador","Wiki oficial: cartas tácticas","Calendario y capturas del juego","Sarah y puestos comerciales","Fin de temporada y recompensas","Guerra del Cobre","Cargando la guía de la T4…","No se pudo cargar la guía de la T4.","Reintentar","Consulta el calendario de tu servidor para ver horarios y desbloqueos."],"de":["Auf einen Blick","Quellen","Offizielles Wiki: Leuchtturm und Generator","Offizielles Wiki: Taktikkarten","Saisonkalender und Screenshots aus dem Spiel","Sarah und Handelsposten","Saisonabschluss und Belohnungen","Kupferkrieg","S4-Leitfaden wird geladen…","Der S4-Leitfaden konnte nicht geladen werden.","Erneut versuchen","Zeiten und Freischaltungen findest du im Kalender deines Servers."]};
-const s4Links=["https://lastwarac.com/it/guides/seasons","https://wiki.lastwar.com/en/show/55","https://wiki.lastwar.com/en/show/120","https://www.lastwartutorial.com/season-4-evernight-isle/","https://www.lastwartutorial.com/season-4-week-3/","https://www.lastwartutorial.com/season-4-week-8-end-of-season/","https://www.lastwartutorial.com/season-4-the-ultimate-strategy-guide-for-season-4-evernight-isle-growth-captures-and-war/"];
-const seasonSources={"1":["https://www.lastwartutorial.com/season-1-the-crimson-plague/"],"2":["https://www.lastwartutorial.com/season-2-polar-storm/"],"3":["https://wiki.lastwar.com/en/show/111","https://www.lastwartutorial.com/season-3-the-ultimate-strategy-guide-for-season-3-growth-captures-and-war/"],"5":["https://wiki.lastwar.com/en/show/122","https://www.lastwartutorial.com/season-5-wild-west-the-golden-wasteland-of-the-land-of-liberty/"],"6":["https://wiki.lastwar.com/en/show/272","https://www.lastwartutorial.com/season-6-lost-rainforest/"]};
 const seasonLocaleCache=new Map();
 const seasonKey=(n,lang)=>n+':'+lang;
 const seasonAssetBase=document.currentScript?.src||document.baseURI;
@@ -53,18 +50,18 @@ const seasonNamesLocal={
  6:{it:'Foresta delle Ombre',en:'Shadow Rainforest',fr:'Forêt des ombres',es:'Selva de las Sombras',de:'Schattenregenwald'}
 };
 const seasonStatus={
- it:['Caricamento guida…','Non riesco a caricare questa guida.','Guida stagionale'],
- en:['Loading the guide…','This guide could not load.','Season guide'],
- fr:['Chargement du guide…','Impossible de charger ce guide.','Guide de saison'],
- es:['Cargando la guía…','No se pudo cargar esta guía.','Guía de temporada'],
- de:['Leitfaden wird geladen…','Dieser Leitfaden konnte nicht geladen werden.','Saisonleitfaden']
+ it:['Caricamento guida…','Non riesco a caricare questa guida.','Riprova','Da fare questa settimana'],
+ en:['Loading the guide…','This guide could not load.','Retry','What to do this week'],
+ fr:['Chargement du guide…','Impossible de charger ce guide.','Réessayer','À faire cette semaine'],
+ es:['Cargando la guía…','No se pudo cargar esta guía.','Reintentar','Qué hacer esta semana'],
+ de:['Leitfaden wird geladen…','Dieser Leitfaden konnte nicht geladen werden.','Erneut versuchen','Diese Woche erledigen']
 };
 function seasonFetch(n,lang){
  const key=seasonKey(n,lang);
  if(seasonLocaleCache.has(key))return seasonLocaleCache.get(key);
  const entry={state:'loading'};
  seasonLocaleCache.set(key,entry);
- const version=n===4?'s4-20261212':'season-library-20261212';
+ const version='season-actions-20261213';
  fetch(new URL('guides/s'+n+'-'+lang+'.json?v='+version,seasonAssetBase))
   .then(r=>{if(!r.ok)throw Error('Season guide '+r.status);return r.json()})
   .then(data=>{if(!Array.isArray(data)||data.length!==11)throw Error('Invalid season guide');entry.data=data;entry.state='ready'})
@@ -81,19 +78,17 @@ function seasonFetch(n,lang){
 function seasons(){
  const n=S.season;
  if(!n||!seasonNamesLocal[n])return '<p class="acc-guide-season-info">'+esc(guideStatus())+'</p>';
- const lang=lng(),w=s4Labels[lang],st=seasonStatus[lang];
+ const lang=lng(),st=seasonStatus[lang];
  const out='<div class="acc-guide-season-title"><b>'+esc(T(0))+' '+n+'</b><small>'+esc(seasonNamesLocal[n][lang])+'</small></div>';
  const entry=seasonFetch(n,lang);
  if(entry.state==='loading')return out+'<p class="acc-guide-season-info" role="status">'+esc(st[0])+'</p>';
- if(entry.state==='error')return out+'<p class="acc-guide-season-info" role="status">'+esc(st[1])+' <button type="button" class="secondary" data-season-guide-retry>'+esc(w[10])+'</button></p>';
+ if(entry.state==='error')return out+'<p class="acc-guide-season-info" role="status">'+esc(st[1])+' <button type="button" class="secondary" data-season-guide-retry>'+esc(st[2])+'</button></p>';
  const cards=entry.data.map((x,i)=>{
   if(!(x.label+' '+x.title+' '+x.quick.join(' ')+' '+x.parts.flat().join(' ')).toLocaleLowerCase().includes(S.q))return '';
-  const content=s3Section({title:w[0],content:[{bullets:x.quick}]})+x.parts.map(([title,body,tip])=>s3Section({title,content:[...(body?[{text:body}]:[]),...(tip?[{tip}]:[])]})).join('');
+  const content=s3Section({title:st[3],content:[{bullets:x.quick}]})+x.parts.map(([title,body,tip])=>s3Section({title,content:[...(body?[{text:body}]:[]),...(tip?[{tip}]:[])]})).join('');
   return card('season-'+n+'-'+i,x.label,x.title,i===0?'acc-pre':i===9?'acc-celebrate':i===10?'acc-tips':String(i).padStart(2,'0'),content);
  }).join('');
- const links=n===4?s4Links:['https://lastwarac.com/it/guides/seasons',...(seasonSources[n]||[])];
- const sources=links.map((url,i)=>'<a href="'+esc(url)+'">'+esc(i===0?'LastWarAC':n===4?w[i+1]:new URL(url).hostname.replace(/^www\./,'')+' · '+st[2])+'</a>').join(' · ');
- return out+(cards||'<p>'+esc(T(19))+'</p>')+'<p class="acc-guide-disclaimer">'+esc(w[1])+': '+sources+'. '+esc(w[11])+'</p>';
+ return out+(cards||'<p>'+esc(T(19))+'</p>');
 }
 const editorialContentCache=new Map();
 const editorKey=(kind,lang)=>kind+':'+lang;
@@ -192,7 +187,7 @@ function editorialLists(kind){
 }
 function render(){let root=document.getElementById('acc-guides-root');if(!root)return;const tabs=['seasons','game','events','spend'];let inner=`<div class="acc-guide-searchbar"><label class="acc-guide-search"><span aria-hidden="true">⌕</span><input id="acc-guide-search" type="search" autocomplete="off" aria-label="${esc(T(4))}" placeholder="${esc(T(4))}" value="${esc(S.q)}"></label></div><div class="acc-guide-tabs" role="group" aria-label="Guide">${tabs.map((t,i)=>`<button type="button" data-tab="${t}" class="acc-guide-category ${S.tab===t?'selected':''}" aria-pressed="${S.tab===t}"><span class="acc-guide-category-icon" aria-hidden="true">${i===3?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H6a3 3 0 0 1-3-3"/><path d="M22 12h-6a2 2 0 0 0 0 4h6"/><circle cx="17" cy="14" r=".5"/></svg>`:['◫',`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3.5 2.5 8.5 2.5 12 0v-5"/><path d="M22 10v6"/></svg>`,'⚔',''][i]}</span><strong>${esc(T(i))}</strong><span class="acc-guide-category-chevron" aria-hidden="true">›</span></button>`).join('')}</div>`;
  if(S.tab==='seasons')inner+=`<nav class="acc-guide-seasons">${seasonNames.map((_,i)=>`<button type="button" data-season="${i+1}" class="${S.season===i+1?'selected':''}">S${i+1}</button>`).join('')}</nav>`;
- let content=S.tab==='seasons'?seasons():editorialLists(S.tab);inner+=`<div class="acc-guide-list">${content||`<p>${esc(T(19))}</p>`}</div><p class="acc-guide-disclaimer">${esc(T(17))}</p>`;root.innerHTML=inner;
+ let content=S.tab==='seasons'?seasons():editorialLists(S.tab);inner+=`<div class="acc-guide-list">${content||`<p>${esc(T(19))}</p>`}</div>${S.tab==='seasons'?'':'<p class="acc-guide-disclaimer">'+esc(T(17))+'</p>'}`;root.innerHTML=inner;
   const editorialRetry=root.querySelector('[data-editorial-guide-retry]');if(editorialRetry)editorialRetry.onclick=()=>{editorialContentCache.delete(editorKey(S.tab,lng()));render()};
 const retry=root.querySelector('[data-season-guide-retry]');if(retry)retry.onclick=()=>{seasonLocaleCache.delete(seasonKey(S.season,lng()));render()};
  root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;S.q='';render()});root.querySelectorAll('[data-season]').forEach(b=>b.onclick=()=>{S.season=Number(b.dataset.season);S.manual=true;render()});root.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{
@@ -204,7 +199,7 @@ const retry=root.querySelector('[data-season-guide-retry]');if(retry)retry.oncli
   root.querySelector('[data-profile="'+selected+'"]')?.focus({preventScroll:true});
  });const input=root.querySelector('#acc-guide-search');input.addEventListener('input',()=>{S.q=input.value.toLocaleLowerCase().trim();const pos=input.selectionStart;render();const next=root.querySelector('#acc-guide-search');next.focus();try{next.setSelectionRange(pos,pos)}catch{}});
 }
-window.ACCGuides={build:'spend-profiles-20261213',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
+window.ACCGuides={build:'season-actions-20261213',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
 document.addEventListener('DOMContentLoaded',render);
 document.addEventListener('acc:language-changed',render);
 })();
