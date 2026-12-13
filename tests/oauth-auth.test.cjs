@@ -99,10 +99,10 @@ function buildOAuthHarness({ providers = ['google', 'discord'], signInWithOAuth,
   return { ...ctx.__exports, els, dict };
 }
 
-test('site/config.js configures Google and Discord OAuth providers', () => {
+test('site/config.js enables Discord OAuth provider by default on acc-test', () => {
   const ctx = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(SITE_DIR, 'config.js'), 'utf8'), ctx);
-  assert.deepEqual(Array.from(ctx.window.APP_CONFIG.OAUTH_PROVIDERS), ['google', 'discord']);
+  assert.deepEqual(Array.from(ctx.window.APP_CONFIG.OAUTH_PROVIDERS), ['discord']);
 });
 
 test('OAuth buttons render for Google and Discord and invoke signInWithOAuth with verified redirectTo', async () => {

@@ -6,5 +6,5 @@ window.APP_CONFIG = {
   // Il redirect HTTPS deve anche essere presente in Supabase Auth > URL Configuration.
   AUTH_REDIRECT_VERIFIED: true,
   // Provider OAuth mostrati nella schermata di accesso (abilitare anche in Supabase Auth > Providers).
-  OAUTH_PROVIDERS: ["google", "discord"]
+  OAUTH_PROVIDERS: ["discord"]
 };
