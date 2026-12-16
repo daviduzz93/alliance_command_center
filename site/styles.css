@@ -1692,7 +1692,8 @@ button.alliance-chip #server-label{display:block;white-space:nowrap;font-size:.7
 .ds-registration-card .ds-my-reg-buttons .ds-big-team.selected:hover{background:var(--orange)!important}
 /* Selection is a display state; it must not look greyed out even when further clicks are blocked. */
 .ds-registration-card :is(.ds-row-team,.ds-big-team):disabled.selected{opacity:1!important;filter:none!important;cursor:default}
-.ds-registration-card :is(.ds-row-team,.ds-big-team):not(.selected):disabled{opacity:.68}
+.ds-registration-card :is(.ds-row-team,.ds-big-team):not(.selected):disabled{opacity:.42;cursor:not-allowed}
+.ds-my-reg-alert{margin:10px 0 0;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,145,43,.45);background:rgba(255,145,43,.1);color:var(--text);font-size:.86rem;line-height:1.4}
 /* Consistent button behavior in every ACC module while respecting disabled/selected buttons. */
 :root button:not(:disabled):not([aria-disabled="true"]){transition:background-color .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .13s ease,filter .16s ease}
 :root button:not(:disabled):not([aria-disabled="true"]):hover{border-color:var(--ui-hover-line,var(--orange))}

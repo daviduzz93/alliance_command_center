@@ -1,0 +1,150 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function makeElement(tag = 'div') {
+  const classes = new Set();
+  const attrs = new Map();
+  const el = {
+    tagName: tag.toUpperCase(),
+    textContent: '',
+    value: '',
+    disabled: false,
+    hidden: false,
+    dataset: {},
+    options: [{}],
+    children: [],
+    className: '',
+    classList: {
+      add: (...c) => c.forEach(x => classes.add(x)),
+      remove: (...c) => c.forEach(x => classes.delete(x)),
+      toggle: (c, force) => (force === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (force ? classes.add(c) : classes.delete(c))),
+      contains: c => classes.has(c)
+    },
+    setAttribute: (k, v) => attrs.set(k, String(v)),
+    getAttribute: k => attrs.get(k),
+    append: (...nodes) => el.children.push(...nodes),
+    replaceChildren: (...nodes) => { el.children = [...nodes]; },
+    add: opt => el.options.push(opt),
+    contains: () => false
+  };
+  return el;
+}
+
+function loadDS({ roster = [], regs = [], ctx = {}, onInsert = null } = {}) {
+  const ids = [
+    'ds-registration-area', 'ds-player-list', 'ds-week-title', 'ds-window-badge', 'ds-week-hours',
+    'ds-count-a', 'ds-count-b', 'ds-counter-label-a', 'ds-counter-label-b', 'ds-summary-title',
+    'ds-summary-details', 'ds-registration-controls', 'ds-permission-note', 'ds-schedule-editor',
+    'ds-schedule-heading', 'ds-schedule-hint', 'ds-label-server-offset', 'ds-label-slot-a',
+    'ds-label-slot-b', 'ds-save-schedule', 'ds-server-offset', 'ds-slot-a', 'ds-slot-b',
+    'ds-schedule-note', 'ds-team-lists', 'ds-my-registration', 'ds-my-reg-buttons',
+    'ds-my-reg-title', 'ds-my-reg-hint', 'ds-my-reg-current', 'ds-my-reg-status',
+    'ds-search', 'ds-filter', 'ds-rank-filter', 'ds-reset-filters', 'ds-filter-result',
+    'ds-reg-status', 'ds-rank-label', 'ds-refresh', 'ds-copy-summary'
+  ];
+  const byId = Object.fromEntries(ids.map(id => [id, makeElement()]));
+  byId['ds-filter'].value = 'all';
+
+  const makeQuery = (table) => {
+    const res = table === 'alliance_members'
+      ? { data: roster, error: null }
+      : table === 'acc_ds_registrations'
+        ? { data: regs, error: null }
+        : { data: [], error: null };
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      is: () => chain,
+      order: () => Promise.resolve(res),
+      then: (resolve, reject) => Promise.resolve(res).then(resolve, reject),
+      insert: (payload) => {
+        if (onInsert) onInsert(payload);
+        const row = { id: 'reg-1', player_name: 'Hero', updated_at: '2026-12-16T12:00:00Z', ...payload };
+        return { select: () => ({ single: () => Promise.resolve({ data: row, error: null }) }) };
+      }
+    };
+    return chain;
+  };
+
+  const sandbox = {
+    window: { confirm: () => true },
+    document: {
+      visibilityState: 'visible',
+      activeElement: null,
+      getElementById: id => byId[id] || null,
+      querySelectorAll: () => [],
+      createElement: tag => makeElement(tag),
+      dispatchEvent: () => {}
+    },
+    Option: function Option(text, value) { this.text = text; this.value = value; },
+    CustomEvent: function CustomEvent(type, init) { this.type = type; this.detail = init?.detail; },
+    Intl,
+    Date,
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval: () => {}
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.window.document = sandbox.document;
+
+  const src = fs.readFileSync(path.join(__dirname, '..', 'site', 'ds-registrations.js'), 'utf8');
+  vm.runInNewContext(src, sandbox);
+
+  const client = { from: makeQuery };
+  sandbox.window.ACCDS.init({
+    context: () => ({ allianceId: 'all-1', userId: 'u-1', role: 'owner', rank: 'R5', lang: 'it', ...ctx }),
+    client: () => client,
+    now: () => new Date('2026-12-16T18:00:00Z') // Wednesday -> open window for Friday 2026-12-18
+  });
+
+  return { ACCDS: sandbox.window.ACCDS, byId };
+}
+
+test('DS my-registration hides dead TEAM A/B buttons and shows clear alert when user has no active linked player', async () => {
+  const { ACCDS, byId } = loadDS({
+    roster: [{ id: 'p-2', game_name: 'OtherPlayer', rank: 'R4', t1_power: 100, acc_user_id: 'u-other' }],
+    ctx: { userId: 'u-unlinked', role: 'owner', rank: 'R5', lang: 'it' }
+  });
+
+  ACCDS.open();
+  await new Promise(r => setTimeout(r, 20));
+
+  assert.equal(byId['ds-my-reg-buttons'].classList.contains('hidden'), true);
+  assert.equal(byId['ds-my-reg-buttons'].children.length, 0);
+  assert.equal(byId['ds-my-reg-current'].textContent, 'Non collegato');
+  assert.equal(byId['ds-my-reg-status'].classList.contains('ds-my-reg-alert'), true);
+  assert.match(byId['ds-my-reg-status'].textContent, /non collegato/i);
+  assert.match(byId['ds-my-reg-status'].textContent, /R4\/R5/);
+  ACCDS.reset();
+});
+
+test('DS my-registration enables TEAM A/B and saves selection when user is linked to an active player', async () => {
+  const inserts = [];
+  const { ACCDS, byId } = loadDS({
+    roster: [{ id: 'p-1', game_name: 'Commander', rank: 'R5', t1_power: 250, acc_user_id: 'u-1' }],
+    ctx: { userId: 'u-1', role: 'owner', rank: 'R5', lang: 'it' },
+    onInsert: payload => inserts.push(payload)
+  });
+
+  ACCDS.open();
+  await new Promise(r => setTimeout(r, 20));
+
+  assert.equal(byId['ds-my-reg-buttons'].classList.contains('hidden'), false);
+  const [btnA, btnB] = byId['ds-my-reg-buttons'].children;
+  assert.equal(btnA.disabled, false);
+  assert.equal(btnB.disabled, false);
+
+  await btnA.onclick();
+  await new Promise(r => setTimeout(r, 20));
+
+  assert.equal(inserts.length, 1);
+  assert.equal(inserts[0].player_id, 'p-1');
+  assert.equal(inserts[0].availability, 'a');
+  assert.equal(byId['ds-my-reg-current'].textContent, 'TEAM A');
+  ACCDS.reset();
+});
