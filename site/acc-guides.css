@@ -42,6 +42,7 @@
 /* ACC v6.62: unknown server season fallback + lucide-style graduation cap */
 .acc-guide-season-info{padding:16px 18px;border:1px solid var(--border);border-radius:12px;margin:16px 0;color:var(--text);opacity:.85}
 .acc-guide-category-icon svg{width:1.75rem;height:1.75rem;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.acc-guide-search svg{display:block;width:19px;height:19px;flex:0 0 19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* v6.65: explicit spending-profile choice before any purchasing advice. */
 .acc-guide-profile-heading{grid-column:1/-1;margin:2px 0 8px}
