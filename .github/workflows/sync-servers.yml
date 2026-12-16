@@ -1,0 +1,52 @@
+name: Sync Last War Server Registry
+
+on:
+  schedule:
+    # Daily at 04:00 UTC (keeps verified_at < 48h for S1-S6 auto-guide detection)
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run scraper and validation without writing to Supabase'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acc-server-registry-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-acc-test:
+    runs-on: ubuntu-latest
+    environment: acc-test
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify parser tests
+        run: node --test tests/sync-servers.test.cjs
+
+      - name: Sync server registry from Captain Hedge
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "${DRY_RUN:-false}" = "true" ]; then
+            node scripts/sync-servers.mjs --dry-run
+            exit 0
+          fi
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo 'Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in GitHub environment acc-test.' >&2
+            exit 1
+          fi
+          node scripts/sync-servers.mjs
