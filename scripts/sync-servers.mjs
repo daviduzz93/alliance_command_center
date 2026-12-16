@@ -123,20 +123,31 @@ async function scrapeServers() {
   const chromeBin = findChromeBinary();
   const debugPort = 9400 + Math.floor(Math.random() * 400);
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acc-server-sync-'));
+  const chromeStderr = [];
   const chrome = spawn(chromeBin, [
     '--headless=new',
     '--no-sandbox',
+    '--disable-setuid-sandbox',
     '--disable-gpu',
     '--disable-dev-shm-usage',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
+    '--disable-extensions',
+    '--remote-debugging-address=127.0.0.1',
     `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${userDataDir}`,
     'about:blank',
-  ], { stdio: 'ignore' });
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  chrome.stderr?.on('data', chunk => {
+    if (chromeStderr.length < 20) chromeStderr.push(String(chunk));
+  });
 
   let ws;
   try {
     let wsUrl = null;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 100; i++) {
+      if (chrome.exitCode !== null) break;
       try {
         const list = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
         wsUrl = list.find(t => t.type === 'page')?.webSocketDebuggerUrl;
@@ -144,7 +155,10 @@ async function scrapeServers() {
       } catch {}
       await new Promise(r => setTimeout(r, 150));
     }
-    if (!wsUrl) throw new Error('Chrome DevTools Protocol did not start');
+    if (!wsUrl) {
+      const detail = chromeStderr.join('').trim().slice(0, 600);
+      throw new Error(`Chrome DevTools Protocol did not start (exit=${chrome.exitCode})${detail ? `: ${detail}` : ''}`);
+    }
 
     ws = new WebSocket(wsUrl);
     await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
