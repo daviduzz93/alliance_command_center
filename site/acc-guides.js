@@ -8,7 +8,7 @@ es:['Temporadas','Guías del juego','Eventos','Consejos de compra','Buscar guía
 de:['Saisons','Spielanleitungen','Events','Kaufberatung','Guides suchen...','Vorsaison','Woche','Feier','Tipps','Überblick','Prioritäten','Strategie','Vermeiden','Tipp','Kostenlos','Wenig Ausgaben','Mittlere Ausgaben','Aktuelle Regeln im Spiel prüfen.','Belohnungen sind nicht garantiert. Kaufe nur für ein klares Ziel.','Keine Guides gefunden']};
 const seasonNames=[['Peste Cremisi','Crimson Plague'],['Tempesta Polare','Polar Storm'],['Regno Dorato','Golden Kingdom'],['Isola della Notte Eterna','Evernight Isle'],['Selvaggio West','Wild West'],['Foresta delle Ombre','Shadow Rainforest'],['Ritorno al Regno Dorato','Return to the Golden Realm']];
 const editorialSets={
- game:['air','tank','missile','mech','research','equipment'],
+ game:['air','tank','missile','mech','heroes','tactics','research','equipment'],
  events:['vs','arms','train','marshal','zombie','siege','general','wanted','glacier','rampage','desert','winter','canyon','capital','ammo','bullseye','champion','predator'],
  spend:['spark','energy','ammo','bullseye','passes','monthly','market','packs']
 };
@@ -105,7 +105,7 @@ function seasons(){
 }
 const editorialContentCache=new Map();
 const editorKey=(kind,lang)=>kind+':'+lang;
-const artwork={air:'acc-air',tank:'acc-tank',missile:'acc-missile',mech:'⚙',research:'⌬',equipment:'◆',vs:'⚔',arms:'◷',train:'▤',marshal:'◇',zombie:'☣',siege:'▣',general:'★',wanted:'◎',glacier:'❄',rampage:'♨',desert:'⚑',winter:'❄',canyon:'△',capital:'♜',ammo:'▦',bullseye:'◎',champion:'♛',predator:'✈',spark:'✦',energy:'ϟ',passes:'▤',monthly:'▣',market:'◆',packs:'▧'};
+const artwork={air:'acc-air',tank:'acc-tank',missile:'acc-missile',mech:'⚙',heroes:'★',tactics:'▤',research:'⌬',equipment:'◆',vs:'⚔',arms:'◷',train:'▤',marshal:'◇',zombie:'☣',siege:'▣',general:'★',wanted:'◎',glacier:'❄',rampage:'♨',desert:'⚑',winter:'❄',canyon:'△',capital:'♜',ammo:'▦',bullseye:'◎',champion:'♛',predator:'✈',spark:'✦',energy:'ϟ',passes:'▤',monthly:'▣',market:'◆',packs:'▧'};
 const editorUI={
  it:{loading:'Caricamento guide…',error:'Non riesco a caricare queste guide.',retry:'Riprova',sources:'Fonti',profile:'Come preferisci giocare?',choose:'Scegli un profilo per vedere i consigli adatti. Puoi cambiarlo quando vuoi.',descriptions:['Solo ricompense e risorse gratuite.','Acquisti occasionali con un tetto di spesa.','Acquisti pianificati per obiettivi precisi.'],forProfile:'Per il tuo profilo',groups:['Squadre','Mech','Sviluppo']},
  en:{loading:'Loading guides…',error:'These guides could not load.',retry:'Retry',sources:'Sources',profile:'How do you prefer to play?',choose:'Choose a profile to see relevant advice. You can switch at any time.',descriptions:['Free rewards and resources only.','Occasional purchases with a spending cap.','Planned purchases for specific goals.'],forProfile:'For your profile',groups:['Squads','Mech','Progression']},
@@ -113,7 +113,7 @@ const editorUI={
  es:{loading:'Cargando guías…',error:'No se han podido cargar estas guías.',retry:'Reintentar',sources:'Fuentes',profile:'¿Cómo prefieres jugar?',choose:'Elige un perfil para ver los consejos adecuados. Puedes cambiarlo cuando quieras.',descriptions:['Solo recompensas y recursos gratuitos.','Compras puntuales con un límite de gasto.','Compras planificadas para objetivos concretos.'],forProfile:'Para tu perfil',groups:['Escuadras','Meca','Progreso']},
  de:{loading:'Leitfäden werden geladen…',error:'Diese Leitfäden konnten nicht geladen werden.',retry:'Erneut versuchen',sources:'Quellen',profile:'Wie spielst du am liebsten?',choose:'Wähle ein Profil, um passende Tipps zu sehen. Du kannst es jederzeit ändern.',descriptions:['Nur kostenlose Belohnungen und Ressourcen.','Gelegentliche Käufe mit einem Ausgabenlimit.','Geplante Käufe für konkrete Ziele.'],forProfile:'Für dein Profil',groups:['Trupps','Mech','Fortschritt']}
 };
-const editorialAliases={vs:'vs alliance duel duello',arms:'ar corsa armamenti arms race',desert:'ds desert storm',winter:'ws winter storm',canyon:'cs canyon storm',mech:'gorilla mech',equipment:'gear equipaggiamento',ammo:'munizioni ammo bonanza',bullseye:'bottino bersaglio bullseye',energy:'energia stamina energy'};
+const editorialAliases={vs:'vs alliance duel duello',arms:'ar corsa armamenti arms race',desert:'ds desert storm',winter:'ws winter storm',canyon:'cs canyon storm',mech:'gorilla mech',heroes:'eroi heroes ur ssr squad',tactics:'carte tattiche tactics cards deck mazzo',equipment:'gear equipaggiamento',ammo:'munizioni ammo bonanza',bullseye:'bottino bersaglio bullseye',energy:'energia stamina energy'};
 const profileIds=['free','low','whale'];
 const profileNames=['F2P','Low–Mid Spender','Whale'];
 const profileCopy={
@@ -145,7 +145,7 @@ function editorialFetch(kind,lang){
  const entry={state:'loading'};
  editorialContentCache.set(key,entry);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
- fetch(new URL('guides/editorial/'+(kind==='spend'?'spend-profiles':kind)+'-'+lang+'.json?v='+(kind==='game'?'gear-20261213':kind==='spend'?'spend-profiles-20261213':'practical-20261213'),seasonAssetBase),{signal:controller.signal})
+ fetch(new URL('guides/editorial/'+(kind==='spend'?'spend-profiles':kind)+'-'+lang+'.json?v='+(kind==='game'?'lwac-game-20261216':kind==='spend'?'spend-profiles-20261213':'lwac-events-20261216'),seasonAssetBase),{signal:controller.signal})
   .then(r=>{if(!r.ok)throw Error('Editorial guide '+r.status);return r.json();})
   .then(data=>{
    if(!validateEditorial(data,kind))throw Error('Invalid editorial guide');
