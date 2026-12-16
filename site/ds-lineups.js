@@ -130,6 +130,7 @@ function translateTactical(){const area=$('ds-tactical-area');if(!area)return;
  area.querySelectorAll('[data-tactical]').forEach(el=>el.textContent=tt(el.dataset.tactical));
  for(const id of ['a','b']){const field=$('ds-tactical-strategy-'+id);if(!field)continue;const old=field.value;const strategies=root.ACCTactical?.STRATEGIES||[];field.replaceChildren();for(const strat of strategies){const o=new Option(strat.name||tt(strat.id),strat.id);field.add(o)}field.value=strategies.some(s=>s.id===old)?old:DEFAULT_BUILDING_STRATEGY;}
  for(const id of ['a','b']){const field=$('ds-tactical-counter-'+id);if(!field)continue;const old=field.value||'none';field.replaceChildren();for(const counter of root.ACCTactical?.FINAL_COUNTERS||['none'])field.add(new Option(tt(counter),counter));field.value=old;}
+ if(simpleTab==='map')simpleRender();
 }
 function tacticalLabel(p){return p.game_name||p.name||String(p.id)}
 
@@ -947,7 +948,8 @@ function simpleRenderStrategyAssist(host){
  const row=document.createElement('div');row.className='ds-lineups-controls';
  const select=document.createElement('select');select.setAttribute('aria-label',assistWord('choose'));
  select.add(new Option(assistWord('choose'),'') );
- for(const stg of strategies)select.add(new Option(stg.name||tt(stg.id),stg.id));
+ const ordered=[...strategies.filter(s=>String(s.id||'').startsWith('custom-')),...strategies.filter(s=>!String(s.id||'').startsWith('custom-'))];
+ for(const stg of ordered)select.add(new Option(stg.name||tt(stg.id),stg.id));
  select.value=!simpleAssistStrategy||strategies.some(s=>s.id===simpleAssistStrategy)?simpleAssistStrategy:strategies.some(s=>s.id===DEFAULT_BUILDING_STRATEGY)?DEFAULT_BUILDING_STRATEGY:'';
  select.disabled=!simpleAllowed()||simpleConfirmed[simpleSide];
  select.onchange=()=>{simpleAssistStrategy=select.value};
@@ -1157,7 +1159,7 @@ function saveIdentity(){const c=getContext();return {allianceId:c?.allianceId,we
 function sameIdentity(s){return officer(getContext())&&getContext()?.allianceId===s.allianceId&&week===s.week;}
 function renderSavedDraft(){if(!savedDraft||!Array.isArray(savedDraft.assignments?.a?.starters))return;const box=$('ds-lineups-output');box.replaceChildren();box.append(textNode('p',tr('loadedDraft'),'muted small'));const byId=new Map(loaded.map(p=>[p.id,p]));for(const e of ['a','b']){const team=savedDraft.assignments[e];if(!team)continue;const section=document.createElement('section');section.className='ds-lineups-team';section.append(textNode('h4',tr('missing'+e.toUpperCase())));for(const pos of ['starters','reserves']){section.append(textNode('h5',tr(pos)+' ('+(team[pos]||[]).length+')'));const ol=document.createElement('ol');for(const id of team[pos]||[]){const p=byId.get(id);ol.append(textNode('li',p?.game_name||tr('missingPlayer')+id))}section.append(ol)}box.append(section)}}
 function reset(){++request;clear();msg()}
-function open(){if(!officer(getContext())){reset();const restricted=$('ds-lineups-area');if(restricted)restricted.classList.add('hidden');return}root.ACCDSChatPresets?.open(getContext());if(loadedAllianceId&&getContext()?.allianceId!==loadedAllianceId)reset();const ok=officer(getContext())&&Boolean(getContext()?.allianceId);const box=$('ds-lineups-area');if(!box)return;box.classList.toggle('hidden',!ok);if(!ok){reset();return}translate();if(!week)msg(tr('loading'));ensureLoaded();simpleRender()}
+function open(){if(!officer(getContext())){reset();const restricted=$('ds-lineups-area');if(restricted)restricted.classList.add('hidden');return}root.ACCDSChatPresets?.open(getContext());void root.ACCSyncSharedStrategies?.();if(loadedAllianceId&&getContext()?.allianceId!==loadedAllianceId)reset();const ok=officer(getContext())&&Boolean(getContext()?.allianceId);const box=$('ds-lineups-area');if(!box)return;box.classList.toggle('hidden',!ok);if(!ok){reset();return}translate();if(!week)msg(tr('loading'));ensureLoaded();simpleRender()}
 let loadingFor='';
 function ensureLoaded(){
  const c=getContext();if(!officer(c)||!c.allianceId)return;
