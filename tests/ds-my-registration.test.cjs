@@ -148,3 +148,39 @@ test('DS my-registration enables TEAM A/B and saves selection when user is linke
   assert.equal(byId['ds-my-reg-current'].textContent, 'TEAM A');
   ACCDS.reset();
 });
+
+test('DS officer player list updates buttons in place without tearing down sibling buttons during rapid clicks', async () => {
+  const inserts = [];
+  const { ACCDS, byId } = loadDS({
+    roster: [
+      { id: 'p-1', game_name: 'Alpha', rank: 'R4', t1_power: 200, acc_user_id: null },
+      { id: 'p-2', game_name: 'Bravo', rank: 'R4', t1_power: 180, acc_user_id: null }
+    ],
+    ctx: { userId: 'u-officer', role: 'owner', rank: 'R5', lang: 'it' },
+    onInsert: payload => inserts.push(payload)
+  });
+
+  ACCDS.open();
+  await new Promise(r => setTimeout(r, 20));
+
+  const rowsBefore = byId['ds-player-list'].children.filter(el => el.className === 'ds-player-row');
+  assert.equal(rowsBefore.length, 2);
+  const p1BtnA = rowsBefore[0].children[1].children[0];
+  const p2BtnB = rowsBefore[1].children[1].children[1];
+
+  // Trigger rapid consecutive clicks on two different players.
+  const p1Save = p1BtnA.onclick();
+  const p2Save = p2BtnB.onclick();
+  await Promise.all([p1Save, p2Save]);
+  await new Promise(r => setTimeout(r, 20));
+
+  const rowsAfter = byId['ds-player-list'].children.filter(el => el.className === 'ds-player-row');
+  assert.strictEqual(rowsAfter[0], rowsBefore[0], 'Player 1 row DOM node must be preserved');
+  assert.strictEqual(rowsAfter[1], rowsBefore[1], 'Player 2 row DOM node must be preserved');
+  assert.strictEqual(rowsAfter[1].children[1].children[1], p2BtnB, 'Player 2 button DOM node must not be recreated');
+  assert.equal(inserts.length, 2);
+  assert.equal(p1BtnA.classList.contains('selected'), true);
+  assert.equal(p2BtnB.classList.contains('selected'), true);
+  ACCDS.reset();
+});
+
