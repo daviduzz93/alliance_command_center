@@ -145,7 +145,7 @@ function editorialFetch(kind,lang){
  const entry={state:'loading'};
  editorialContentCache.set(key,entry);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
- fetch(new URL('guides/editorial/'+(kind==='spend'?'spend-profiles':kind)+'-'+lang+'.json?v='+(kind==='game'?'guides-clean-20261216':kind==='spend'?'spend-mob-20261216':'events-clean-20261216'),seasonAssetBase),{signal:controller.signal})
+ fetch(new URL('guides/editorial/'+(kind==='spend'?'spend-profiles':kind)+'-'+lang+'.json?v='+(kind==='game'?'guides-clean-20261216':kind==='spend'?'spend-ammo-20261216':'events-ammo-20261216'),seasonAssetBase),{signal:controller.signal})
   .then(r=>{if(!r.ok)throw Error('Editorial guide '+r.status);return r.json();})
   .then(data=>{
    if(!validateEditorial(data,kind))throw Error('Invalid editorial guide');
