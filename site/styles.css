@@ -205,7 +205,7 @@ body.sidebar-open .content header .menu-toggle{visibility:hidden!important;point
 
 /* v0.8.0: alliance switcher is a single-line interactive header control */
 button.alliance-chip{font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0;max-width:min(34vw,320px);border:1px solid var(--line,rgba(255,255,255,.12));background:rgba(255,255,255,.035);border-radius:12px;padding:6px 10px;display:flex;align-items:center;gap:9px;flex-shrink:1;white-space:nowrap}
-button.alliance-chip:hover,button.alliance-chip:focus-visible{border-color:var(--accent,#f28c28);outline:none}
+button.alliance-chip:hover,button.alliance-chip:focus-visible{border-color:var(--accent,#f28c28)}
 button.alliance-chip #alliance-label{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
 button.alliance-chip #server-label{display:block;white-space:nowrap;font-size:.76rem}
 @media(max-width:700px){button.alliance-chip{max-width:34vw;padding:5px 6px;gap:5px}button.alliance-chip #alliance-label{max-width:19vw;font-size:.78rem}button.alliance-chip #server-label{font-size:.72rem}.header-title{min-width:0}.header-title h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
@@ -2718,8 +2718,7 @@ button.ds-lab-progress-step{cursor:pointer}
 .acc-smart-panel{padding:14px 17px;border-radius:15px;border:1px solid var(--line,rgba(150,150,150,.22));background:var(--card,rgba(120,120,120,.06));margin-bottom:12px}
 .acc-smart-panel[hidden]{display:none!important}.acc-smart-panel h3{font-size:1rem;margin:0 0 8px}.acc-smart-main{margin:0;font-size:.95rem;line-height:1.48}.acc-smart-panel small{display:block;margin-top:5px;line-height:1.5}
 .acc-smart-panel.has-synergy{border-left:3px solid var(--accent,#ec8735)}.acc-smart-task{display:block;text-align:left;width:100%;border:1px solid var(--line,rgba(150,150,150,.22));background:transparent;border-radius:10px;color:inherit;padding:10px 12px;margin-top:7px;cursor:pointer}.acc-smart-task:hover{border-color:var(--accent,#ec8735)}
-.acc-ds-insights{padding:16px 18px;border:1px solid var(--line,rgba(150,150,150,.22));border-radius:14px;margin-bottom:16px}.acc-ds-insights h3{margin:0 0 12px}.acc-ds-insights-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.acc-ds-insight{border-radius:10px;padding:12px;background:var(--surface,rgba(120,120,120,.08))}.acc-ds-insight strong,.acc-ds-insight small{display:block}.acc-ds-insight strong{font-size:1.5rem}.acc-ds-insight small{font-size:.8rem;line-height:1.35;opacity:.8}.acc-ds-insights p{margin:12px 0 0}
-@media(max-width:600px){.acc-pwa-prompt{flex-wrap:wrap}.acc-pwa-prompt button{width:100%}.acc-ds-insights-grid{grid-template-columns:1fr}.acc-ds-insight{display:flex;justify-content:space-between;gap:10px;align-items:center}.acc-ds-insight strong{font-size:1.25rem}}
+@media(max-width:600px){.acc-pwa-prompt{flex-wrap:wrap}.acc-pwa-prompt button{width:100%}}
 
 /* v5.96: compact two-column mobile events, no broken words in any language. */
 @media (max-width:900px){
@@ -3238,3 +3237,174 @@ body{background:var(--bg)}
 .acc-ds-score-dialog .acc-ds-score-review p{margin:7px 0;font-size:.85rem;color:var(--muted,#aaa)}
 .acc-ds-score-dialog .acc-ds-score-review ul{margin:8px 0 12px;padding-left:20px;font-size:.9rem;line-height:1.7;overflow-wrap:anywhere}
 .acc-ds-score-dialog .acc-ds-score-review button{min-height:44px;width:100%;white-space:normal}
+
+/* ==========================================================================
+   ACC Visual System, Micro-Interactions & Mobile Ergonomics Polish
+   ========================================================================== */
+:root{
+  --acc-ui-control-height:44px;
+  --acc-motion-ease:cubic-bezier(.2,.8,.2,1);
+  --acc-motion-in:150ms;
+  --acc-motion-press:90ms;
+  --acc-focus-ring:var(--orange,#f28c28);
+}
+:root[data-mode="light"]{
+  --acc-focus-ring:var(--light-accent-text,#975000);
+}
+
+/* 1. Accessible keyboard focus ring across all interactive controls (WCAG 1.4.11) */
+:where(a[href],button,input,select,textarea,summary,[role="button"],[role="tab"],[tabindex]:not([tabindex="-1"])):focus-visible{
+  outline:2px solid var(--acc-focus-ring);
+  outline-offset:2px;
+}
+
+/* 2. Minimum 44px touch targets & clean vertical rhythm on Login, Shell, DS, Trains, Members */
+#auth :where(input:not([type="checkbox"]):not([type="radio"]),button.primary,button.secondary){
+  min-height:44px;
+}
+#sidebar .sidebar-close{
+  min-width:44px;
+  min-height:44px;
+  width:44px;
+  height:44px;
+}
+#sidebar .sidebar-footer{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+#sidebar .side-action,
+#sidebar .nav,
+#sidebar .coffee-donate,
+footer .coffee-donate{
+  min-height:44px;
+  display:inline-flex;
+  align-items:center;
+}
+#sidebar .side-action,
+#sidebar .nav{
+  width:100%;
+}
+.content header .menu-toggle,
+.content header .back-toggle{
+  min-width:44px;
+  min-height:44px;
+  width:44px;
+  height:44px;
+  flex:0 0 44px;
+}
+.content header .top-alliance,
+button.alliance-chip{
+  min-height:44px;
+}
+.content header .header-right .language-current,
+#language-wrap .language-current{
+  min-height:44px;
+}
+.content .acc-train-tabs button,
+.acc-train-tabs button,
+.acc-action,
+.acc-train-body .acc-train-toolbar .acc-action,
+.acc-train-import > .acc-action,
+.acc-train-preset-bar button,
+.acc-train-edit-archive,
+.acc-home-quick-action,
+.member-rank-select,
+#page-members .member-edit-self{
+  min-height:44px;
+}
+#page-members .member-edit-self{
+  min-width:44px;
+  width:44px;
+  height:44px;
+}
+.acc-train-edit-archive{
+  padding:8px 12px!important;
+  font-size:.8rem;
+}
+
+/* 3. Mobile 390px & 320px header fit without overflow or tight-target collisions */
+@media(max-width:800px){
+  :root{--acc-ui-control-height:44px}
+  .content header{
+    gap:8px;
+    padding:10px 0;
+  }
+  .content header .menu-toggle,
+  .content header .back-toggle{
+    min-width:44px;
+    width:44px;
+    height:44px;
+    flex:0 0 44px;
+    padding:0;
+  }
+  .content header .header-right .language-current{
+    min-height:44px;
+    padding:0 10px;
+  }
+}
+@media(max-width:390px){
+  .content header{
+    gap:6px;
+  }
+  .content header .menu-toggle,
+  .content header .back-toggle{
+    min-width:40px;
+    width:40px;
+    height:44px;
+    flex:0 0 40px;
+  }
+  .content header .top-alliance{
+    max-width:clamp(76px,32vw,132px);
+    padding:4px 7px;
+  }
+  .content header .header-right .language-current{
+    padding:0 7px;
+    font-size:11px;
+  }
+}
+
+/* 4. Visual system consistency: tabular numerals & crisp card/slot separation */
+:where(.member-total,.acc-ar-stat strong,.acc-train-day small,.acc-ds-stat,.acc-history-metric,td,time){
+  font-variant-numeric:tabular-nums;
+}
+.content :where(.acc-train-day,.acc-train-rule,.acc-train-week,.ds-lineups-card,.ds-history-card,.ds-registration-card,.acc-history-week){
+  border-color:var(--line);
+}
+.acc-train-rule-slot{
+  padding:10px 0 2px;
+}
+
+/* 5. Natural compositor-only hover & press micro-interactions */
+:where(.primary,.secondary,.acc-action,.home-tile,.module-card,.choice,.acc-home-quick-action,.acc-train-tabs button,.acc-train-preset-bar button,.side-action,.nav,button.alliance-chip){
+  transition:
+    transform var(--acc-motion-in) var(--acc-motion-ease),
+    background-color var(--acc-motion-in) var(--acc-motion-ease),
+    border-color var(--acc-motion-in) var(--acc-motion-ease),
+    box-shadow var(--acc-motion-in) var(--acc-motion-ease);
+}
+@media(hover:hover) and (pointer:fine){
+  :where(.primary,.secondary,.acc-action,.acc-home-quick-action,.acc-train-tabs button,.acc-train-preset-bar button):hover:not(:disabled){
+    transform:translateY(-1px);
+  }
+  :where(.home-tile,.module-card,.choice):hover:not(:disabled){
+    transform:translateY(-2px);
+    box-shadow:0 10px 24px rgba(0,0,0,.22);
+  }
+  :root[data-mode="light"] :where(.home-tile,.module-card,.choice):hover:not(:disabled){
+    box-shadow:0 8px 20px rgba(15,23,42,.10);
+  }
+}
+:where(.primary,.secondary,.acc-action,.home-tile,.module-card,.choice,.acc-home-quick-action,.acc-train-tabs button,.acc-train-preset-bar button,button.alliance-chip):active:not(:disabled){
+  transition-duration:var(--acc-motion-press);
+  transform:translateY(1px) scale(.985);
+}
+
+/* 6. Reduced motion: keep everything legible and immediate */
+@media(prefers-reduced-motion:reduce){
+  :where(.primary,.secondary,.acc-action,.home-tile,.module-card,.choice,.acc-home-quick-action,.acc-train-tabs button,.acc-train-preset-bar button,.side-action,.nav,button.alliance-chip){
+    transition:none!important;
+    transform:none!important;
+  }
+}
+
