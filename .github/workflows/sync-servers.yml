@@ -1,6 +1,11 @@
 name: Sync Last War Server Registry
 
 on:
+  push:
+    branches: ["deploy/acc-test"]
+    paths:
+      - ".github/workflows/sync-servers.yml"
+      - "scripts/sync-servers.mjs"
   schedule:
     # Daily at 04:00 UTC (keeps verified_at < 48h for S1-S6 auto-guide detection)
     - cron: '0 4 * * *'
