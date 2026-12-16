@@ -2998,16 +2998,16 @@ body{background:var(--bg)}
 .acc-ocr-choice{display:flex;flex:1 1 100%;gap:9px;flex-wrap:wrap;align-items:center;margin:8px 0}.acc-ocr-choice label{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:700}.acc-ocr-choice select{max-width:100%;min-height:40px}.acc-ocr-choice small{display:block;flex-basis:100%;line-height:1.5}
 
 /* Same artwork in a smaller modern format; browsers without image-set keep the PNG. */
-@supports (background-image: image-set(url("assets/login-last-war-desktop.webp") type("image/webp"))) {
+@supports (background-image: image-set(url("assets/login-last-war-desktop.webp?v=bg-clean-20261216") type("image/webp"))) {
   #auth.center {
-    --acc-login-background: image-set(url("assets/login-last-war-desktop.webp") type("image/webp"), url("assets/login-last-war.png") type("image/png"));
+    --acc-login-background: image-set(url("assets/login-last-war-desktop.webp?v=bg-clean-20261216") type("image/webp"), url("assets/login-last-war.png?v=bg-clean-20261216") type("image/png"));
   }
 }
 
 /* ACC v6.14: Mobile-specific background artwork, no changes to the auth layout. */
 @media (max-width: 650px) {
   #auth.center {
-    --acc-login-background: url("assets/login-last-war-mobile.webp");
+    --acc-login-background: url("assets/login-last-war-mobile.webp?v=bg-clean-20261216");
     background-attachment: scroll;
   }
 }
@@ -3416,7 +3416,7 @@ button.alliance-chip{
     radial-gradient(60% 55% at 18% 22%,rgba(255,139,49,.14),transparent 70%),
     linear-gradient(105deg,rgba(8,10,14,.68) 0%,rgba(8,10,14,.82) 52%,rgba(8,10,14,.92) 100%),
     linear-gradient(180deg,rgba(8,10,14,.45) 0%,rgba(8,10,14,.88) 100%),
-    var(--acc-login-background,url("assets/login-last-war.png")) center/cover fixed,#0b0d11;
+    var(--acc-login-background,url("assets/login-last-war.png?v=bg-clean-20261216")) center/cover fixed,#0b0d11;
   padding:28px 18px 20px;
 }
 #auth .auth-shell{
