@@ -357,8 +357,13 @@ test('Trains: Train 2 supports independent ranks, R1-R3 sees both departures in 
           : [];
       const p = Promise.resolve({ data: payload, error: null });
       const q = {
-        select: () => q, eq: () => q, order: () => q, limit: () => q, maybeSingle: () => p,
+        select: () => q, eq: () => q, is: () => q, order: () => q, limit: () => q, maybeSingle: () => p,
         upsert: async (row) => { upserts.push({ table, row }); return { error: null }; },
+        insert: (row) => ({ select: async () => { upserts.push({ table, op: 'insert', row }); return { data: [{ train_date: row.train_date }], error: null }; } }),
+        update: (row) => {
+          const uq = { eq: () => uq, is: () => uq, select: async () => { upserts.push({ table, op: 'update', row }); return { data: [{ train_date: row.train_date }], error: null }; } };
+          return uq;
+        },
         then: p.then.bind(p),
       };
       return q;

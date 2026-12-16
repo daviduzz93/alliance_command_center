@@ -22,7 +22,7 @@
  let previousAlliance=null;
  const lang=()=>['it','en','fr','es','de'].includes(context()?.lang)?context().lang:'it';
  const t=key=>(ui[lang()]||ui.it)[key];
- const esc=text=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const esc=text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const supported=()=>isSecureContext&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
  const standalone=()=>window.matchMedia?.('(display-mode: standalone)')?.matches||window.navigator.standalone===true;
  const ios=()=>/iPad|iPhone|iPod/i.test(navigator.userAgent);
@@ -84,7 +84,7 @@
  function renderAudience(){const host=$('acc-push-audience-options');if(!host)return;const au=audiences[lang()]||audiences.it;
   if(recipientMode==='all'){host.replaceChildren();return}
   if(recipientMode==='ranks'){host.innerHTML=`<div class="acc-push-targets">${['R1','R2','R3','R4','R5'].map(rank=>`<label><input type="checkbox" data-push-rank="${rank}">${rank}</label>`).join('')}</div>`;return}
-  const active=targets.filter(x=>x.acc_user_id);host.innerHTML=active.length?`<input type="search" id="acc-push-player-search" placeholder="${esc((({it:'Cerca giocatore',en:'Search player',fr:'Rechercher un joueur',es:'Buscar jugador',de:'Spieler suchen'})[lang()]||'Cerca giocatore'))}" aria-label="${esc(au[3])}"><div class="acc-push-targets">${active.map(x=>`<label><input type="checkbox" data-push-user="${x.acc_user_id}">${esc(x.game_name)} · ${esc(x.rank)}</label>`).join('')}</div>`:`<p class="muted small">${esc(au[7])}</p>`;const search=$('acc-push-player-search');if(search)search.oninput=()=>{const q=search.value.trim().toLocaleLowerCase();host.querySelectorAll('[data-push-user]').forEach(box=>{box.closest('label').hidden=!!q&&!box.closest('label').textContent.toLocaleLowerCase().includes(q)})};
+  const active=targets.filter(x=>x.acc_user_id);host.innerHTML=active.length?`<input type="search" id="acc-push-player-search" placeholder="${esc((({it:'Cerca giocatore',en:'Search player',fr:'Rechercher un joueur',es:'Buscar jugador',de:'Spieler suchen'})[lang()]||'Cerca giocatore'))}" aria-label="${esc(au[3])}"><div class="acc-push-targets">${active.map(x=>`<label><input type="checkbox" data-push-user="${esc(x.acc_user_id)}">${esc(x.game_name)} · ${esc(x.rank)}</label>`).join('')}</div>`:`<p class="muted small">${esc(au[7])}</p>`;const search=$('acc-push-player-search');if(search)search.oninput=()=>{const q=search.value.trim().toLocaleLowerCase();host.querySelectorAll('[data-push-user]').forEach(box=>{box.closest('label').hidden=!!q&&!box.closest('label').textContent.toLocaleLowerCase().includes(q)})};
  }
  async function loadTargets(){try{const ctx=context();if(!ctx?.allianceId)return;const {data,error}=await client().from('alliance_members').select('game_name,rank,acc_user_id,archived_at').eq('alliance_id',ctx.allianceId).is('archived_at',null).order('game_name');if(error)throw error;if(ctx.allianceId!==context()?.allianceId)return;targets=(data||[]);renderAudience()}catch(err){console.warn('Push recipient lookup',err);targets=[];renderAudience()}}
  async function updateStatus(allianceAtStart=context()?.allianceId){
