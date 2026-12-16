@@ -35,6 +35,7 @@
 .acc-guide-section ul{margin:0;padding-left:1.3rem;color:var(--text);opacity:.88;font-size:14px;line-height:1.75}
 .acc-guide-section li{margin:0 0 7px;padding-left:3px}
 .acc-guide-section p{margin:0}
+.acc-guide-section p+p,.acc-guide-section p+ul,.acc-guide-section ul+p{margin-top:9px}
 .acc-guide-section .acc-guide-tip-inline{margin:15px 0 0;opacity:1;color:var(--orange);font-size:14px}
 .acc-guide-section:last-child{border-bottom:0}
 

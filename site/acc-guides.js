@@ -63,7 +63,7 @@ function seasonFetch(n,lang){
  if(seasonLocaleCache.has(key))return seasonLocaleCache.get(key);
  const entry={state:'loading'};
  seasonLocaleCache.set(key,entry);
- const version='season-actions-20261216';
+ const version='lwac-seasons-20261216';
  const controller=typeof AbortController==='function'?new AbortController():null;
  const timer=controller?setTimeout(()=>controller.abort(),9000):null;
  fetch(new URL('guides/s'+n+'-'+lang+'.json?v='+version,seasonAssetBase),controller?{signal:controller.signal}:undefined)
@@ -91,10 +91,14 @@ function seasons(){
  const query=normalizeGuideQuery(S.q),terms=query?query.split(/\s+/):[];
  const cards=entry.data.map((x,i)=>{
   if(terms.length){
-   const hay=normalizeGuideQuery(x.label+' '+x.title+' '+x.quick.join(' ')+' '+x.parts.flat().join(' '));
+   const words=[x.label,x.title,...(x.quick||[]),...(x.parts||[]).flat()];
+   for(const sec of (x.sections||[])){words.push(sec.title);for(const part of (sec.content||[]))words.push(part.text,part.tip,...(part.bullets||[]));}
+   const hay=normalizeGuideQuery(words.filter(Boolean).join(' '));
    if(!terms.every(word=>hay.includes(word)))return '';
   }
-  const content=s3Section({title:st[3],content:[{bullets:x.quick}]})+x.parts.map(([title,body,tip])=>s3Section({title,content:[...(body?[{text:body}]:[]),...(tip?[{tip}]:[])]})).join('');
+  const content=Array.isArray(x.sections)&&x.sections.length
+   ? x.sections.map(s3Section).join('')
+   : s3Section({title:st[3],content:[{bullets:x.quick||[]}]})+(x.parts||[]).map(([title,body,tip])=>s3Section({title,content:[...(body?[{text:body}]:[]),...(tip?[{tip}]:[])]})).join('');
   return card('season-'+n+'-'+i,x.label,x.title,i===0?'acc-pre':i===9?'acc-celebrate':i===10?'acc-tips':String(i).padStart(2,'0'),content);
  }).join('');
  return out+(cards||'<p>'+esc(T(19))+'</p>');
@@ -207,7 +211,7 @@ const retry=root.querySelector('[data-season-guide-retry]');if(retry)retry.oncli
   root.querySelector('[data-profile="'+selected+'"]')?.focus({preventScroll:true});
  });const input=root.querySelector('#acc-guide-search');input.addEventListener('input',()=>{S.q=input.value.toLocaleLowerCase().trim();const pos=input.selectionStart;render();const next=root.querySelector('#acc-guide-search');next.focus();try{next.setSelectionRange(pos,pos)}catch{}});
 }
-window.ACCGuides={build:'season-actions-20261216',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
+window.ACCGuides={build:'lwac-seasons-20261216',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
 document.addEventListener('DOMContentLoaded',render);
 document.addEventListener('acc:language-changed',render);
 })();

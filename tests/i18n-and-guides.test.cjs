@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const SITE_DIR = path.join(__dirname, '..', 'site');
 const LANGS = ['it', 'en', 'fr', 'es', 'de'];
-const SEASONS = ['s1', 's2', 's3', 's4', 's5', 's6'];
+const SEASONS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7'];
 
 function loadI18nDict() {
   const ctx = { window: {}, document: {} };
@@ -82,7 +82,7 @@ test('app-i18n.js has identical non-empty keysets across all 5 languages and cov
   }
 });
 
-test('S1-S6 seasonal guides are structurally consistent, non-empty, and localized across all 5 languages', () => {
+test('S1-S7 seasonal guides are structurally consistent, non-empty, and localized across all 5 languages', () => {
   for (const s of SEASONS) {
     const byLang = {};
     for (const l of LANGS) {
@@ -98,11 +98,11 @@ test('S1-S6 seasonal guides are structurally consistent, non-empty, and localize
       for (let i = 0; i < ref.length; i++) {
         const item = byLang[l][i];
         const itItem = ref[i];
-        assert.deepEqual(Object.keys(item).sort(), ['label', 'parts', 'quick', 'title'], `${s}-${l}[${i}] keys`);
+        assert.deepEqual(Object.keys(item).sort(), ['label', 'sections', 'title'], `${s}-${l}[${i}] keys`);
         assert.ok(typeof item.label === 'string' && item.label.trim().length > 0);
         assert.ok(typeof item.title === 'string' && item.title.trim().length > 0);
-        assert.equal(item.quick.length, itItem.quick.length, `${s}-${l}[${i}] quick length`);
-        assert.equal(item.parts.length, itItem.parts.length, `${s}-${l}[${i}] parts length`);
+        assert.ok(Array.isArray(item.sections) && item.sections.length > 0, `${s}-${l}[${i}] sections non-empty`);
+        assert.equal(item.sections.length, itItem.sections.length, `${s}-${l}[${i}] sections length`);
         if (l !== 'it' && itItem.title.length > 12) {
           assert.notEqual(item.title, itItem.title, `${s}-${l}[${i}] title appears untranslated`);
         }
