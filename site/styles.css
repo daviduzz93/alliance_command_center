@@ -3602,4 +3602,56 @@ button.alliance-chip{
   }
 }
 
+/* ==========================================================================
+   Mobile Bottom Safe-Area & Dynamic Viewport Protection (no bottom clipping)
+   ========================================================================== */
+#auth.center,
+.onboard,
+.app{
+  min-height:100svh;
+  min-height:100dvh;
+}
+#auth.center{
+  padding-bottom:calc(32px + env(safe-area-inset-bottom,0px));
+}
+.onboard{
+  padding-bottom:calc(40px + env(safe-area-inset-bottom,0px));
+}
+.content{
+  padding-bottom:calc(80px + env(safe-area-inset-bottom,0px));
+}
+.acc-app-footer{
+  padding-bottom:calc(32px + env(safe-area-inset-bottom,0px));
+}
+@media(max-width:800px){
+  #auth.center{
+    justify-content:flex-start;
+    padding-bottom:calc(36px + env(safe-area-inset-bottom,0px));
+  }
+  #auth .auth-shell{
+    margin:0 auto;
+  }
+  .content{
+    padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));
+  }
+  .acc-app-footer{
+    padding-bottom:calc(36px + env(safe-area-inset-bottom,0px));
+  }
+  #sidebar{
+    padding-bottom:calc(36px + env(safe-area-inset-bottom,0px));
+  }
+  .roster-match-overlay,
+  .acc-excel-overlay,
+  .acc-player-profile-overlay,
+  .acc-vision-overlay{
+    padding-bottom:calc(20px + env(safe-area-inset-bottom,0px));
+  }
+  .roster-match-modal,
+  .acc-vision-dialog,
+  .acc-ds-score-dialog{
+    max-height:calc(100dvh - 32px - env(safe-area-inset-bottom,0px));
+  }
+}
+
+
 
