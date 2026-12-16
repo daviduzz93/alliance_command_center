@@ -37,6 +37,7 @@ Guida operativa per promuovere in sicurezza la build verificata da `deploy/acc-t
    3. `deployment/20261213_train_second_departures.sql` *(crea `acc_train_second_assignments`)*
    4. `deployment/20261213_ds_confirmed_lineups_member_read.sql` *(abilita lettura `R1–R3` sulle formazioni DS confermate senza overlap RLS)*
    5. `deployment/20261213_security_hardening_vision_and_rls.sql` *(protegge `acc_sync_vision_roster_v2` da chiamate `anon`/cross-alleanza e separa le policy `FOR ALL` sulle 4 tabelle)*
+   6. `deployment/20261216_acc_server_registry_cpt_hedge_sync.sql` *(popola `region`, `current_season`, `season_started_on`, `status='active'` e `verified_at` per tutti i 2.304 server `#3`–`#2308` da Captain Hedge)*
 
    > Nota: se alcune delle migrazioni 1–3 fossero già state applicate in passato su PROD, controlla prima `supabase_migrations.schema_migrations` ed esegui solo quelle mancanti; le migrazioni 4 e 5 sono idempotenti.
 
