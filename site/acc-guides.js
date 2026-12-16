@@ -6,7 +6,7 @@ en:['Seasons','Game guides','Events','Spending advice','Search guides...','Pre-s
 fr:['Saisons','Guides du jeu','Événements','Conseils d’achat','Rechercher...','Avant-saison','Semaine','Célébration','Astuces','Vue d’ensemble','Priorités','Stratégie','À éviter','Conseil','Gratuit','Petit budget','Budget moyen','Vérifiez les règles dans le jeu.','Les récompenses ne sont pas garanties. N’achetez pas sans objectif précis.','Aucun guide trouvé'],
 es:['Temporadas','Guías del juego','Eventos','Consejos de compra','Buscar guía...','Pretemporada','Semana','Celebración','Trucos','Resumen','Prioridades','Estrategia','Evitar','Consejo','Gratis','Gasto bajo','Gasto medio','Comprueba las reglas dentro del juego.','Las recompensas no están garantizadas. No compres sin un objetivo claro.','No hay guías'],
 de:['Saisons','Spielanleitungen','Events','Kaufberatung','Guides suchen...','Vorsaison','Woche','Feier','Tipps','Überblick','Prioritäten','Strategie','Vermeiden','Tipp','Kostenlos','Wenig Ausgaben','Mittlere Ausgaben','Aktuelle Regeln im Spiel prüfen.','Belohnungen sind nicht garantiert. Kaufe nur für ein klares Ziel.','Keine Guides gefunden']};
-const seasonNames=[['Peste Cremisi','Crimson Plague'],['Tempesta Polare','Polar Storm'],['Regno Dorato','Golden Kingdom'],['Isola della Notte Eterna','Evernight Isle'],['Selvaggio West','Wild West'],['Foresta delle Ombre','Shadow Rainforest']];
+const seasonNames=[['Peste Cremisi','Crimson Plague'],['Tempesta Polare','Polar Storm'],['Regno Dorato','Golden Kingdom'],['Isola della Notte Eterna','Evernight Isle'],['Selvaggio West','Wild West'],['Foresta delle Ombre','Shadow Rainforest'],['Ritorno al Regno Dorato','Return to the Golden Realm']];
 const editorialSets={
  game:['air','tank','missile','mech','research','equipment'],
  events:['vs','arms','train','marshal','zombie','siege','general','wanted','glacier','rampage','desert','winter','canyon','capital','ammo','bullseye','champion','predator'],
@@ -27,7 +27,7 @@ async function setContext({serverNumber,client}={}){
   const checked=Date.parse(row?.verified_at||'');
   const fresh=Number.isFinite(checked)&&checked<=Date.now()+300000&&(Date.now()-checked)<48*3600*1000;
   const verified=fresh&&typeof row?.source_url==='string'&&row.source_url.startsWith('https://');
-  if(verified&&Number.isInteger(season)&&season>=1&&season<=6){if(!S.manual){S.season=season;S.source='registry';S.checkedAt=row.verified_at;}}
+  if(verified&&Number.isInteger(season)&&season>=1&&season<=7){if(!S.manual){S.season=season;S.source='registry';S.checkedAt=row.verified_at;}}
   render();
  }catch(err){if(requestId===S.requestId){S.source='unknown';render();console.warn('ACC guide season lookup',err?.message||err)}}
 }
@@ -47,7 +47,8 @@ const seasonNamesLocal={
  1:{it:'Peste Cremisi',en:'Crimson Plague',fr:'Peste écarlate',es:'Plaga Carmesí',de:'Purpurne Seuche'},
  2:{it:'Tempesta Polare',en:'Polar Storm',fr:'Tempête polaire',es:'Tormenta Polar',de:'Polarsturm'},
  5:{it:'Selvaggio West',en:'Wild West',fr:'Far West',es:'Salvaje Oeste',de:'Wilder Westen'},
- 6:{it:'Foresta delle Ombre',en:'Shadow Rainforest',fr:'Forêt des ombres',es:'Selva de las Sombras',de:'Schattenregenwald'}
+ 6:{it:'Foresta delle Ombre',en:'Shadow Rainforest',fr:'Forêt des ombres',es:'Selva de las Sombras',de:'Schattenregenwald'},
+ 7:{it:'Ritorno al Regno Dorato',en:'Return to the Golden Realm',fr:'Retour au Royaume doré',es:'Regreso al Reino Dorado',de:'Rückkehr ins Goldene Königreich'}
 };
 const seasonStatus={
  it:['Caricamento guida…','Non riesco a caricare questa guida.','Riprova','Da fare questa settimana'],
@@ -62,7 +63,7 @@ function seasonFetch(n,lang){
  if(seasonLocaleCache.has(key))return seasonLocaleCache.get(key);
  const entry={state:'loading'};
  seasonLocaleCache.set(key,entry);
- const version='season-actions-20261213';
+ const version='season-actions-20261216';
  const controller=typeof AbortController==='function'?new AbortController():null;
  const timer=controller?setTimeout(()=>controller.abort(),9000):null;
  fetch(new URL('guides/s'+n+'-'+lang+'.json?v='+version,seasonAssetBase),controller?{signal:controller.signal}:undefined)
@@ -206,7 +207,7 @@ const retry=root.querySelector('[data-season-guide-retry]');if(retry)retry.oncli
   root.querySelector('[data-profile="'+selected+'"]')?.focus({preventScroll:true});
  });const input=root.querySelector('#acc-guide-search');input.addEventListener('input',()=>{S.q=input.value.toLocaleLowerCase().trim();const pos=input.selectionStart;render();const next=root.querySelector('#acc-guide-search');next.focus();try{next.setSelectionRange(pos,pos)}catch{}});
 }
-window.ACCGuides={build:'season-actions-20261213',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
+window.ACCGuides={build:'season-actions-20261216',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
 document.addEventListener('DOMContentLoaded',render);
 document.addEventListener('acc:language-changed',render);
 })();
