@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Calendar;
 import java.util.Locale;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -26,6 +27,8 @@ public final class AccWidget extends AppWidgetProvider {
  static final long SPAN=25*60_000L;
  static final int[] ACCENTS={0xFFFF8A24,0xFF529DFF,0xFF49C993,0xFFF2C94C,0xFFFF5A5F,0xFFB18AFF};
  static final int[] PILLS={R.drawable.pill_command,R.drawable.pill_midnight,R.drawable.pill_emerald,R.drawable.pill_sunburst,R.drawable.pill_inferno,R.drawable.pill_violet};
+ static final int[] EVENT_MINUTES={690,840,960,1110};
+ static final String[] EVENT_TIMES={"11:30","14:00","16:00","18:30"};
  static JSONObject words;
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("widget-demo",Context.MODE_PRIVATE);}
  static JSONArray locale(Context c){
@@ -90,10 +93,18 @@ public final class AccWidget extends AppWidgetProvider {
   int agenda=p.getInt("agenda",0);
   boolean expanded=p.getBoolean("expanded."+id,false)&&agenda==0;
   v.setViewVisibility(R.id.calendarBlock,agenda==2?View.GONE:View.VISIBLE);
-  v.setTextViewText(R.id.calendar,expanded?t(l,9):t(l,8));v.setTextColor(R.id.calendar,muted);
+  // Demo entries belong only to the current local day; no future-day fallback.
+  Date today=new Date();
+  Calendar local=Calendar.getInstance();local.setTime(today);
+  int minute=local.get(Calendar.HOUR_OF_DAY)*60+local.get(Calendar.MINUTE);
+  int count=agenda==0?EVENT_MINUTES.length:1;
+  int next=0;while(next<count&&EVENT_MINUTES[next]<minute)next++;
+  int first=(expanded||next==count)?0:next;
+  v.setTextViewText(R.id.calendar,expanded||next==count?t(l,9):t(l,8));v.setTextColor(R.id.calendar,muted);
   Locale language=Locale.forLanguageTag(p.getString("lang","it"));
-  v.setTextViewText(R.id.eventDate,new SimpleDateFormat("EEE d MMM",language).format(new Date(1797588000000L)));v.setTextColor(R.id.eventDate,muted);
-  v.setTextViewText(R.id.topEvent,t(l,12));v.setTextColor(R.id.topEvent,ink);v.setTextColor(R.id.topTime,ink);
+  v.setTextViewText(R.id.eventDate,new SimpleDateFormat("EEE d MMM",language).format(today));v.setTextColor(R.id.eventDate,muted);
+  v.setTextViewText(R.id.topEvent,t(l,12+first));v.setTextViewText(R.id.topTime,EVENT_TIMES[first]);
+  v.setTextColor(R.id.topEvent,ink);v.setTextColor(R.id.topTime,ink);
   v.setViewVisibility(R.id.toggle,agenda==0?View.VISIBLE:View.GONE);
   v.setTextViewText(R.id.toggle,expanded?t(l,11):t(l,10)+" (4)");
   v.setTextColor(R.id.toggle,light?ink:accent);
