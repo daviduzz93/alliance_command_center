@@ -509,25 +509,43 @@ function previousFriday(friday){const d=new Date(friday+'T12:00:00Z');d.setUTCDa
 function algorithmInput(){return loaded.map(p=>{const extra=rotationStats.get(p.id)||{};return {...p,...extra,group:groups.get(p.id)?.group||'rotation',groupPreference:groups.get(p.id)?.group||null,prevExcluded:previousExclusions.has(p.id)}})}
 function loadAlgorithmSettings(){try{const raw=JSON.parse(localStorage.getItem('acc_ds_algorithm_'+getContext()?.allianceId)||'null');if(raw&&typeof raw==='object')algorithmSettings={mode:['balanced','competitive','rotation'].includes(raw.mode)?raw.mode:'balanced',honorExclusions:raw.honorExclusions!==false,alternateStrong:raw.alternateStrong!==false}}catch{}}
 function persistAlgorithmSettings(){try{localStorage.setItem('acc_ds_algorithm_'+getContext()?.allianceId,JSON.stringify(algorithmSettings))}catch{}}
+let rotationCycle=null;
 async function loadRotationHistory(allianceId,friday,token){
  const client=getClient();
- const [excluded,manual,live,corrections,registrations,plans,confirmed]=await Promise.all([
-  client.from('acc_ds_rotation_exclusions').select('event_friday,player_id').eq('alliance_id',allianceId).lt('event_friday',friday),
-  client.from('acc_ds_manual_history').select('id,event_friday,slot,final_roster').eq('alliance_id',allianceId).lt('event_friday',friday),
-  client.from('acc_ds_battle_records').select('id,event_friday,slot,final_roster').eq('alliance_id',allianceId).lt('event_friday',friday),
-  client.from('acc_ds_history_corrections').select('source,source_id,revision,final_roster').eq('alliance_id',allianceId),
-  client.from('acc_ds_registrations').select('event_friday,player_id,availability').eq('alliance_id',allianceId).lt('event_friday',friday),
-  client.from('acc_ds_battle_plans').select('event_friday,team,plan').eq('alliance_id',allianceId).lt('event_friday',friday),
-  client.from('acc_ds_confirmed_lineups').select('event_friday,team,lineup').eq('alliance_id',allianceId).lt('event_friday',friday)
+ rotationCycle=null;
+ // Fetch in stable order. Supabase can cap a response before the oldest DS.
+ async function pages(build,keys){
+  const data=[];
+  for(let offset=0;token===request;offset+=500){
+   let query=build();
+   for(const key of keys)query=query.order(key,{ascending:true});
+   const result=await query.range(offset,offset+499);
+   if(result.error)return result;
+   data.push(...result.data);
+   if(result.data.length<500)return {data};
+  }
+  return {data:[]};
+ }
+ const [manual,live,corrections,registrations,confirmed]=await Promise.all([
+  pages(()=>client.from('acc_ds_manual_history').select('id,event_friday,slot,final_roster').eq('alliance_id',allianceId).lt('event_friday',friday),['event_friday', 'id']),
+  pages(()=>client.from('acc_ds_battle_records').select('id,event_friday,slot,final_roster').eq('alliance_id',allianceId).lt('event_friday',friday),['event_friday', 'id']),
+  pages(()=>client.from('acc_ds_history_corrections').select('source,source_id,revision,final_roster').eq('alliance_id',allianceId),['source', 'source_id', 'revision']),
+  pages(()=>client.from('acc_ds_registrations').select('event_friday,player_id,availability').eq('alliance_id',allianceId).lt('event_friday',friday),['event_friday', 'player_id']),
+  pages(()=>client.from('acc_ds_confirmed_lineups').select('event_friday,team,lineup').eq('alliance_id',allianceId).lt('event_friday',friday),['event_friday', 'team']),
  ]);
  if(token!==request||getContext()?.allianceId!==allianceId)return;
  // On backend errors do not guess who played: make the missing history explicit.
- if(excluded.error||manual.error||live.error||corrections.error||registrations.error||plans.error){rotationStats=new Map();previousExclusions=new Set();rotationHistoryAvailable=false;return}
- const mergedPlans=root.ACCDSAutoHistory?.mergeLineups(plans.data||[],confirmed.error?[]:confirmed.data||[])||plans.data||[];
- const confirmedDates=new Set((confirmed.error?[]:confirmed.data||[]).map(r=>r.event_friday));
- const projected=root.ACCDSAutoHistory?.project({plans:mergedPlans.filter(r=>confirmedDates.has(r.event_friday)),registrations:registrations.data||[]});
- const recordedExclusions=[...(excluded.data||[]).filter(r=>!confirmedDates.has(r.event_friday)),...(projected?.derivedExclusions||[])];
- const history=root.ACCDSRotationHistory?.derive({live:live.data||[],manual:manual.data||[],corrections:corrections.data||[],exclusions:recordedExclusions,registrations:registrations.data||[],plans:mergedPlans,friday,players:allRoster});
+ if(confirmed.error||manual.error||live.error||corrections.error||registrations.error){
+  rotationStats=new Map();previousExclusions=new Set();rotationHistoryAvailable=false;return;
+ }
+ // Tactical plans and their derived exclusion snapshots can be provisional.
+ // Replay only confirmed lineups, finalized reports and their latest revisions.
+ const history=root.ACCDSRotationHistory.derive({
+  live:live.data,manual:manual.data,corrections:corrections.data,
+  registrations:registrations.data,plans:root.ACCDSAutoHistory.mergeLineups([],confirmed.data),
+  friday,players:allRoster
+ });
+ rotationCycle=history?.cycle;
  rotationStats=history?.stats||new Map();previousExclusions=new Set([...rotationStats].filter(([,v])=>(v.activeExclusions||0)>0).map(([id])=>id));rotationHistoryAvailable=Boolean(history?.verifiedBattles||history?.verifiedPlans);
 }
 
@@ -554,7 +572,13 @@ function renderAlgorithmCriteria(host){
  const summary=labLabelIcon(textNode('summary',''),'team',aw('title'));pane.append(summary);
  const content=document.createElement('div');content.className='ds-algorithm-content';content.append(textNode('p',aw('hint'),'muted small'));
  const mode=document.createElement('label');mode.append(textNode('span',aw('mode')));const select=document.createElement('select');for(const k of ['balanced','competitive','rotation'])select.add(new Option(aw(k),k));select.value=algorithmSettings.mode;select.onchange=()=>{algorithmSettings.mode=select.value;persistAlgorithmSettings()};mode.append(select);content.append(mode);
- const members=document.createElement('details');members.className='ds-algorithm-groups';members.append(textNode('summary',aw('groups')));const dynamicNote={it:'Obiettivo sui 30 convocati: Nucleo 3, Forti 8, Rotazione 19. Le priorità 3/4 possono richiedere scostamenti motivati. Le classificazioni salvate sono preferenze.',en:'Targets among 30 call-ups: Core 3, Strong 8, Rotation 19. Rotation 3/4 may require explained exceptions.',fr:'Objectifs pour 30 participants : Noyau 3, Forts 8, Rotation 19. Des exceptions motivées sont possibles pour respecter les 3/4.',es:'Objetivos de 30 convocados: Núcleo 3, Fuertes 8, Rotación 19. El objetivo 3/4 puede requerir excepciones justificadas.',de:'Ziel für 30 Berufungen: Kern 3, Starke 8, Rotation 19. Für die 3/4-Regel sind begründete Abweichungen möglich.'};members.append(textNode('p',dynamicNote[(getContext()?.lang||'it').slice(0,2)]||dynamicNote.it,'muted small'));
+ const members=document.createElement('details');members.className='ds-algorithm-groups';members.append(textNode('summary',aw('groups')));const dynamicNote={
+ it:'3 Nucleo titolari e 8 Forti sempre convocati. I 19 posti restanti ruotano su 4 DS. L’ultima esclusione resta prioritaria fino alla convocazione.',
+ en:'3 Core starters and 8 Strong players always selected. 19 places rotate over 4 DS. Missed calls retain priority until selection.',
+ fr:'3 titulaires du Noyau et 8 Forts toujours retenus. 19 places en rotation sur 4 DS. Priorité aux exclus jusqu’au rappel.',
+ es:'3 titulares del Núcleo y 8 Fuertes siempre convocados. 19 plazas rotan cada 4 DS. Prioridad hasta la próxima convocatoria.',
+ de:'3 Stammspieler im Kern und 8 Starke immer dabei. 19 Plätze rotieren über 4 DS. Ausgesetzte haben bis zur nächsten Berufung Vorrang.'
+ };members.append(textNode('p',dynamicNote[(getContext()?.lang||'it').slice(0,2)]||dynamicNote.it,'muted small'));
  const summaryCounts={core:0,strong:0,rotation:0,unrated:0};
  for(const p of loaded.filter(p=>p.availability===simpleSide||p.availability==='both'))summaryCounts[effectiveT1Group(p)]++;
  const totals=document.createElement('p');totals.className='muted small';totals.textContent=Object.entries(summaryCounts).map(([k,v])=>t1GroupName(k)+': '+v).join(' · ');members.append(totals);
@@ -707,7 +731,22 @@ async function confirmSimpleLineup(side){
  confirmingLineup=true;
  try{
   if(!await signupsPermitConfirmation(side,[...lineup.starters,...lineup.reserves])||!sameIdentity(identity))return;
-  if(!window.confirm(words[1].replace('{team}',side.toUpperCase()).replace('{date}',identity.week)))return;
+  const conflicts=[];
+  if(!postCloseManual()&&!manualRosterFallback){
+   const other=simplePicks[side==='a'?'b':'a'];
+   const pool=algorithmInput().filter(p=>!other?.has(p.id)&&[side,'both'].includes(p.availability));
+   const roles=new Map(picks);
+   for(const p of root.ACCLineupEngine.withDynamicGroups(pool)){
+    if((p.group==='core'&&roles.get(p.id)!=='starter')||
+      (p.group==='strong'&&!roles.has(p.id))||
+      (!roles.has(p.id)&&(p.activeExclusions||p.rotationKnownMisses))){
+     conflicts.push(p.game_name+' · '+t1GroupName(p.group));
+    }
+   }
+  }
+  const alertLabel={it:'Deroghe alla rotazione',en:'Rotation exceptions',de:'Rotationsausnahmen',fr:'Exceptions de rotation',es:'Excepciones de rotación'};
+  const prefix=conflicts.length?(alertLabel[lang]||alertLabel.en)+'\n'+conflicts.join('\n')+'\n\n':'';
+  if(!window.confirm(prefix+words[1].replace('{team}',side.toUpperCase()).replace('{date}',identity.week)))return;
   if(token!==request||!sameIdentity(identity)||identity.week!==getWeek())return;
   if(JSON.stringify([...(simplePicks[side]||new Map())])!==JSON.stringify(picks)){setSimpleStatus(confirmGuardWords()[5]);return;}
   const signup_snapshot=Object.fromEntries([...signupReviewed].filter(([,choice])=>['a','b','both'].includes(choice)));
@@ -731,6 +770,39 @@ async function confirmSimpleLineup(side){
  }catch(e){if(token===request&&sameIdentity(identity))setSimpleStatus(words[3]+': '+(e.message||''));}
  finally{confirmingLineup=false;if(token===request&&sameIdentity(identity)){simpleRender();if(simpleTab==='team'&&simpleSide===side&&confirmedConflict[side])$('ds-confirmation-conflict')?.focus();}}
 }
+function occupiedByOther(side){
+ const other=side==='a'?'b':'a';
+  return new Set([...(simplePicks[other]||new Map()).keys(),
+    ...(generated?.result?.events?.[other]?.starters||[]).map(p=>p.id),
+    ...(generated?.result?.events?.[other]?.reserves||[]).map(p=>p.id)]);
+}
+function renderRotationQueue(host,language){
+ const words=({
+  it:['Rotazioni','Ordine automatico prima delle modifiche manuali. I primi in elenco cedono il posto.','Recupero prioritario','Prima iscrizione verificabile','Turno di esclusione','Ultimo ruolo','Titolare','Riserva','Convocato','Convocazioni/iscrizioni nel ciclo'],
+  en:['Rotations','Automatic order before manual changes. First in line sit out.','Protected','First verified signup','Sits out','Last role','Starter','Reserve','Selected','Calls/signups in cycle'],
+  fr:['Rotations','Ordre avant modifications. Les premiers laissent leur place.','Prioritaire','Première inscription vérifiable','Tour de repos','Dernier rôle','Titulaire','Réserve','Retenu','Sélections/inscriptions du cycle'],
+  es:['Rotaciones','Orden antes de cambios. Los primeros ceden su plaza.','Prioridad','Primera inscripción verificable','Descansa','Último puesto','Titular','Reserva','Convocado','Convocatorias/inscripciones del ciclo'],
+  de:['Rotation','Vor manuellen Änderungen. Die ersten setzen aus.','Vorrang','Erste belegte Anmeldung','Setzt aus','Letzte Rolle','Start','Reserve','Nominiert','Berufungen/Anmeldungen im Zyklus']
+ })[language];
+ if(!words||!rotationCycle||manualRosterFallback||postCloseManual())return;
+ const result=root.ACCLineupEngine.makeSingleTeam(algorithmInput(),simpleSide,{...algorithmSettings,excludedIds:occupiedByOther(simpleSide)});
+ const details=document.createElement('details');
+ details.className='ds-algorithm-panel';
+ details.append(textNode('summary',words[0]+' · '+result.excluded.length+' / '+result.available));
+ details.append(textNode('p',words[1]+' '+words[9],'muted small'));
+ const players=result.queueOrder;
+ const list=document.createElement('ol');
+ for(const p of players){
+  const row=document.createElement('li');
+  const role=p.lastDsRole==='starter'?words[6]:p.lastDsRole==='reserve'?words[7]:'—';
+  const status=result.excluded.includes(p)?words[4]:p.activeExclusions?words[2]:p.firstSignup?words[3]:words[8];
+  const next=p.group==='core'?words[6]:p.group==='strong'?(result.starters.includes(p)?words[6]:words[7]):status;
+  row.append(textNode('strong',p.game_name+' · '+next),document.createElement('br'),
+   textNode('span',t1GroupName(p.group)+' · '+p.rotationParticipations+'/'+p.rotationOpportunities+' · '+words[5]+' '+role,'muted small'));
+  list.append(row);
+ }
+ details.append(list);host.append(details);
+}
 function simpleRenderTeam(host){
  labBack(host,'home');labHero(host,1,labText('team'),labText('pick'));renderConfirmationConflict(host,simpleSide);
 
@@ -739,17 +811,21 @@ function simpleRenderTeam(host){
  const counts={starter:0,reserve:0};for(const role of chosen.values())if(counts[role]!==undefined)counts[role]++;
  const stats=document.createElement('div');stats.className='ds-lab-stats';stats.append(labStat(labText('starters'),counts.starter,20),labStat(labText('reserves'),counts.reserve,10),labStat(lp('unassigned'),players.length-counts.starter-counts.reserve));host.append(stats);
  const refreshPowerEstimate=renderPowerEstimate(host,chosen);
+ if(rotationCycle)host.append(textNode('p','DS '+rotationCycle.position+'/4 · '+rotationCycle.start+' → '+new Date(Date.parse(rotationCycle.start)+21*86400000).toISOString().slice(0,10),'muted small'));
+ else host.append(textNode('p',aw('missingHistory'),'muted small'));
  renderAlgorithmCriteria(host);
  if(manualRosterFallback){host.append(textNode('p',({it:'Nessuna iscrizione registrata: scegli i partecipanti direttamente dall’elenco Membri. Non viene creata alcuna iscrizione.',en:'No registrations found: choose participants directly from Members. No registrations will be created.',fr:'Aucune inscription : choisissez les participants dans Membres.',es:'Sin inscripciones: elige participantes desde Miembros.',de:'Keine Anmeldungen: wähle Teilnehmer direkt aus Mitglieder.'})[(getContext()?.lang||'it').slice(0,2)],'muted small'));}
  const toolbar=document.createElement('div');toolbar.className='ds-lineups-controls';
  const teamLabel={it:'Suggerisci Team ',en:'Suggest Team ',fr:'Proposer Team ',es:'Sugerir Team ',de:'Team vorschlagen '};
  const language=(getContext()?.lang||'it').slice(0,2);
+ renderRotationQueue(host,language);
  const automatic=textNode('button',(teamLabel[language]||teamLabel.it)+simpleSide.toUpperCase());
  automatic.type='button';automatic.className='secondary';
  const inlineNote=textNode('p','','muted small ds-team-suggest-feedback');
  inlineNote.setAttribute('role','status');inlineNote.setAttribute('aria-live','polite');
  const tell=message=>{inlineNote.textContent=message||'';setSimpleStatus(message||'')};
  const suggestDisabledReason=()=>{
+  if(!rotationCycle)return aw("missingHistory");
   if(!simpleAllowed())return ({it:'Suggerimento non disponibile: controlla i permessi R4/R5, la data del DS e il caricamento delle iscrizioni.',en:'Suggestion unavailable: check permissions, DS date, and registrations.'})[language]||'Suggestion unavailable.';
   if(manualRosterFallback)return ({it:'Nessuna iscrizione DS caricata: la selezione resta manuale per non proporre giocatori non iscritti.',en:'No DS registrations available: manual selection required.'})[language]||'No registrations.';
   if(postCloseManual())return ({it:'Iscrizioni chiuse: puoi modificare manualmente titolari e riserve fino all’inizio della battaglia, ma non generare nuove proposte.',en:'Registrations closed: edit the lineup manually before the battle.'})[language]||'Registrations closed.';
@@ -758,11 +834,9 @@ function simpleRenderTeam(host){
  const disabledReason=suggestDisabledReason();automatic.disabled=false;
  if(disabledReason){inlineNote.textContent=disabledReason;automatic.title=disabledReason;}
  automatic.onclick=()=>{
-  const side=simpleSide,other=side==='a'?'b':'a';
+  const side=simpleSide;
   if(suggestDisabledReason()){tell(suggestDisabledReason());return}
-  const otherIds=new Set([...(simplePicks[other]||new Map()).keys(),
-    ...(generated?.result?.events?.[other]?.starters||[]).map(p=>p.id),
-    ...(generated?.result?.events?.[other]?.reserves||[]).map(p=>p.id)]);
+  const otherIds=occupiedByOther(side);
   const current=simplePicks[side]||new Map();
   const isFull=[...current.values()].filter(v=>v==='starter').length===20&&[...current.values()].filter(v=>v==='reserve').length===10;
   if(isFull){
@@ -792,6 +866,7 @@ function simpleRenderTeam(host){
   if(suggested.guaranteeErrors?.length || suggested.complete===false){
    const labels={core:'Nucleo',strong:'Forti',rotation:'Rotazione'};
    const details=(suggested.guaranteeErrors||[]).map(code=>{
+    if(code==='protected-manual-conflict')return 'Le scelte manuali impediscono di convocare tutti i Forti o di schierare il Nucleo titolare.';
     if(code.startsWith('three-of-four-conflict:'))return 'Il vincolo 3/4 entra in conflitto con le quote per '+code.split(':')[1]+' giocatori: non è possibile soddisfare tutte le regole con queste selezioni.';
     if(code.startsWith('manual-over-quota-'))return 'Le selezioni manuali eccedono i posti del gruppo '+(labels[code.split(':')[0].slice('manual-over-quota-'.length)]||code)+'.';
     if(code.startsWith('not-enough-'))return 'Non ci sono abbastanza iscritti nel gruppo '+(labels[code.split(':')[0].slice('not-enough-'.length)]||code)+'.';
@@ -804,6 +879,22 @@ function simpleRenderTeam(host){
   const warnings=[...(suggested.guaranteeErrors||[]),...(suggested.warnings||[])].join(', ');
   if(!suggested.starters?.length&&!suggested.reserves?.length){
    tell('Nessun giocatore disponibile per la proposta Team '+side.toUpperCase()+'. Controlla iscrizioni e assegnazioni all’altro Team.');return;
+  }
+  if(suggested.minimumShortfall||suggested.atRiskExcluded?.length){
+   const deficit=suggested.minimumShortfall||0;
+   const names=(suggested.atRiskExcluded||[]).map(p=>p.game_name||p.id).join(', ');
+   const copy=({
+    it:['Con gli stessi iscritti per 4 DS, convocazioni mancanti per il 3/4','Giocatori esclusi di nuovo','Applicare la proposta?'],
+    en:['With unchanged signups for 4 DS, calls short of 3/4','Excluded again','Apply proposal?'],
+    de:['Bei gleicher Anmeldung für 4 DS fehlende Einsätze für 3/4','Erneut ausgeschlossen','Vorschlag übernehmen?'],
+    fr:['Avec les mêmes inscrits sur 4 DS, convocations manquantes pour les 3/4','Exclus à nouveau','Appliquer la proposition ?'],
+    es:['Con las mismas inscripciones en 4 DS, convocatorias que faltan para 3/4','Excluidos de nuevo','¿Aplicar propuesta?']
+   })[language]||['3/4 deficit','Excluded again','Apply?'];
+   const projection=language==='it'
+    ?'Con gli stessi '+suggested.available+' iscritti per 4 DS, mancano '+deficit+' convocazioni per garantire il 3/4 a tutti.'
+    :copy[0]+' '+deficit;
+   const notice=[deficit&&projection,names&&copy[1]+' '+names,copy[2]].filter(Boolean).join('\n');
+   if(!window.confirm(notice))return;
   }
   const next=recalculateAll?new Map():new Map(current);
   const targetStarters=recalculateAll?suggested.starters:suggested.addedStarters;
@@ -821,7 +912,8 @@ function simpleRenderTeam(host){
   const selectedCounts={starter:0,reserve:0};for(const role of next.values())if(role in selectedCounts)selectedCounts[role]++;
   let message='Proposta Team '+side.toUpperCase()+' applicata: '+selectedCounts.starter+'/20 titolari, '+selectedCounts.reserve+'/10 riserve. Controlla e salva la formazione.';
   const comp=suggested.groupComposition;if(comp)message+=' Gruppi Nucleo '+comp.core+'/3 · Forti '+comp.strong+'/8 · Rotazione '+comp.rotation+'/19.';
-  if(suggested.atRiskExcluded?.length)message+=' Giocatori sotto obiettivo 3/4 ancora fuori: '+suggested.atRiskExcluded.map(p=>p.game_name||p.name||p.id).join(', ')+'.';
+  if(suggested.excluded?.length&&language==='it')message+=' Fuori per turno di rotazione: '+suggested.excluded.map(p=>p.game_name||p.id).join(', ')+'.';
+  if(suggested.atRiskExcluded?.length)message+=' Esclusioni ripetute: '+suggested.atRiskExcluded.map(p=>p.game_name||p.name||p.id).join(', ')+'.';
   if(warnings)message+=' Vincoli in conflitto, verifica prima del salvataggio: '+warnings+'.';
   if(status)status.textContent=message;setSimpleStatus(message);
  };
@@ -1151,7 +1243,7 @@ function generateTactical(){if(!officer(getContext())||!generated?.result?.compl
 
 const tr=k=>(translations[getContext()?.lang]||translations.it)[k]||translations.it[k]||k;
 function msg(s='',error=false){const el=$('ds-lineups-msg');if(el){el.textContent=s;el.classList.toggle('error',error)}}
-function clear(){resetLocalDraftState();renderLocalDraftNotice();confirmedRevision={a:null,b:null};confirmedConflict={a:null,b:null};signupSeq++;signupReviewed=null;signupPending=null;signupFailed=false;renderSignupNotice();archiveSelected=null;archiveLoadedFor='';battleArchive=[];battleRevisions={a:0,b:0};battleRevisionIdentity='';simplePicks={a:new Map(),b:new Map()};simpleInitialized.clear();simpleTab="home";simpleFinalEnabled={a:false,b:false};simpleConfirmed={a:false,b:false};resetTactical();tacticalPreferences.clear();loaded=[];allRoster=[];loadedAllianceId='';groups.clear();savedGroups.clear();rotationStats.clear();previousExclusions.clear();rotationHistoryAvailable=false;manualRosterFallback=false;week='';schedule=null;locked=false;persistAvailable=false;savedDraft=null;generated=null;const persist=$('ds-lineups-persist');if(persist)persist.textContent='';setSaveButtons();$('ds-lineups-output')?.replaceChildren();$('ds-manual-editor')?.classList.add('hidden');$('ds-lineups-classifications')?.replaceChildren();$('ds-lineups-editor')?.classList.add('hidden');if($('ds-lineups-generate'))$('ds-lineups-generate').disabled=true;if($('ds-lineups-week'))$('ds-lineups-week').textContent=''}
+function clear(){rotationCycle=null;resetLocalDraftState();renderLocalDraftNotice();confirmedRevision={a:null,b:null};confirmedConflict={a:null,b:null};signupSeq++;signupReviewed=null;signupPending=null;signupFailed=false;renderSignupNotice();archiveSelected=null;archiveLoadedFor='';battleArchive=[];battleRevisions={a:0,b:0};battleRevisionIdentity='';simplePicks={a:new Map(),b:new Map()};simpleInitialized.clear();simpleTab="home";simpleFinalEnabled={a:false,b:false};simpleConfirmed={a:false,b:false};resetTactical();tacticalPreferences.clear();loaded=[];allRoster=[];loadedAllianceId='';groups.clear();savedGroups.clear();rotationStats.clear();previousExclusions.clear();rotationHistoryAvailable=false;manualRosterFallback=false;week='';schedule=null;locked=false;persistAvailable=false;savedDraft=null;generated=null;const persist=$('ds-lineups-persist');if(persist)persist.textContent='';setSaveButtons();$('ds-lineups-output')?.replaceChildren();$('ds-manual-editor')?.classList.add('hidden');$('ds-lineups-classifications')?.replaceChildren();$('ds-lineups-editor')?.classList.add('hidden');if($('ds-lineups-generate'))$('ds-lineups-generate').disabled=true;if($('ds-lineups-week'))$('ds-lineups-week').textContent=''}
 function setSaveButtons(){const a=$('ds-lineups-save-groups'),b=$('ds-lineups-save-draft');if(a)a.disabled=busy||!persistAvailable||!loaded.length||!officer(getContext());if(b)b.disabled=busy||!persistAvailable||!generated||!officer(getContext())||locked;}
 function persistenceMessage(text){const el=$('ds-lineups-persist');if(el)el.textContent=text;}
 function missingSchema(e){return ['42P01','PGRST205','PGRST116'].includes(e?.code)||/relation .*does not exist|could not find the table/i.test(e?.message||'')}
@@ -1290,7 +1382,7 @@ function applyManualEditor(){
  for(const side of ['a','b']){const block=document.createElement('section');block.className='ds-lineups-team';block.append(textNode('h4',manualText('team')+' '+side.toUpperCase()));for(const kind of ['starters','reserves'])block.append(textNode('p',tr(kind)+': '+events[side][kind].map(p=>p.game_name||p.id).join(', ')));output.append(block)}
  renderFinalActions();simpleRender();status.textContent=manualText('editable');
 }
-function generate(){const ctx=getContext();if(!officer(ctx)||!schedule||!loaded.length)return;
+function generate(){if(!rotationCycle){msg(aw('missingHistory'),true);return}const ctx=getContext();if(!officer(ctx)||!schedule||!loaded.length)return;
  if(week!==getWeek()){clear();msg(tr('refresh'),true);return;}
  const n=Number($('ds-lineups-starters').value),r=Number($('ds-lineups-reserves').value);
  if(!Number.isInteger(n)||!Number.isInteger(r)||n<1||r<0||n+r>30){msg(tr('badCounts'),true);return}

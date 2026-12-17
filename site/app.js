@@ -739,11 +739,11 @@ async function refreshAccountEmail(){
 }
 // Keep the planner and its heavy helpers off the login and member routes.
 const lineupAssets = [
-  ["ds-lineups-engine.js?v=ds-rules-integrated-20261125-c", "ACCLineupEngine", "makeSingleTeam"],
-  ["ds-rotation-history.js?v=ds-rules-integrated-20261125-c", "ACCDSRotationHistory", "derive"],
+  ["ds-lineups-engine.js?v=ds-queue-v2", "ACCLineupEngine", "makeSingleTeam"],
+  ["ds-rotation-history.js?v=ds-queue-v2", "ACCDSRotationHistory", "derive"],
   ["ds-plan-image.js", "ACCBattlePlanImage", "draw"],
   ["ds-chat-presets.js", "ACCDSChatPresets", "open"],
-  ["ds-lineups.js?v=ds-strategies-20261216", "ACCLineups", "init"]
+  ["ds-lineups.js?v=ds-queue-v2", "ACCLineups", "init"]
 ];
 const lineupAssetRequests=new Map();
 let lineupReady=false,lineupOpenToken=0;

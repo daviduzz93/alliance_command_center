@@ -136,8 +136,16 @@ function mountHistoryEditor(row,record,players,ctx,token){
  };
  void attach();
 }
-function render(records,players,documentedExclusions=[],pendingLinks=[],token=requested){const box=$('ds-history-stats-content');if(!box)return;box.replaceChildren();const lang=document.documentElement.lang?.slice(0,2)||'it',w=words[lang]||words.it,ex=extra[lang]||extra.it;const section=(title)=>{const s=document.createElement('section');s.className='ds-history-section';s.append(el('h3',title));box.append(s);return s};const fridays=root.ACCDSHistoryStats.lastFourFridays?.()||[...new Set(records.map(r=>r.event_friday))].sort().reverse().slice(0,4);const stats=root.ACCDSHistoryStats.calculate(records,players,fridays,documentedExclusions);const battleRows=[],playerPoints=new Map();
- root.ACCDSExclusionsView?.render(box,records,documentedExclusions,players,lang,pendingLinks);const history=section(w[0]);history.append(el('p',lang==='it'?'Le formazioni salvate compaiono automaticamente qui, insieme alle esclusioni registrate e ai punteggi importati. Devi indicare l’esito soltanto se non è già presente.':lang==='en'?'Saved lineups appear automatically, together with documented exclusions and imported scores. Only add the outcome if missing.':ex[0],'muted small'));for(const r of records){const row=document.createElement('div');row.className='ds-history-entry';row.dataset.week=r.event_friday;row.append(el('strong',r.event_friday+' · Desert Team '+r.slot),el('span',r.outcome==='victory'?(singularOutcome[lang]||singularOutcome.it)[0]:r.outcome==='defeat'?(singularOutcome[lang]||singularOutcome.it)[1]:w[16],'muted small'));history.append(row);battleRows.push({row,record:r,setScoreCount:renderBattleCompleteness(row,r,lang)});renderParticipants(row,r,players,lang);mountHistoryEditor(row,r,players,activeContext,token);if(r.auto_plan&&!['victory','defeat'].includes(r.outcome)&&['R4','R5'].includes(activeContext?.rank)){const outcomeWrap=el('div','','acc-ds-auto-outcome');const caption=el('span',lang==='it'?'Esito non ancora salvato:':lang==='fr'?'Résultat non enregistré :':'Result not recorded:','muted small');outcomeWrap.append(caption);for(const [value,label] of [['victory',(singularOutcome[lang]||singularOutcome.it)[0]],['defeat',(singularOutcome[lang]||singularOutcome.it)[1]]]){const button=el('button',label,'acc-action acc-action--secondary');button.type='button';button.onclick=async()=>{if(!confirm((lang==='it'?'Confermare ':'Confirm ')+label+' · '+r.event_friday+' · Team '+r.slot+'?'))return;button.disabled=true;const {error}=await activeContext.client.rpc('acc_ds_insert_manual_history',{p_alliance_id:activeContext.allianceId,p_event_friday:r.event_friday,p_slot:r.slot,p_outcome:value,p_roster:{schema_version:1,starters:r.final_roster.starters,reserves:r.final_roster.reserves,eligible:r.final_roster.eligible,eligibility_complete:true}});if(error){alert('Esito non salvato: '+error.message);button.disabled=false;return}await open()};outcomeWrap.append(button)}row.append(outcomeWrap)}}const overall=section(w[1]);const summary=document.createElement('div');summary.className='ds-history-summary';for(const [i,v] of [[3,stats.battles],[4,stats.won],[5,stats.lost],[6,stats.winRate===null?'—':stats.winRate+'%']]){const card=document.createElement('div');card.append(el('strong',String(v)),el('small',w[i]));summary.append(card)}overall.append(summary);const p=section(w[2]);if(stats.players.some(x=>x.unknown))p.append(el('p',w[12],'muted small'));if(players.length){const list=document.createElement('div');list.className='ds-history-players';for(const player of stats.players){const row=document.createElement('div');row.className='ds-history-entry';row.dataset.player=(player.name||'').toLocaleLowerCase();row.append(el('strong',player.name+(player.archived?' · '+ex[10]:'')),el('span',`${w[8]}: ${player.unknown?'—':player.starter} · ${w[9]}: ${player.unknown?'—':player.reserve} · ${w[10]}: ${player.unknown||player.unknownExclusions?'—':player.excluded} · 3/4: ${player.meetsThreeOfFour===null?'—':player.lastFour+'/4 '+(player.meetsThreeOfFour?'✓':'✕')}`,'muted small'));const points=el('span','');row.lastElementChild.append(points);playerPoints.set(player.id,points);list.append(row)}p.append(list)}
+function render(records,players,documentedExclusions=[],pendingLinks=[],token=requested,anchor=null,official=null){const box=$('ds-history-stats-content');if(!box)return;box.replaceChildren();const lang=document.documentElement.lang?.slice(0,2)||'it',w=words[lang]||words.it,ex=extra[lang]||extra.it;const section=(title)=>{const s=document.createElement('section');s.className='ds-history-section';s.append(el('h3',title));box.append(s);return s};const stats=root.ACCDSHistoryStats.calculate(official?.records||records,players,[],official?.exclusions||documentedExclusions,anchor);const battleRows=[],playerPoints=new Map();
+ root.ACCDSExclusionsView?.render(box,official?.records||records,official?.exclusions||documentedExclusions,players,lang,pendingLinks);const history=section(w[0]);history.append(el('p',lang==='it'?'Le formazioni salvate compaiono automaticamente qui, insieme alle esclusioni registrate e ai punteggi importati. Devi indicare l’esito soltanto se non è già presente.':lang==='en'?'Saved lineups appear automatically, together with documented exclusions and imported scores. Only add the outcome if missing.':ex[0],'muted small'));for(const r of records){const row=document.createElement('div');row.className='ds-history-entry';row.dataset.week=r.event_friday;row.append(el('strong',r.event_friday+' · Desert Team '+r.slot),el('span',r.outcome==='victory'?(singularOutcome[lang]||singularOutcome.it)[0]:r.outcome==='defeat'?(singularOutcome[lang]||singularOutcome.it)[1]:w[16],'muted small'));history.append(row);battleRows.push({row,record:r,setScoreCount:renderBattleCompleteness(row,r,lang)});renderParticipants(row,r,players,lang);mountHistoryEditor(row,r,players,activeContext,token);if(r.auto_plan&&!['victory','defeat'].includes(r.outcome)&&['R4','R5'].includes(activeContext?.rank)){const outcomeWrap=el('div','','acc-ds-auto-outcome');const caption=el('span',lang==='it'?'Esito non ancora salvato:':lang==='fr'?'Résultat non enregistré :':'Result not recorded:','muted small');outcomeWrap.append(caption);for(const [value,label] of [['victory',(singularOutcome[lang]||singularOutcome.it)[0]],['defeat',(singularOutcome[lang]||singularOutcome.it)[1]]]){const button=el('button',label,'acc-action acc-action--secondary');button.type='button';button.onclick=async()=>{if(!confirm((lang==='it'?'Confermare ':'Confirm ')+label+' · '+r.event_friday+' · Team '+r.slot+'?'))return;button.disabled=true;const {error}=await activeContext.client.rpc('acc_ds_insert_manual_history',{p_alliance_id:activeContext.allianceId,p_event_friday:r.event_friday,p_slot:r.slot,p_outcome:value,p_roster:{schema_version:1,starters:r.final_roster.starters,reserves:r.final_roster.reserves,eligible:r.final_roster.eligible,eligibility_complete:true}});if(error){alert('Esito non salvato: '+error.message);button.disabled=false;return}await open()};outcomeWrap.append(button)}row.append(outcomeWrap)}}const overall=section(w[1]);const summary=document.createElement('div');summary.className='ds-history-summary';for(const [i,v] of [[3,stats.battles],[4,stats.won],[5,stats.lost],[6,stats.winRate===null?'—':stats.winRate+'%']]){const card=document.createElement('div');card.append(el('strong',String(v)),el('small',w[i]));summary.append(card)}overall.append(summary);const p=section(w[2]);if(stats.players.some(x=>x.unknown))p.append(el('p',w[12],'muted small'));if(players.length){const list=document.createElement('div');list.className='ds-history-players';for(const player of stats.players){const row=document.createElement('div');row.className='ds-history-entry';row.dataset.player=(player.name||'').toLocaleLowerCase();row.append(el('strong',player.name+(player.archived?' · '+ex[10]:'')),el('span',`${w[8]}: ${player.unknown?'—':player.starter} · ${w[9]}: ${player.unknown?'—':player.reserve} · ${w[10]}: ${player.unknown||player.unknownExclusions?'—':player.excluded} · DS ${stats.cycle.start} · ${player.opportunities?player.lastFour+'/'+player.opportunities:'—'}${player.meetsThreeOfFour===null?'':player.meetsThreeOfFour?' ✓':' ✕'}`,'muted small'));const points=el('span','');row.lastElementChild.append(points);playerPoints.set(player.id,points);list.append(row)}p.append(list)}
+ if(official&&official.records.length<records.length){
+  const copy={it:'I piani tattici senza conferma restano visibili. Solo formazioni confermate e resoconti definitivi contano per le rotazioni.',
+   en:'Only confirmed lineups and final reports count toward rotations.',
+   fr:'Seules les équipes confirmées et les rapports définitifs comptent pour les rotations.',
+   es:'Solo cuentan las formaciones confirmadas y los informes finales.',
+   de:'Für die Rotation zählen nur bestätigte Aufstellungen und Abschlussberichte.'};
+  history.prepend(el('p',copy[lang]||copy.en,'muted small'));
+ }
  const groups=enhanceHistory(box,history,overall,p,records,lang);
  const status=el('p','','muted small');status.setAttribute('role','status');
  history.insertBefore(status,history.querySelector('.acc-history-toolbar'));
@@ -278,7 +286,9 @@ async function open(){
  ]);
  // Start both phases together, but don't wait for score tables to paint lineups.
  const scoreRequest=loadScores();
- const [b,p,m,c,e,plans,registrations,pendingLinks,confirmed]=await Promise.all([
+ const [anchors,b,p,m,c,e,plans,registrations,pendingLinks,confirmed]=await Promise.all([
+  Promise.all(['acc_ds_battle_records','acc_ds_manual_history','acc_ds_confirmed_lineups']
+   .map(table=>read(ctx.client.from(table).select('event_friday').eq('alliance_id',ctx.allianceId).order('event_friday').limit(1)))),
   read(ctx.client.from('acc_ds_battle_records').select('id,event_friday,slot,outcome,initial_plan,final_roster').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(100)),
   read(ctx.client.from('alliance_members').select('id,game_name,archived_at,acc_user_id').eq('alliance_id',ctx.allianceId).order('game_name')),
   read(ctx.client.from('acc_ds_manual_history').select('id,event_friday,slot,outcome,final_roster,created_at').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(100)),
@@ -292,14 +302,54 @@ async function open(){
  if(!alive())return;
  if(plans.error){box.replaceChildren(el('p',labels[3],'muted small'));return;}
  if(p.error){box.replaceChildren(el('p',w[14],'muted small'));return;}
- const partial=[b,m,c,e,plans,registrations,pendingLinks,confirmed].some(result=>result.error);
+ const partial=[...anchors,b,m,c,e,plans,registrations,pendingLinks,confirmed].some(result=>result.error);
  const linked=(pendingLinks.error?[]:pendingLinks.data||[]).flatMap(l=>{
   const duplicate=(p.data||[]).find(member=>member.acc_user_id===l.requester_id&&member.id!==l.roster_id);
   return duplicate?[{roster_id:l.roster_id,duplicate_id:duplicate.id,status:l.status}]:[];
  });
- const auto=root.ACCDSAutoHistory.project({pendingLinks:linked,records:[...(b.data||[]),...(m.data||[]).map(x=>({...x,manual:true}))],plans:root.ACCDSAutoHistory.mergeLineups(plans.data||[],confirmed.error?[]:confirmed.data||[]),registrations:registrations.data||[],exclusions:e.data||[]});const merged=auto.records;const corrections=new Map((c.data||[]).map(x=>[x.source+':'+x.source_id,x]));for(const r of merged){const fix=corrections.get((r.manual?'manual':'live')+':'+r.id);if(fix){r.outcome=fix.outcome;r.final_roster=fix.final_roster;r.correction_revision=fix.revision;r.corrected=true}}
+ const corrections=new Map();
+ for(const fix of c.data||[]){
+  const key=fix.source+':'+fix.source_id;
+  if(!corrections.has(key)||fix.revision>corrections.get(key).revision)corrections.set(key,fix);
+ }
+ const records=[...(m.data||[]).map(x=>({...x,manual:true})),...(b.data||[])].map(r=>{
+  const fix=corrections.get((r.manual?'manual':'live')+':'+r.id);
+  return fix?{...r,outcome:fix.outcome,final_roster:fix.final_roster,correction_revision:fix.revision,corrected:true}:r;
+ });
+ const auto=root.ACCDSAutoHistory.project({pendingLinks:linked,records,
+  plans:root.ACCDSAutoHistory.mergeLineups(plans.data||[],confirmed.error?[]:confirmed.data||[]),
+  registrations:registrations.data||[],exclusions:e.data||[]});
+ const merged=auto.records;
+ const anchor=anchors.flatMap(x=>x.data||[]).map(x=>x.event_friday).sort()[0];
  const players=(p.data||[]).map(player=>({...player,archived:!!player.archived_at}));
- const view=render(merged,players,auto.exclusions,linked,token);
+ // Keep tactical previews visible in the archive, outside rotation statistics.
+ const finalPlans=root.ACCDSAutoHistory.mergeLineups([],confirmed.error?[]:confirmed.data||[]);
+ const official=root.ACCDSAutoHistory.project({pendingLinks:linked,records,
+  plans:finalPlans,registrations:registrations.data||[]});
+ // Match the generator's evidence rule even with a single finalized side.
+ const verified=new Map(),assigned=new Set(),alias=new Map(linked.map(x=>[x.duplicate_id,x.roster_id]));
+ const identity=(date,id)=>date+'|'+(alias.get(id)||id);
+ for(const r of official.records){
+  const roster=r.final_roster;
+  if(!Array.isArray(roster?.starters)||!Array.isArray(roster?.reserves))continue;
+  const sides=verified.get(r.event_friday)||new Set();
+  sides.add(r.slot.toLowerCase());verified.set(r.event_friday,sides);
+  for(const id of root.ACCDSAutoHistory.ids([...roster.starters,...roster.reserves]))assigned.add(identity(r.event_friday,id));
+ }
+ const excluded=new Map();
+ function recordMiss(date,id){
+  const key=identity(date,id);
+  if(id&&!assigned.has(key))excluded.set(key,{event_friday:date,player_id:alias.get(id)||id,derived:true});
+ }
+ for(const r of official.records)if(r.final_roster?.eligibility_complete===true){
+  for(const id of root.ACCDSAutoHistory.ids(r.final_roster.eligible))recordMiss(r.event_friday,id);
+ }
+ for(const r of registrations.data||[]){
+  const sides=verified.get(r.event_friday);
+  if(sides&&(sides.has(r.availability)||r.availability==='both'&&sides.size===2))recordMiss(r.event_friday,r.player_id);
+ }
+ official.exclusions=[...excluded.values()];
+ const view=render(merged,players,auto.exclusions,linked,token,anchor,official);
  if(!view||!alive())return;
  if(partial){const warning=el('p',labels[3],'muted small');warning.setAttribute('role','status');box.prepend(warning);}
  const updateScores=async job=>{

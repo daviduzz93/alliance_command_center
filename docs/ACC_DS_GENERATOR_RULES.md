@@ -1,3 +1,32 @@
+# Regole di rotazione Desert Storm
+
+## Ciclo dell’alleanza
+
+Il primo venerdì dello storico avvia il primo ciclo. In assenza di storico la prima formazione fa da riferimento. Ogni ciclo comprende quattro venerdì consecutivi di calendario. A e B condividono la stessa data. Il calcolo usa lo storico disponibile, quindi importare un venerdì precedente può riallineare i cicli.
+
+Un titolare e una riserva valgono una convocazione ciascuno, anche senza punteggio. Una settimana senza iscrizione non pesa. Se manca la formazione necessaria per verificare un’esclusione, la partecipazione rimane sconosciuta. Al reset si azzerano i conteggi del ciclo. L’ultima esclusione documentata resta prioritaria fino alla successiva convocazione. L’ultimo ruolo resta disponibile per l’alternanza.
+
+## Proposta per 20 titolari e 10 riserve
+
+1. Rispettare disponibilità e selezioni manuali. Segnalare i conflitti e impedire doppie assegnazioni fra squadre.
+2. Determinare i gruppi per squadra prima delle esclusioni. I tre del Nucleo sono titolari e gli otto Forti sono sempre convocati.
+3. Per i Forti preferire quattro titolari e quattro riserve. Alternare i ruoli secondo l’ultima convocazione verificata. A parità di alternanza, minimizzare lo scarto fra le somme T1 note dei due gruppi di Forti.
+4. Per i 19 posti in Rotazione dare precedenza alle esclusioni in attesa di recupero, poi al numero di esclusioni del ciclo, quindi ai nuovi iscritti e alla coda continua. La T1 assente non blocca la partecipazione.
+5. Con iscritti costanti, in quattro venerdì sono disponibili 76 convocazioni in Rotazione. Il 3/4 per tutti è possibile fino a 36 iscritti. Per 37, 38, 39 e 40 iscritti mancano rispettivamente 2, 5, 8 e 11 convocazioni. Avvisare prima di applicare la proposta e segnalare eventuali esclusioni ripetute.
+6. Gli R4/R5 possono effettuare deroghe manuali. Il generatore conserva i blocchi e segnala eventuali incompatibilità.
+
+## Coda continua condivisa
+
+Il Laboratorio ricostruisce la coda dai venerdì precedenti. Contano le formazioni confermate e i resoconti definitivi con la rettifica più recente. Una proposta, un piano tattico e un elenco di esclusioni derivato da un piano provvisorio non fanno avanzare la coda. La priorità della prima iscrizione vale finché manca una prima opportunità verificabile.
+
+Il primo turno usa l’ordine degli identificativi stabili dei giocatori. A ogni venerdì i nuovi iscritti entrano in fondo e chi è escluso si sposta in fondo mantenendo l’ordine relativo. Gli assenti e i giocatori momentaneamente promossi mantengono il proprio posto relativo. La coda sopravvive al cambio di ciclo. Si applica all’alleanza prima del filtro per squadra.
+
+In Laboratorio, aprire **Rotazioni** nel Team A o B per consultare la proposta automatica prima delle deroghe manuali. Un’eventuale rettifica di uno storico precedente viene considerata al caricamento successivo. La coda è calcolata sui dati condivisi disponibili al caricamento. Non richiede una nuova tabella.
+
+## Regole precedenti archiviate
+
+Le note seguenti documentano la logica precedente. In caso di conflitto prevalgono le regole sopra.
+
 # ACC · Regole vincolanti del generatore Desert Storm
 
 Fonte: decisioni confermate per LADG / ACC DEMO al 25 novembre 2026.

@@ -19,9 +19,13 @@ for(const date of dates){
             {event_friday:date,team:'b',plan:{starters:r.starters.map(x=>({id:x.id})),reserves:r.reserves.map(x=>({id:x.id}))}});
 }
 const repeats=[...missed].filter(([,n])=>n>1);
-assert.equal(repeats.length,0,'When 120 places are available across 4 weeks, 38 regular registrants should each have at least 3 call-ups; repeat exclusions: '+JSON.stringify(repeats));
-console.log('PASS 38 regularly registered players, four weeks, no repeat exclusions, all >=3/4');
-// Reserve counts as participation, including when same person never entered the battle scoreboard.
+assert.equal(repeats.length,5,'27 rotating applicants need 81 calls but only 76 are available');
+assert(repeats.every(([,n])=>n===2));
 const h=hist.derive({plans,registrations:regs,players,friday:'2026-12-04'});
-for(const id of names){assert.equal(h.stats.get(id).rotationOpportunities,3,'last 3 registered DS before next one');assert(h.stats.get(id).rotationParticipations>=2);}
-console.log('PASS last-three-registration window and reserve participation');
+assert.equal(h.cycle.position,1);
+for(const id of names){
+ const stats=h.stats.get(id);
+ assert.equal(stats.rotationOpportunities,0);
+ assert.equal(stats.rotationParticipations,0);
+ assert.equal(stats.activeExclusions,Number(![...plans.at(-1).plan.starters,...plans.at(-1).plan.reserves].some(p=>p.id===id)));
+}
