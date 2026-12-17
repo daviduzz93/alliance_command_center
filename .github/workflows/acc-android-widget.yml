@@ -1,0 +1,22 @@
+name: ACC Widget Android TEST - APK
+on:
+  push:
+    branches: ['test/android-widget']
+    paths: ['android-widget/**', '.github/workflows/acc-android-widget.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Compile and verify TEST APK
+        run: bash android-widget/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ACC-Widget-Android-TEST
+          path: android-widget/dist/ACC-Widget-Android-TEST.apk
+          if-no-files-found: error
+          retention-days: 7
