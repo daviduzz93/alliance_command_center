@@ -30,6 +30,10 @@ public final class AccWidget extends AppWidgetProvider {
  static final int[] EVENT_MINUTES={690,840,960,1110};
  static final String[] EVENT_TIMES={"11:30","14:00","16:00","18:30"};
  static JSONObject words;
+ static final String[] PLAYERS={"Nova","Orione","Vega"};
+ static final String[] SERVERS={"#2010","#2010","#2042"};
+ static String alliance(JSONArray l,int p){return p==2?t(l,2).replace("Aurora","Orion"):t(l,2);}
+ static int profile(SharedPreferences p,int widgetId){return Math.max(0,Math.min(PLAYERS.length-1,p.getInt("profile."+widgetId,p.getInt("profile.default",0))));}
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("widget-demo",Context.MODE_PRIVATE);}
  static JSONArray locale(Context c){
   if(words==null){
@@ -74,7 +78,10 @@ public final class AccWidget extends AppWidgetProvider {
   int ink=light?0xFF20242B:0xFFF4F4F4,muted=light?0xFF525C68:0xFFBCBCBC,accent=ACCENTS[theme];
   v.setInt(R.id.panel,"setBackgroundResource",light?R.drawable.panel_light:R.drawable.panel);
   v.setTextColor(R.id.heading,0xFF181310);v.setInt(R.id.heading,"setBackgroundResource",PILLS[theme]);
-  v.setTextViewText(R.id.alliance,t(l,2));v.setTextColor(R.id.alliance,ink);v.setTextColor(R.id.demo,muted);
+  int profile=profile(p,id);
+  v.setTextViewText(R.id.alliance,alliance(l,profile));v.setTextColor(R.id.alliance,ink);v.setTextColor(R.id.demo,muted);
+  v.setTextViewText(R.id.player,PLAYERS[profile]+" · "+SERVERS[profile]);v.setTextColor(R.id.player,muted);
+  v.setContentDescription(R.id.identity,alliance(l,profile)+", "+PLAYERS[profile]+", "+SERVERS[profile]);
   v.setImageViewResource(R.id.calendarLine,light?R.drawable.line_light:R.drawable.line_dark);
   v.setImageViewResource(R.id.dsLine,light?R.drawable.line_light:R.drawable.line_dark);
   v.setTextViewText(R.id.race,t(l,3));v.setTextColor(R.id.race,muted);
@@ -84,7 +91,7 @@ public final class AccWidget extends AppWidgetProvider {
   long rem=remaining(c);v.setChronometer(R.id.timer,SystemClock.elapsedRealtime()+rem,null,true);
   v.setChronometerCountDown(R.id.timer,true);v.setTextColor(R.id.timer,0xFF151515);
   int color=timerColor(rem);v.setInt(R.id.timer,"setBackgroundResource",color==0xFFFF4D58?R.drawable.pill_red:color==0xFFFFAD32?R.drawable.pill_amber:R.drawable.pill_green);
-  int s=p.getInt("ds",0);
+  int s=p.getInt("ds."+id,p.getInt("ds",new int[]{0,3,4}[profile]));
   String ds=s==0?t(l,16):s==1?t(l,17):s==3?"Team A · "+t(l,18)+" · 12:00":s==4?"Team B · "+t(l,19)+" · 21:00":"";
   v.setViewVisibility(R.id.dsBlock,ds.isEmpty()?View.GONE:View.VISIBLE);
   v.setViewVisibility(R.id.cta,s==0?View.VISIBLE:View.GONE);v.setViewVisibility(R.id.ds,s==0?View.GONE:View.VISIBLE);
@@ -111,13 +118,19 @@ public final class AccWidget extends AppWidgetProvider {
   v.setViewVisibility(R.id.day,expanded?View.VISIBLE:View.GONE);
   v.setTextViewText(R.id.day,"14:00  ·  "+t(l,13)+"\n16:00  ·  "+t(l,14)+"\n18:30  ·  "+t(l,15));v.setTextColor(R.id.day,ink);
   v.setOnClickPendingIntent(R.id.toggle,broadcast(c,TOGGLE,id));
-  PendingIntent setup=PendingIntent.getActivity(c,1,new Intent(c,Setup.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-  v.setOnClickPendingIntent(R.id.heading,setup);
+  Intent settings=new Intent(c,Setup.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);
+  PendingIntent setup=PendingIntent.getActivity(c,id,settings,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+  v.setOnClickPendingIntent(R.id.identity,setup);
   v.setOnClickPendingIntent(R.id.ds,setup);v.setOnClickPendingIntent(R.id.cta,setup);
   m.updateAppWidget(id,v);
  }
  @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){all(c);}
  @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle options){draw(c,m,id);}
+ @Override public void onDeleted(Context c,int[] ids){
+  SharedPreferences.Editor e=prefs(c).edit();
+  for(int id:ids)e.remove("expanded."+id).remove("profile."+id).remove("ds."+id);
+  e.apply();super.onDeleted(c,ids);
+ }
  @Override public void onDisabled(Context c){((AlarmManager)c.getSystemService(Context.ALARM_SERVICE)).cancel(broadcast(c,TICK,0));}
  @Override public void onReceive(Context c,Intent i){
   if(TICK.equals(i.getAction())){all(c);return;}

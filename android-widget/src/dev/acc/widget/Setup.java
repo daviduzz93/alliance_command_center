@@ -19,7 +19,8 @@ public final class Setup extends Activity {
  static final String[] LANG={"it","en","fr","es","de"};
  static final String[] THEMES={"Command","Midnight","Emerald","Sunburst","Inferno","Violet"};
  SharedPreferences p;
- @Override public void onCreate(Bundle b){super.onCreate(b);p=AccWidget.prefs(this);render();}
+ int widgetId;
+ @Override public void onCreate(Bundle b){super.onCreate(b);p=AccWidget.prefs(this);widgetId=getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);render();}
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private void label(LinearLayout form,String text,int size){
   TextView x=new TextView(this);x.setText(text);x.setTextSize(size);x.setPadding(0,dp(9),0,dp(3));form.addView(x);
@@ -61,7 +62,15 @@ public final class Setup extends Activity {
   choose(form,AccWidget.t(l,21),THEMES,p.getInt("theme",0),i->{p.edit().putInt("theme",i).apply();AccWidget.all(this);});
   choose(form,AccWidget.t(l,22),options(l,24,2),p.getBoolean("light",false)?1:0,i->{p.edit().putBoolean("light",i==1).apply();AccWidget.all(this);});
   choose(form,AccWidget.t(l,23),options(l,26,3),p.getInt("agenda",0),i->{p.edit().putInt("agenda",i).apply();AccWidget.all(this);});
-  choose(form,AccWidget.t(l,29),options(l,30,6),p.getInt("ds",0),i->{p.edit().putInt("ds",i).apply();AccWidget.all(this);});
+  String[] profileLabel={"Giocatore del widget","Widget player","Joueur du widget","Jugador del widget","Spieler im Widget"};
+  String[] demoPlayers=new String[AccWidget.PLAYERS.length];
+  for(int i=0;i<demoPlayers.length;i++)demoPlayers[i]=AccWidget.PLAYERS[i]+" · "+AccWidget.alliance(l,i)+" · "+AccWidget.SERVERS[i];
+  boolean specific=widgetId!=AppWidgetManager.INVALID_APPWIDGET_ID;
+  String profileKey=specific?"profile."+widgetId:"profile.default";
+  String dsKey=specific?"ds."+widgetId:"ds";
+  int profile=AccWidget.profile(p,widgetId);
+  choose(form,profileLabel[li],demoPlayers,profile,i->{p.edit().putInt(profileKey,i).remove(dsKey).apply();AccWidget.all(this);render();});
+  choose(form,AccWidget.t(l,29),options(l,30,6),p.getInt(dsKey,p.getInt("ds",new int[]{0,3,4}[profile])),i->{p.edit().putInt(dsKey,i).apply();AccWidget.all(this);});
   scroll.addView(form);setContentView(scroll);
  }
 }
