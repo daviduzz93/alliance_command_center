@@ -748,7 +748,7 @@ const lineupAssets = [
   ["ds-plan-image.js", "ACCBattlePlanImage", "draw"],
   ["ds-chat-presets.js", "ACCDSChatPresets", "open"],
   ["ds-sync.js?v=sync-1","ACCDSSync","start"],
-  ["ds-lineups.js?v=sync-1", "ACCLineups", "init"]
+  ["ds-lineups.js?v=ds-manual-exclusions-20261217", "ACCLineups", "init"]
 ];
 const lineupAssetRequests=new Map();
 let lineupReady=false,lineupOpenToken=0;

@@ -621,22 +621,23 @@ async function loadRotationHistory(allianceId,friday,token){
   }
   return {data:[]};
  }
- const [manual,live,corrections,registrations,confirmed]=await Promise.all([
+ const [manual,live,corrections,registrations,confirmed,documentedExclusions]=await Promise.all([
   pages(()=>client.from('acc_ds_manual_history').select('id,event_friday,slot,final_roster').eq('alliance_id',allianceId).lt('event_friday',friday),['event_friday', 'id']),
   pages(()=>client.from('acc_ds_battle_records').select('id,event_friday,slot,final_roster').eq('alliance_id',allianceId).lt('event_friday',friday),['event_friday', 'id']),
   pages(()=>client.from('acc_ds_history_corrections').select('source,source_id,revision,final_roster').eq('alliance_id',allianceId),['source', 'source_id', 'revision']),
   pages(()=>client.from('acc_ds_registrations').select('event_friday,player_id,availability').eq('alliance_id',allianceId).lt('event_friday',friday),['event_friday', 'player_id']),
   pages(()=>client.from('acc_ds_confirmed_lineups').select('event_friday,team,lineup').eq('alliance_id',allianceId).lt('event_friday',friday),['event_friday', 'team']),
+  pages(()=>client.from('acc_ds_manual_exclusions').select('event_friday,player_id').eq('alliance_id',allianceId).lt('event_friday',friday),['event_friday','player_id']),
  ]);
  if(token!==request||getContext()?.allianceId!==allianceId)return;
  // On backend errors do not guess who played: make the missing history explicit.
- if(confirmed.error||manual.error||live.error||corrections.error||registrations.error){
+ if(confirmed.error||manual.error||live.error||corrections.error||registrations.error||documentedExclusions.error){
   rotationStats=new Map();previousExclusions=new Set();rotationHistoryAvailable=false;return;
  }
  // Tactical plans and their derived exclusion snapshots can be provisional.
  // Replay only confirmed lineups, finalized reports and their latest revisions.
  const history=root.ACCDSRotationHistory.derive({
-  live:live.data,manual:manual.data,corrections:corrections.data,
+  live:live.data,manual:manual.data,corrections:corrections.data,exclusions:documentedExclusions.data,
   registrations:registrations.data,plans:root.ACCDSAutoHistory.mergeLineups([],confirmed.data),
   friday,players:allRoster
  });
