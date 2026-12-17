@@ -31,7 +31,12 @@ public final class Setup extends Activity {
   a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);field.setAdapter(a);
   field.setContentDescription(title);field.setSelection(index);form.addView(field);
   field.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-   @Override public void onItemSelected(AdapterView<?> list,View item,int pos,long id){if(pos!=index)f.set(pos);}
+   private int selection=index;
+   @Override public void onItemSelected(AdapterView<?> list,View item,int pos,long id){
+    if(pos==selection)return;
+    selection=pos;
+    f.set(pos);
+   }
    @Override public void onNothingSelected(AdapterView<?> list){}
   });
  }
