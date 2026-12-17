@@ -981,95 +981,13 @@ async function boot(){
 }
 
 document.addEventListener("DOMContentLoaded",()=>{const obs=new MutationObserver(records=>records.forEach(r=>{if(r.type==="characterData"&&/\\n|\/n/.test(r.target.nodeValue))r.target.nodeValue=r.target.nodeValue.replace(/(?:\\\\)+n|\\n|\\r?\\n|\\\/n|\/n/g," ")}));obs.observe(document.body,{subtree:true,childList:true,characterData:true});boot()});
-// ACC v6.26 — sources and read-only synchronization preview.
-const accLastWarStrings={
- it:{title:"LastWar.Tools · Diagnostica e anteprima",explain:"Solo lettura. I dati ACC non vengono modificati.",status:"Verifica chiave API",health:"Stato servizio e coda",rankings:"Cerca alleanze del server",idlabel:"ID alleanza Last War (32 caratteri)",members:"Anteprima e confronto membri",loading:"Richiesta in corso…",ready:"Chiave API verificata presso LastWar.Tools.",missing:"Inserisci l'ID Last War dell'alleanza: 32 caratteri esadecimali.",failed:"Impossibile completare la richiesta.",unavailable:"LastWar.Tools non riesce a comunicare con il gioco. La chiave può essere valida: riprova quando le connessioni condivise saranno disponibili.",matches:"Risultati trovati:",copy:"Usa questo ID",empty:"Nessuna alleanza visibile con questo filtro."},
- en:{title:"LastWar.Tools · Diagnostics and preview",explain:"Read only. ACC data is never changed.",status:"Verify API key",health:"Service and queue status",rankings:"Find server alliances",idlabel:"Last War alliance ID (32 characters)",members:"Preview and compare members",loading:"Requesting…",ready:"API key validated by LastWar.Tools.",missing:"Enter the 32-character hexadecimal Last War alliance ID.",failed:"Unable to complete request.",unavailable:"LastWar.Tools cannot communicate with the game. Your API key may still be valid; retry when shared connections recover.",matches:"Results:",copy:"Use this ID",empty:"No matching alliances found."},
- fr:{title:"LastWar.Tools · Diagnostic et aperçu",explain:"Lecture seule. Les données ACC restent inchangées.",status:"Vérifier la clé API",health:"État du service et de la file",rankings:"Chercher les alliances",idlabel:"ID alliance Last War (32 caractères)",members:"Aperçu et comparaison",loading:"Requête en cours…",ready:"Clé API validée.",missing:"Saisissez l'ID hexadécimal à 32 caractères.",failed:"Impossible de terminer la requête.",unavailable:"La connexion au jeu échoue côté LastWar.Tools. Réessayez plus tard.",matches:"Résultats :",copy:"Utiliser cet ID",empty:"Aucune alliance correspondante."},
- es:{title:"LastWar.Tools · Diagnóstico y vista previa",explain:"Solo lectura. Los datos ACC no cambian.",status:"Validar clave API",health:"Estado del servicio y cola",rankings:"Buscar alianzas",idlabel:"ID de alianza Last War (32 caracteres)",members:"Vista previa y comparación",loading:"Consultando…",ready:"Clave API validada.",missing:"Introduce un ID hexadecimal de 32 caracteres.",failed:"No se pudo completar la solicitud.",unavailable:"LastWar.Tools no puede conectar con el juego. Inténtalo después.",matches:"Resultados:",copy:"Usar este ID",empty:"No se encontraron alianzas."},
- de:{title:"LastWar.Tools · Diagnose und Vorschau",explain:"Nur lesen. ACC-Daten bleiben unverändert.",status:"API-Schlüssel prüfen",health:"Dienst- und Warteschlangenstatus",rankings:"Serverallianzen suchen",idlabel:"Last-War-Allianz-ID (32 Zeichen)",members:"Mitglieder vergleichen",loading:"Anfrage läuft…",ready:"API-Schlüssel verifiziert.",missing:"32-stellige hexadezimale Allianz-ID eingeben.",failed:"Anfrage fehlgeschlagen.",unavailable:"LastWar.Tools kann das Spiel nicht erreichen. Bitte später erneut versuchen.",matches:"Ergebnisse:",copy:"Diese ID verwenden",empty:"Keine passenden Allianzen."}
-};
-function accLWText(key){return (accLastWarStrings[lang]||accLastWarStrings.en)[key]||key}
-// ACC v6.26 — unified synchronization panel labels; original import workflow stays authoritative.
-const accSyncLabels={
- it:{title:"Sincronizzazione membri",explain:"Un solo elenco membri, più fonti dati. Nessuna modifica automatica.",idle:"In attesa",apiSource:"LastWar.Tools",apiHelp:"Confronto online quando il servizio è disponibile.",excelSource:"File Excel",excelHelp:"Importazione ACC con anteprima e conferma.",import:"Importa Excel",members:"Confronta online",previewTitle:"Anteprima differenze",matched:"Corrispondenze",new:"Nuovi da verificare",changed:"Ranghi diversi",review:"Solo in ACC",previewNote:"Assente dalla risposta non significa uscito dall’alleanza. Nessuna modifica applicata.",technical:"Connessione e strumenti avanzati",filter:"Filtra per nome o tag",sourceOffline:"Fonte online non disponibile",sourceReady:"Fonte online disponibile",previewUnavailable:"La risposta API non contiene ancora un elenco membri verificabile.",reviewLabel:"Solo in ACC (da verificare)",conflictLabel:"UID in conflitto",nicknameLabel:"Nickname cambiati (UID)",rankLabel:"Ranghi differenti",newLabel:"Potenziali nuovi"},
- en:{title:"Member synchronization",explain:"One member list, multiple sources. No automatic changes.",idle:"Waiting",apiSource:"LastWar.Tools",apiHelp:"Online comparison when available.",excelSource:"Excel file",excelHelp:"Existing ACC preview and confirmation flow.",import:"Import Excel",members:"Compare online",previewTitle:"Difference preview",matched:"Matches",new:"Review new",changed:"Rank differences",review:"ACC only",previewNote:"Missing from response does not mean a player left. No changes made.",technical:"Connection and advanced tools",filter:"Filter by name or tag",sourceOffline:"Online source unavailable",sourceReady:"Online source available",previewUnavailable:"The API response has no verified member list yet.",reviewLabel:"ACC only (review)",conflictLabel:"Conflicting UID",nicknameLabel:"Nickname changed (UID)",rankLabel:"Rank differences",newLabel:"Potentially new"},
- fr:{title:"Synchronisation des membres",explain:"Une liste, plusieurs sources. Aucune modification automatique.",idle:"En attente",apiSource:"LastWar.Tools",apiHelp:"Comparaison en ligne si disponible.",excelSource:"Fichier Excel",excelHelp:"Import ACC avec aperçu et validation.",import:"Importer Excel",members:"Comparer en ligne",previewTitle:"Aperçu des différences",matched:"Correspondances",new:"Nouveaux à vérifier",changed:"Rangs différents",review:"ACC uniquement",previewNote:"Absence de la réponse ne signifie pas départ. Aucune modification.",technical:"Connexion et outils avancés",filter:"Filtrer par nom ou tag",sourceOffline:"Source indisponible",sourceReady:"Source disponible",previewUnavailable:"Aucune liste de membres vérifiable.",reviewLabel:"ACC uniquement",conflictLabel:"Conflits UID",nicknameLabel:"Pseudo modifié (UID)",rankLabel:"Rangs différents",newLabel:"Nouveaux potentiels"},
- es:{title:"Sincronización de miembros",explain:"Una lista, varias fuentes. Sin cambios automáticos.",idle:"En espera",apiSource:"LastWar.Tools",apiHelp:"Comparación en línea si está disponible.",excelSource:"Archivo Excel",excelHelp:"Importación ACC con vista previa y confirmación.",import:"Importar Excel",members:"Comparar en línea",previewTitle:"Vista previa",matched:"Coincidencias",new:"Nuevos por revisar",changed:"Rangos diferentes",review:"Solo en ACC",previewNote:"Ausente no significa que haya salido. Sin cambios.",technical:"Conexión y herramientas avanzadas",filter:"Filtrar por nombre o etiqueta",sourceOffline:"Fuente no disponible",sourceReady:"Fuente disponible",previewUnavailable:"Sin lista de miembros verificable.",reviewLabel:"Solo ACC",conflictLabel:"UID en conflicto",nicknameLabel:"Apodos cambiados (UID)",rankLabel:"Rangos distintos",newLabel:"Posibles nuevos"},
- de:{title:"Mitglieder synchronisieren",explain:"Eine Liste, mehrere Quellen. Keine automatischen Änderungen.",idle:"Warten",apiSource:"LastWar.Tools",apiHelp:"Online-Abgleich, sofern verfügbar.",excelSource:"Excel-Datei",excelHelp:"ACC-Import mit Vorschau und Bestätigung.",import:"Excel importieren",members:"Online vergleichen",previewTitle:"Unterschiede",matched:"Übereinstimmungen",new:"Neue prüfen",changed:"Rangunterschiede",review:"Nur in ACC",previewNote:"Fehlende Antwort bedeutet keinen Austritt. Keine Änderungen.",technical:"Verbindung und weitere Werkzeuge",filter:"Nach Name oder Tag filtern",sourceOffline:"Online-Quelle nicht verfügbar",sourceReady:"Online-Quelle verfügbar",previewUnavailable:"Keine überprüfbare Mitgliederliste.",reviewLabel:"Nur in ACC",conflictLabel:"UID-Konflikte",nicknameLabel:"Geänderte Namen (UID)",rankLabel:"Rangunterschiede",newLabel:"Mögliche Neuzugänge"}
-};
-function accSyncT(k){return (accSyncLabels[lang]||accSyncLabels.en)[k]||accLWText(k)}
-function accSyncState(online){const el=$("acc-sync-state");if(!el)return;el.textContent=online===true?accSyncT("sourceReady"):online===false?accSyncT("sourceOffline"):accSyncT("idle");el.dataset.status=online===true?"ready":online===false?"offline":"idle"}
-function accSyncPreview(comp){const area=$("acc-sync-preview"),list=$("acc-sync-preview-list");if(!area||!list)return;
- area.classList.add("hidden");list.replaceChildren();if(!comp||typeof comp!=="object")return;
- const fields=[["acc-sync-match",comp.matching_names],["acc-sync-new",comp.new_in_game_not_in_acc?.length],["acc-sync-rank",comp.rank_differences?.length],["acc-sync-review",comp.only_in_acc?.length]];
- for(const [id,n] of fields)$(id).textContent=Number.isFinite(n)?String(n):"—";
- const blocks=[["newLabel",comp.new_in_game_not_in_acc, x=>String(x?.name||"")],["rankLabel",comp.rank_differences,x=>String(x?.name||"")+" · "+String(x?.acc_rank||"?")+" → "+String(x?.game_rank||"?")],["reviewLabel",comp.only_in_acc,x=>String(x||"")],["nicknameLabel",comp.nickname_changes,x=>String(x?.acc_name||"?")+" → "+String(x?.external_name||"?")+" · UID "+String(x?.uid||"?")],["conflictLabel",comp.uid_conflicts,x=>String(x?.external_name||"?")+" · UID "+String(x?.uid||"?")+" · "+String(x?.acc_name||x?.uid_acc_name||"?")]];
- for(const [name,rows,describe] of blocks){if(!Array.isArray(rows)||!rows.length)continue;const group=document.createElement("details");group.className="acc-sync-diff-group";const sum=document.createElement("summary");sum.textContent=accSyncT(name)+" ("+rows.length+")";group.append(sum);const ul=document.createElement("ul");for(const item of rows.slice(0,100)){const li=document.createElement("li");li.textContent=describe(item);ul.append(li)}group.append(ul);list.append(group)}
- area.classList.remove("hidden");
-}
-function accLWRefresh(){
- const panel=$("acc-lastwar-panel");if(!panel)return;
- const active=Boolean(alliance?.id)&&["R4","R5"].includes(String(memberRank).toUpperCase());
- panel.classList.toggle("hidden",!active);panel.hidden=!active;
- panel.querySelectorAll("[data-lastwar-t]").forEach(el=>{el.textContent=accSyncT(el.dataset.lastwarT)});if(!panel.classList.contains("hidden"))accSyncState(panel.dataset.sourceStatus==="ready"?true:panel.dataset.sourceStatus==="offline"?false:null);
-}
-const accLWString=(x)=>typeof x==="string"?x:JSON.stringify(x??"",null,2);
-function accLWDescribeError(data,error){
- const details=data?.detail?.detail||data?.detail||data?.error||error?.message;
- if(data?.reason==="game_auth_failure"||/login response too short|authentication may have failed/i.test(accLWString(details)))return accLWText("unavailable");
- if(data?.reason==="rate_limit"||data?.upstream_status===429)return "LastWar.Tools: API rate limit (429). Riprova più tardi.";
- if(data?.upstream_status===401||data?.upstream_status===403)return "LastWar.Tools: chiave API rifiutata ("+data.upstream_status+").";
- if(data?.reason==="network_or_timeout")return "LastWar.Tools: " + accLWString(data.error);
- return accLWString(details)||accLWText("failed");
-}
-function accLWExtractAlliances(payload){
- const arr=Array.isArray(payload)?payload:Array.isArray(payload?.alliances)?payload.alliances:Array.isArray(payload?.rankings)?payload.rankings:Array.isArray(payload?.data)?payload.data:[];
- return arr.map(x=>({name:String(x?.name||x?.alliance_name||x?.allianceName||x?.abbreviation||x?.tag||""),tag:String(x?.tag||x?.abbreviation||x?.short_name||""),id:String(x?.alliance_id||x?.allianceId||x?.id||"")})).filter(x=>x.name||x.tag);
-}
-function accLWRenderAlliances(payload){
- const wrapper=$("acc-lastwar-results"),filter=$("acc-lastwar-filter"); if(!wrapper)return;
- const all=accLWExtractAlliances(payload);wrapper.replaceChildren();
- if(!all.length){wrapper.textContent=accLWText("empty");return;}
- const display=()=>{
-  wrapper.replaceChildren();const query=(filter?.value||"").toLocaleLowerCase().trim();
-  const selected=all.filter(a=>(a.name+" "+a.tag).toLocaleLowerCase().includes(query)).slice(0,60);
-  for(const a of selected){const line=document.createElement("div");line.style.cssText="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border,rgba(128,128,128,.25));";
-    const info=document.createElement("span");info.textContent=(a.tag?"["+a.tag+"] ":"")+a.name;line.append(info);
-    if(/^[a-fA-F0-9]{32}$/.test(a.id)){const btn=document.createElement("button");btn.type="button";btn.className="secondary";btn.textContent=accLWText("copy");btn.addEventListener("click",()=>{$("acc-lastwar-id").value=a.id.toLowerCase();$("acc-lastwar-msg").textContent=a.name+" · "+a.id});line.append(btn)}
-    wrapper.append(line);
-  }
-  if(!selected.length)wrapper.textContent=accLWText("empty");
- };
- if(filter)filter.oninput=display;display();
-}
-let accLWRequestActive=false;
-async function accLWRun(action){
- if(accLWRequestActive)return;
- const panel=$("acc-lastwar-panel"),msg=$("acc-lastwar-msg"),output=$("acc-lastwar-output"),results=$("acc-lastwar-results");
- if(!panel||!alliance?.id||!["R4","R5"].includes(String(memberRank).toUpperCase()))return;
- const extId=$("acc-lastwar-id").value.trim().toLowerCase();
- if(action==="members"&&!/^[0-9a-f]{32}$/.test(extId)){const advanced=panel.querySelector(".acc-sync-advanced");if(advanced)advanced.open=true;msg.textContent=accLWText("missing");$("acc-lastwar-id")?.focus();return;}
- const requestAllianceId=alliance.id;
- accLWRequestActive=true;
- const buttons=panel.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);
- msg.textContent=accLWText("loading");accSyncPreview(null);output.style.display="none";output.textContent="";if(results)results.replaceChildren();
- try{
-   const {data,error}=await sb.functions.invoke("acc-lastwar-preview",{body:{action,alliance_id:alliance.id,...(action==="members"?{lastwar_alliance_id:extId}:{})}});
-   let payload=data;
-   if(error&&error.context?.json){try{payload=await error.context.json()}catch{}}
-   if(requestAllianceId!==alliance?.id)return; // Ignore replies from the previous alliance.
-   if(error||!payload?.ok){panel.dataset.sourceStatus="offline";accSyncState(false);msg.textContent=accLWDescribeError(payload,error);if(payload?.upstream_status)msg.textContent+=" (HTTP "+payload.upstream_status+")";return;}
-   if(action==="status"){panel.dataset.sourceStatus="ready";accSyncState(true);msg.textContent=accLWText("ready");}
-   else msg.textContent="LastWar.Tools · "+action+" · #"+(payload.server||alliance.server_number);
-   if(action==="rankings")accLWRenderAlliances(payload.data);
-   if(action==="members"){if(payload.comparison){accSyncPreview(payload.comparison);msg.textContent=accSyncT("previewTitle")+" · "+(payload.comparison.matching_names||0)+" "+accSyncT("matched").toLowerCase()}else msg.textContent=accSyncT("previewUnavailable");}
-   if(action==="health"||action==="members"){
-     // Read-only structured data; rendered as plain text (never HTML).
-     output.textContent=JSON.stringify(action==="health"?payload.diagnostics:{external:payload.data,comparison:payload.comparison},null,2).slice(0,70000);
-     output.style.display="block";
-   }
- }catch(e){if(requestAllianceId===alliance?.id)msg.textContent=accLWDescribeError(null,e)}finally{accLWRequestActive=false;buttons.forEach(b=>b.disabled=false)}
+// The manual UID editor is independent of external member imports.
+function accUidPanelRefresh(){
+ const panel=$("acc-lastwar-panel");
+ if(!panel)return;
+ const allowed=Boolean(alliance?.id)&&["R4","R5"].includes(String(memberRank).toUpperCase());
+ panel.classList.toggle("hidden",!allowed);
+ panel.hidden=!allowed;
 }
 // ACC v6.28 — stable UID assignment. This never changes the ACC roster primary key.
 const accUidLabels={
@@ -1114,11 +1032,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  $("acc-sync-uid-member")?.addEventListener("change",accUidSelect);
  $("acc-lastwar-panel")?.querySelector(".acc-sync-uid")?.addEventListener("toggle",e=>{if(e.target.open)accUidLoad()});
  $("acc-sync-uid-save")?.addEventListener("click",accUidSave);
- $("acc-lastwar-status")?.addEventListener("click",()=>accLWRun("status"));
- $("acc-lastwar-health")?.addEventListener("click",()=>accLWRun("health"));
- $("acc-lastwar-rankings")?.addEventListener("click",()=>accLWRun("rankings"));
- $("acc-lastwar-members")?.addEventListener("click",()=>accLWRun("members"));
- const area=$("page-members");if(area)new MutationObserver(accLWRefresh).observe(area,{attributes:true,attributeFilter:["class"]});
- document.addEventListener("acc:language-changed",()=>{accLWRefresh();accUidTranslate()});accLWRefresh();accUidTranslate();
+ const area=$("page-members");if(area)new MutationObserver(accUidPanelRefresh).observe(area,{attributes:true,attributeFilter:["class"]});
+ document.addEventListener("acc:language-changed",()=>{accUidPanelRefresh();accUidTranslate()});accUidPanelRefresh();accUidTranslate();
 });
 })();
