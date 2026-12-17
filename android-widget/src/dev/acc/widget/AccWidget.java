@@ -8,7 +8,9 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
@@ -23,6 +25,7 @@ public final class AccWidget extends AppWidgetProvider {
  static final String TOGGLE="dev.acc.widget.TOGGLE", TICK="dev.acc.widget.TICK";
  static final long SPAN=25*60_000L;
  static final int[] ACCENTS={0xFFFF8A24,0xFF529DFF,0xFF49C993,0xFFF2C94C,0xFFFF5A5F,0xFFB18AFF};
+ static final int[] PILLS={R.drawable.pill_command,R.drawable.pill_midnight,R.drawable.pill_emerald,R.drawable.pill_sunburst,R.drawable.pill_inferno,R.drawable.pill_violet};
  static JSONObject words;
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("widget-demo",Context.MODE_PRIVATE);}
  static JSONArray locale(Context c){
@@ -64,24 +67,33 @@ public final class AccWidget extends AppWidgetProvider {
   SharedPreferences p=prefs(c);JSONArray l=locale(c);
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget);
   boolean light=p.getBoolean("light",false);
-  int ink=light?0xFF20242B:0xFFF4F4F4,muted=light?0xFF525C68:0xFFBCBCBC,accent=ACCENTS[Math.max(0,Math.min(5,p.getInt("theme",0)))];
+  int theme=Math.max(0,Math.min(5,p.getInt("theme",0)));
+  int ink=light?0xFF20242B:0xFFF4F4F4,muted=light?0xFF525C68:0xFFBCBCBC,accent=ACCENTS[theme];
   v.setInt(R.id.panel,"setBackgroundResource",light?R.drawable.panel_light:R.drawable.panel);
-  v.setTextViewText(R.id.heading,"ACC TEST · "+t(l,1));v.setTextColor(R.id.heading,ink);
+  v.setTextColor(R.id.heading,0xFF181310);v.setInt(R.id.heading,"setBackgroundResource",PILLS[theme]);
+  v.setTextViewText(R.id.alliance,t(l,2));v.setTextColor(R.id.alliance,ink);v.setTextColor(R.id.demo,muted);
+  v.setImageViewResource(R.id.calendarLine,light?R.drawable.line_light:R.drawable.line_dark);
+  v.setImageViewResource(R.id.dsLine,light?R.drawable.line_light:R.drawable.line_dark);
   v.setTextViewText(R.id.race,t(l,3));v.setTextColor(R.id.race,muted);
   int phase=(int)(((System.currentTimeMillis()-base(c))/SPAN)%3);
   v.setTextViewText(R.id.phase,t(l,4+phase));v.setTextColor(R.id.phase,ink);
+  v.setTextViewText(R.id.nextPhase,t(l,7)+" "+t(l,4+(phase+1)%3));v.setTextColor(R.id.nextPhase,muted);
   long rem=remaining(c);v.setChronometer(R.id.timer,SystemClock.elapsedRealtime()+rem,null,true);
   v.setChronometerCountDown(R.id.timer,true);v.setTextColor(R.id.timer,0xFF151515);
-  v.setInt(R.id.timer,"setBackgroundColor",timerColor(rem));
+  int color=timerColor(rem);v.setInt(R.id.timer,"setBackgroundResource",color==0xFFFF4D58?R.drawable.pill_red:color==0xFFFFAD32?R.drawable.pill_amber:R.drawable.pill_green);
   int s=p.getInt("ds",0);
   String ds=s==0?t(l,16):s==1?t(l,17):s==3?"Team A · "+t(l,18)+" · 12:00":s==4?"Team B · "+t(l,19)+" · 21:00":"";
   v.setViewVisibility(R.id.dsBlock,ds.isEmpty()?View.GONE:View.VISIBLE);
+  v.setViewVisibility(R.id.cta,s==0?View.VISIBLE:View.GONE);v.setViewVisibility(R.id.ds,s==0?View.GONE:View.VISIBLE);
   v.setTextViewText(R.id.ds,ds);v.setTextColor(R.id.ds,ink);v.setTextColor(R.id.dsTitle,muted);
+  v.setTextViewText(R.id.cta,t(l,16));v.setTextColor(R.id.cta,0xFF181310);v.setInt(R.id.cta,"setBackgroundResource",PILLS[theme]);
   int agenda=p.getInt("agenda",0);
   boolean expanded=p.getBoolean("expanded."+id,false)&&agenda==0;
   v.setViewVisibility(R.id.calendarBlock,agenda==2?View.GONE:View.VISIBLE);
   v.setTextViewText(R.id.calendar,expanded?t(l,9):t(l,8));v.setTextColor(R.id.calendar,muted);
-  v.setTextViewText(R.id.topEvent,"11:30  ·  "+t(l,12));v.setTextColor(R.id.topEvent,ink);
+  Locale language=Locale.forLanguageTag(p.getString("lang","it"));
+  v.setTextViewText(R.id.eventDate,new SimpleDateFormat("EEE d MMM",language).format(new Date(1797588000000L)));v.setTextColor(R.id.eventDate,muted);
+  v.setTextViewText(R.id.topEvent,t(l,12));v.setTextColor(R.id.topEvent,ink);v.setTextColor(R.id.topTime,ink);
   v.setViewVisibility(R.id.toggle,agenda==0?View.VISIBLE:View.GONE);
   v.setTextViewText(R.id.toggle,expanded?t(l,11):t(l,10)+" (4)");
   v.setTextColor(R.id.toggle,light?ink:accent);
@@ -90,7 +102,7 @@ public final class AccWidget extends AppWidgetProvider {
   v.setOnClickPendingIntent(R.id.toggle,broadcast(c,TOGGLE,id));
   PendingIntent setup=PendingIntent.getActivity(c,1,new Intent(c,Setup.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   v.setOnClickPendingIntent(R.id.heading,setup);
-  v.setOnClickPendingIntent(R.id.ds,setup);
+  v.setOnClickPendingIntent(R.id.ds,setup);v.setOnClickPendingIntent(R.id.cta,setup);
   m.updateAppWidget(id,v);
  }
  @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){all(c);}
