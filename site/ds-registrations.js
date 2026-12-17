@@ -191,7 +191,7 @@ function render(){if(!$('ds-player-list')||!friday)return;
 }
 async function fetchAll(){const ctx=getContext(),key=ctx.allianceId,token=++request,selectedFriday=friday;
   if(!key||!getClient()){players=[];answers=new Map();schedule=null;ready=false;render();return}
-  const hadData=ready&&!schemaError;
+  const hadData=ready&&!schemaError,previousLock=locked;
   const oldSnapshot=hadData?JSON.stringify([locked,players.map(p=>[p.id,p.game_name,p.rank,p.t1_power,p.acc_user_id]),[...answers.values()].map(a=>[a.player_id,a.availability,a.updated_at]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))) ]):null;
   if(!hadData){ready=false;schemaError=false;locked=false;schedule=null;setMessage(tr('loading'))}
   try{
@@ -206,7 +206,7 @@ async function fetchAll(){const ctx=getContext(),key=ctx.allianceId,token=++requ
     const previousFingerprint=JSON.stringify([...answers.values()].map(v=>[v.player_id,v.availability,v.updated_at]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
     schedule={...FIXED_DS_SCHEDULE};locked=!!week.data?.length;players=roster.data||[];answers=new Map((regs.data||[]).filter(v=>v.player_id).map(v=>[v.player_id,v]));ready=true;setMessage('');
     const nextFingerprint=JSON.stringify([...answers.values()].map(v=>[v.player_id,v.availability,v.updated_at]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
-    if(previousFingerprint!==nextFingerprint)document.dispatchEvent(new CustomEvent('acc:ds-registrations-updated',{detail:{allianceId:key,week:selectedFriday}}));
+    if(previousLock!==locked||previousFingerprint!==nextFingerprint)document.dispatchEvent(new CustomEvent('acc:ds-registrations-updated',{detail:{allianceId:key,week:selectedFriday,locked}}));
     const newSnapshot=JSON.stringify([locked,players.map(p=>[p.id,p.game_name,p.rank,p.t1_power,p.acc_user_id]),[...answers.values()].map(a=>[a.player_id,a.availability,a.updated_at]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))) ]);
     if(hadData&&oldSnapshot===newSnapshot)return; // stable UI, no flashing/rebuild
   }catch(e){if(token!==request)return;players=[];answers.clear();schedule=null;schemaError=['42P01','PGRST205','PGRST204'].includes(e.code);setMessage(schemaError?tr('noDb'):tr('fail')+dsError(e),true)}render();

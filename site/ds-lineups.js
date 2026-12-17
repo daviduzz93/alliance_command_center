@@ -71,10 +71,7 @@ function renderSignupNotice(){
 function reviewSignups(){
  if(!signupPending||!sameIdentity({allianceId:loadedAllianceId,week}))return;
  signupReviewed=signupPending;signupPending=null;signupFailed=false;
- manualRosterFallback=signupReviewed.size===0;
- const manual=postCloseManual()||manualRosterFallback;
- loaded=allRoster.filter(p=>manual||['a','b','both'].includes(signupChoice(signupReviewed,p.id)))
-   .map(p=>({...p,availability:manual?'both':signupChoice(signupReviewed,p.id)}));
+ rebuildAvailability();
  const manualSelections=new Map();
  for(const side of ['a','b'])for(const kind of ['starters','reserves']){
   const id='ds-manual-'+side+'-'+kind, field=$(id);
@@ -82,13 +79,21 @@ function reviewSignups(){
  }
  renderRows(manualSelections);simpleRender();setSaveButtons();
 }
+// Bound read-only preflight requests. Never retry a write with unknown outcome.
+function timedPlannerRead(query){
+ return typeof query.abortSignal==='function'&&typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'
+  ?query.abortSignal(AbortSignal.timeout(12000)):query;
+}
 async function readSignups({report=false}={}){
+ syncAvailability();
  const identity=saveIdentity(),client=getClient(),token=++signupSeq,loadToken=request;
  if(!client||!signupReviewed||!sameIdentity(identity)||identity.week!==getWeek())return false;
  try{
-  const {data,error}=await client.from('acc_ds_registrations').select('player_id,availability')
+  const query=client.from('acc_ds_registrations').select('player_id,availability')
    .eq('alliance_id',identity.allianceId).eq('event_friday',identity.week);
-  if(token!==signupSeq||loadToken!==request||!sameIdentity(identity)||identity.week!==getWeek())return false;
+  const {data,error}=await timedPlannerRead(query);
+  if(loadToken!==request||!sameIdentity(identity)||identity.week!==getWeek())return false;
+  if(token!==signupSeq){if(report)setSimpleStatus(signupWords()[5]);return false}
   if(error)throw error;
   const current=signupStates(data);
   const changed=signupChanges(signupReviewed,current).length>0;
@@ -96,6 +101,7 @@ async function readSignups({report=false}={}){
   const redraw=signupFailed||Boolean(signupPending)!==changed||(changed&&signupChanges(signupPending||signupReviewed,current).length>0);
   signupPending=changed?current:null;signupFailed=false;
   if(redraw)renderSignupNotice();
+  if(changed&&report)setSimpleStatus(signupWords()[0]+' '+signupWords()[1]);
   return !changed;
  }catch(error){
   if(token===signupSeq&&loadToken===request&&sameIdentity(identity)&&report){signupFailed=true;renderSignupNotice();setSimpleStatus(signupWords()[5]);}
@@ -315,7 +321,43 @@ function battleCanEdit(friday,side='b'){
  return Date.now()<Date.parse(friday+'T'+time+':00Z')-offset*60000;
 }
 function registrationClosed(){return locked||Date.now()>=serverCutoff(week,Number(schedule?.server_utc_offset_minutes??-120))}
-function postCloseManual(){return registrationClosed()&&battleCanEdit(week,'b')}
+function postCloseManual(){return registrationClosed()&&(battleCanEdit(week,'a')||battleCanEdit(week,'b'))}
+let cutoffTimer=null,manualWindow=false;
+function rebuildAvailability(){
+ manualWindow=postCloseManual();
+ manualRosterFallback=signupReviewed.size===0;
+ const full=manualWindow||manualRosterFallback;
+ loaded=allRoster.filter(p=>full||['a','b','both'].includes(signupChoice(signupReviewed,p.id)))
+  .map(p=>({...p,availability:full?'both':signupChoice(signupReviewed,p.id)}));
+}
+function syncAvailability(){
+ if(!signupReviewed||!schedule||week!==getWeek()||!sameIdentity({allianceId:loadedAllianceId,week}))return;
+ if(manualWindow!==postCloseManual()){
+  rebuildAvailability();
+  if(simpleTab==='team')simpleRender();
+  else renderSignupNotice();
+  setSaveButtons();
+  return true;
+ }
+}
+function watchCutoff(){
+ if(cutoffTimer!==null)clearTimeout(cutoffTimer);
+ cutoffTimer=null;
+ if(!schedule||!week||typeof setTimeout!=='function')return;
+ const offset=Number(schedule.server_utc_offset_minutes??-120);
+ const dates=[serverCutoff(week,offset),...['a','b'].map(side=>{
+  const time=String(schedule['slot_'+side+'_time']||(side==='a'?'09:00':'18:00')).slice(0,5);
+  return Date.parse(week+'T'+time+':00Z')-offset*60000;
+ })];
+ const now=Date.now(),next=Math.min(...dates.filter(x=>x>now));
+ if(Number.isFinite(next))cutoffTimer=setTimeout(()=>{
+  cutoffTimer=null;
+  if(!syncAvailability()&&simpleTab==='team')simpleRender();
+  watchCutoff();
+ },next-now+25);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncAvailability();watchCutoff()}});
+
 const POST_CLOSE_HELP={it:'Iscrizioni chiuse. Puoi ancora scegliere manualmente titolari e riserve, assegnare gli edifici e salvare il piano fino all’inizio del rispettivo Team. Le iscrizioni rimangono bloccate.',en:'Registrations are closed. Officers can still select a lineup manually, assign buildings and save the plan until each team starts. Sign-ups remain locked.',fr:'Inscriptions closes. Les officiers peuvent encore choisir les joueurs, attribuer les bâtiments et enregistrer le plan jusqu’au départ de chaque équipe.',es:'Inscripciones cerradas. Los oficiales aún pueden elegir jugadores, asignar edificios y guardar el plan hasta el inicio de cada equipo.',de:'Anmeldungen geschlossen. Offiziere können Teams manuell wählen, Gebäude zuweisen und den Plan bis zum jeweiligen Start speichern.'};
 function postCloseHelp(){const lang=(getContext()?.lang||'it').slice(0,2);return POST_CLOSE_HELP[lang]||POST_CLOSE_HELP.it;}
 function battleSnapshot(side){const event=generated?.result?.events?.[side],plan=tacticalPlans?.[side];if(!event||!event.starters?.length||!plan||!simpleConfirmed[side])throw Error('Select starters and confirm the tactical plan before saving');
@@ -331,20 +373,23 @@ async function saveBattlePlan(side){
  const identity=saveIdentity(),client=getClient(),userId=getContext()?.userId,token=request;
  const valid=()=>token===request&&sameIdentity(identity)&&userId===getContext()?.userId;
  if(!client)return;
- archiveBusy=true;setSimpleStatus(al('saving'));
+ const savingText=al('saving');archiveBusy=true;setSimpleStatus(savingText);
  try{
   const team=generated?.result?.events?.[side];
   if(!team||!await signupsPermitConfirmation(side,[...team.starters,...team.reserves].map(p=>p.id))||!valid())return;
-  const revision=localDraftSeq[side];
+  const checked=signupSeq,revision=localDraftSeq[side];
   const plan=battleSnapshot(side);
   const expected=Object.hasOwn(localDraftRecovered,side)?localDraftRecovered[side]:battleRevisions[side]||0;
-  const latest=await client.from('acc_ds_battle_plans').select('revision').eq('alliance_id',identity.allianceId).eq('event_friday',identity.week).eq('team',side);
+  const latest=await timedPlannerRead(client.from('acc_ds_battle_plans').select('revision').eq('alliance_id',identity.allianceId).eq('event_friday',identity.week).eq('team',side));
   if(!valid())return;
   if(latest.error)throw latest.error;
   const actual=Number(latest.data?.[0]?.revision)||0;
   if(expected===null&&actual>0){setSimpleStatus(localDraftWords()[7]);return;}
   if(actual!==(expected??0)){setSimpleStatus(al('conflict')+' '+conflictDetails('battle'));return;}
-  if(!battleCanEdit(identity.week,side))return;
+  if(!battleCanEdit(identity.week,side)){setSimpleStatus(al('locked'));return}
+  if(checked!==signupSeq||revision!==localDraftSeq[side]){
+   setSimpleStatus(signupPending?signupWords()[0]+' '+signupWords()[1]:signupWords()[5]);return;
+  }
   const {data,error}=await client.rpc('acc_ds_save_battle_plan',{p_alliance_id:identity.allianceId,p_event_friday:identity.week,p_team:side,p_plan:plan,p_expected_revision:expected??0});
   if(!valid())return;
   if(error)throw error;
@@ -358,7 +403,10 @@ async function saveBattlePlan(side){
    if(valid()&&sync.error){console.warn('Rotation snapshot not saved',sync.error);setSimpleStatus(al('saved')+' · '+sync.error.message);}
   }
  }catch(error){if(valid()){console.warn('Battle plan save error',error);setSimpleStatus(error.code==='40001'?al('conflict')+' '+conflictDetails('battle'):(error.message||al('failed')));}}
- finally{archiveBusy=false;}
+ finally{
+  archiveBusy=false;
+  if(valid()&&$('ds-simple-status')?.textContent===savingText)setSimpleStatus(al('failed'));
+ }
 }
 const CONFLICT_GUIDE={
  it:{battle:'La tua bozza resta aperta e non è stata sovrascritta. Apri l’archivio per confrontare le modifiche; ricarica il piano aggiornato prima di un nuovo salvataggio.',draft:'La tua composizione rimane visibile e non è stata salvata. Ricarica le iscrizioni per consultare la versione aggiornata prima di riprovare.'},
@@ -748,6 +796,7 @@ async function confirmSimpleLineup(side){
   const prefix=conflicts.length?(alertLabel[lang]||alertLabel.en)+'\n'+conflicts.join('\n')+'\n\n':'';
   if(!window.confirm(prefix+words[1].replace('{team}',side.toUpperCase()).replace('{date}',identity.week)))return;
   if(token!==request||!sameIdentity(identity)||identity.week!==getWeek())return;
+  if(!battleCanEdit(identity.week,side)){setSimpleStatus(al('locked'));return}
   if(JSON.stringify([...(simplePicks[side]||new Map())])!==JSON.stringify(picks)){setSimpleStatus(confirmGuardWords()[5]);return;}
   const signup_snapshot=Object.fromEntries([...signupReviewed].filter(([,choice])=>['a','b','both'].includes(choice)));
   const next={lineup:{...lineup,signup_snapshot},revision:expected+1},localSequence=localDraftSeq[side];
@@ -803,6 +852,13 @@ function renderRotationQueue(host,language){
  }
  details.append(list);host.append(details);
 }
+const suggestionLabels={
+ it:{unavailable:'Verifica grado R4/R5, data e iscrizioni.',manual:'Nessuna iscrizione. Seleziona i giocatori manualmente.',recalculate:'Ricalcolare il Team {team}? Le scelte correnti saranno sostituite. Il piano salvato resterà invariato.',cancel:'Selezione invariata.',core:'Un membro del Nucleo è in riserva. Ricalcolare tutta la proposta?',conflict:'Controlla i posti per Nucleo e Forti. Le selezioni manuali sono state mantenute.',incomplete:'Proposta incompleta. Controlla iscrizioni e posti disponibili.',same:'La proposta coincide con le scelte attuali.',done:'Controlla e salva la formazione.',out:'Fuori per turno di rotazione',repeat:'Esclusioni ripetute',split:'Controlla la ripartizione dei Forti.'},
+ en:{unavailable:'Check R4/R5 permissions, date and signups.',manual:'No signups. Select players manually.',recalculate:'Recalculate Team {team}? Current picks will be replaced. The saved plan stays unchanged.',cancel:'Selection unchanged.',core:'A Core member is a reserve. Recalculate the entire proposal?',conflict:'Check Core and Strong slots. Manual picks were kept.',incomplete:'Incomplete proposal. Check signups and open slots.',same:'The proposal matches your picks.',done:'Review and save the lineup.',out:'Sitting out',repeat:'Repeated exclusions',split:'Check the Strong split.'},
+ fr:{unavailable:'Vérifiez le grade R4/R5, la date et les inscriptions.',manual:'Aucune inscription. Sélectionnez les joueurs manuellement.',recalculate:'Recalculer l’équipe {team} ? Les choix actuels seront remplacés. Le plan enregistré reste intact.',cancel:'Sélection inchangée.',core:'Un membre du Noyau est en réserve. Recalculer toute la proposition ?',conflict:'Vérifiez les places du Noyau et des Forts. Vos choix manuels sont conservés.',incomplete:'Proposition incomplète. Vérifiez les inscriptions et les places.',same:'La proposition correspond à vos choix.',done:'Vérifiez et enregistrez la formation.',out:'Au repos',repeat:'Exclusions répétées',split:'Vérifiez la répartition des Forts.'},
+ es:{unavailable:'Comprueba rango R4/R5, fecha e inscripciones.',manual:'Sin inscripciones. Selecciona jugadores manualmente.',recalculate:'¿Recalcular el equipo {team}? Se sustituirá la selección actual. El plan guardado se conserva.',cancel:'Selección sin cambios.',core:'Hay un miembro del Núcleo en reserva. ¿Recalcular toda la propuesta?',conflict:'Revisa las plazas del Núcleo y los Fuertes. Se mantienen tus selecciones manuales.',incomplete:'Propuesta incompleta. Comprueba las inscripciones y las plazas.',same:'La propuesta coincide con tu selección.',done:'Revisa y guarda la formación.',out:'Descansan',repeat:'Exclusiones repetidas',split:'Revisa el reparto de los Fuertes.'},
+ de:{unavailable:'Prüfe R4/R5-Rechte, Datum und Anmeldungen.',manual:'Keine Anmeldungen. Wähle die Spieler manuell aus.',recalculate:'Team {team} neu berechnen? Die aktuelle Auswahl wird ersetzt. Der gespeicherte Plan bleibt erhalten.',cancel:'Auswahl unverändert.',core:'Ein Kernmitglied ist in Reserve. Vorschlag neu berechnen?',conflict:'Prüfe die Plätze für Kern und Starke. Deine manuelle Auswahl bleibt erhalten.',incomplete:'Unvollständiger Vorschlag. Prüfe Anmeldungen und freie Plätze.',same:'Der Vorschlag entspricht deiner Auswahl.',done:'Aufstellung prüfen und speichern.',out:'Setzen aus',repeat:'Wiederholt ausgeschlossen',split:'Verteilung der Starken prüfen.'}
+};
 function simpleRenderTeam(host){
  labBack(host,'home');labHero(host,1,labText('team'),labText('pick'));renderConfirmationConflict(host,simpleSide);
 
@@ -818,6 +874,7 @@ function simpleRenderTeam(host){
  const toolbar=document.createElement('div');toolbar.className='ds-lineups-controls';
  const teamLabel={it:'Suggerisci Team ',en:'Suggest Team ',fr:'Proposer Team ',es:'Sugerir Team ',de:'Team vorschlagen '};
  const language=(getContext()?.lang||'it').slice(0,2);
+ const labels=suggestionLabels[language]||suggestionLabels.en;
  renderRotationQueue(host,language);
  const automatic=textNode('button',(teamLabel[language]||teamLabel.it)+simpleSide.toUpperCase());
  automatic.type='button';automatic.className='secondary';
@@ -826,9 +883,9 @@ function simpleRenderTeam(host){
  const tell=message=>{inlineNote.textContent=message||'';setSimpleStatus(message||'')};
  const suggestDisabledReason=()=>{
   if(!rotationCycle)return aw("missingHistory");
-  if(!simpleAllowed())return ({it:'Suggerimento non disponibile: controlla i permessi R4/R5, la data del DS e il caricamento delle iscrizioni.',en:'Suggestion unavailable: check permissions, DS date, and registrations.'})[language]||'Suggestion unavailable.';
-  if(manualRosterFallback)return ({it:'Nessuna iscrizione DS caricata: la selezione resta manuale per non proporre giocatori non iscritti.',en:'No DS registrations available: manual selection required.'})[language]||'No registrations.';
-  if(postCloseManual())return ({it:'Iscrizioni chiuse: puoi modificare manualmente titolari e riserve fino all’inizio della battaglia, ma non generare nuove proposte.',en:'Registrations closed: edit the lineup manually before the battle.'})[language]||'Registrations closed.';
+  if(!simpleAllowed())return labels.unavailable;
+  if(manualRosterFallback)return labels.manual;
+  if(postCloseManual())return postCloseHelp();
   return '';
  };
  const disabledReason=suggestDisabledReason();automatic.disabled=false;
@@ -840,8 +897,8 @@ function simpleRenderTeam(host){
   const current=simplePicks[side]||new Map();
   const isFull=[...current.values()].filter(v=>v==='starter').length===20&&[...current.values()].filter(v=>v==='reserve').length===10;
   if(isFull){
-   const warning=({it:'Ricalcolare Team '+side.toUpperCase()+'? Sostituirà la selezione corrente di 20 titolari e 10 riserve. Il piano già salvato non cambierà finché non lo salvi nuovamente.',en:'Recalculate Team '+side.toUpperCase()+'? This replaces the current selection, not the saved plan.'})[language]||'Confirm lineup recalculation?';
-   if(!window.confirm(warning)){tell(({it:'Ricalcolo annullato. La formazione rimane invariata.',en:'Recalculation cancelled. No changes made.'})[language]||'Cancelled');return}
+   const warning=labels.recalculate.replace('{team}',side.toUpperCase());
+   if(!window.confirm(warning)){tell(labels.cancel);return}
   }
   const fixedStarters=isFull?[]:[...current].filter(([,role])=>role==='starter').map(([id])=>id);
   const fixedReserves=isFull?[]:[...current].filter(([,role])=>role==='reserve').map(([id])=>id);
@@ -854,31 +911,19 @@ function simpleRenderTeam(host){
    // A core player previously put in reserve is not silently promoted.
    // Officers may explicitly recalculate the current unsaved selection.
    if(suggested.guaranteeErrors?.includes('core-locked-in-reserves')&&!isFull){
-    const warning='Un giocatore del Nucleo è già selezionato come riserva. Vuoi ricalcolare l’intera proposta Team '+side.toUpperCase()+'? Le selezioni salvate non vengono modificate finché non salvi.';
-    if(!window.confirm(warning)){tell('Proposta parziale mantenuta: controlla il Nucleo in riserva.');return}
+    const warning=labels.core;
+    if(!window.confirm(warning)){tell(labels.cancel);return}
     recalculateAll=true;
     suggested=root.ACCLineupEngine.makeSingleTeam(algorithmInput(),side,engineOptions());
    }
-  }catch(error){tell('Impossibile generare la proposta: '+(error?.message||String(error)));return}
-  // Un gruppo prioritario non collocato non deve bloccare il completamento
-  // dei posti ancora liberi. Conserviamo le scelte manuali e mostriamo l'avviso.
-  // Fail closed: never apply a tactically invalid 1/5/24 proposal as 'success'.
+  }catch(error){console.warn("DS suggestion",error);tell(labels.incomplete);return}
   if(suggested.guaranteeErrors?.length || suggested.complete===false){
-   const labels={core:'Nucleo',strong:'Forti',rotation:'Rotazione'};
-   const details=(suggested.guaranteeErrors||[]).map(code=>{
-    if(code==='protected-manual-conflict')return 'Le scelte manuali impediscono di convocare tutti i Forti o di schierare il Nucleo titolare.';
-    if(code.startsWith('three-of-four-conflict:'))return 'Il vincolo 3/4 entra in conflitto con le quote per '+code.split(':')[1]+' giocatori: non è possibile soddisfare tutte le regole con queste selezioni.';
-    if(code.startsWith('manual-over-quota-'))return 'Le selezioni manuali eccedono i posti del gruppo '+(labels[code.split(':')[0].slice('manual-over-quota-'.length)]||code)+'.';
-    if(code.startsWith('not-enough-'))return 'Non ci sono abbastanza iscritti nel gruppo '+(labels[code.split(':')[0].slice('not-enough-'.length)]||code)+'.';
-    if(code==='core-locked-in-reserves')return 'Un giocatore Nucleo è bloccato tra le riserve.';
-    return code;
-   });
-   tell('Proposta non applicata: '+(details.join(' ')||'impossibile soddisfare i vincoli. La formazione corrente rimane invariata.'));
+   tell(suggested.guaranteeErrors?.length?labels.conflict:labels.incomplete);
    return;
   }
   const warnings=[...(suggested.guaranteeErrors||[]),...(suggested.warnings||[])].join(', ');
   if(!suggested.starters?.length&&!suggested.reserves?.length){
-   tell('Nessun giocatore disponibile per la proposta Team '+side.toUpperCase()+'. Controlla iscrizioni e assegnazioni all’altro Team.');return;
+   tell(labels.incomplete);return;
   }
   if(suggested.minimumShortfall||suggested.atRiskExcluded?.length){
    const deficit=suggested.minimumShortfall||0;
@@ -902,7 +947,7 @@ function simpleRenderTeam(host){
   for(const player of targetStarters)next.set(player.id,'starter');
   for(const player of targetReserves)next.set(player.id,'reserve');
   const changed=next.size!==current.size||[...next].some(([id,role])=>current.get(id)!==role);
-  if(!changed){tell(({it:'L’algoritmo ha proposto esattamente la formazione attuale: nessuna modifica necessaria.',en:'The algorithm proposed the current lineup: no changes needed.'})[language]||'No changes');return}
+  if(!changed){tell(labels.same);return}
   simplePicks[side]=next;simpleInitialized.add(side);
   if(tacticalPlans)tacticalPlans[side]=null;
   simpleConfirmed[side]=false;simpleFinalEnabled[side]=false;
@@ -910,11 +955,12 @@ function simpleRenderTeam(host){
   // Report the action next to the new button after the re-render.
   const status=document.querySelector('.ds-team-suggest-feedback');
   const selectedCounts={starter:0,reserve:0};for(const role of next.values())if(role in selectedCounts)selectedCounts[role]++;
-  let message='Proposta Team '+side.toUpperCase()+' applicata: '+selectedCounts.starter+'/20 titolari, '+selectedCounts.reserve+'/10 riserve. Controlla e salva la formazione.';
-  const comp=suggested.groupComposition;if(comp)message+=' Gruppi Nucleo '+comp.core+'/3 · Forti '+comp.strong+'/8 · Rotazione '+comp.rotation+'/19.';
-  if(suggested.excluded?.length&&language==='it')message+=' Fuori per turno di rotazione: '+suggested.excluded.map(p=>p.game_name||p.id).join(', ')+'.';
-  if(suggested.atRiskExcluded?.length)message+=' Esclusioni ripetute: '+suggested.atRiskExcluded.map(p=>p.game_name||p.name||p.id).join(', ')+'.';
-  if(warnings)message+=' Vincoli in conflitto, verifica prima del salvataggio: '+warnings+'.';
+  let message='Team '+side.toUpperCase()+' · '+selectedCounts.starter+'/20 '+labText('starters')+', '+selectedCounts.reserve+'/10 '+labText('reserves')+'. '+labels.done;
+  const comp=suggested.groupComposition;
+  if(comp)message+=' '+['core','strong','rotation'].map((group,i)=>t1GroupName(group)+' '+comp[group]+'/'+[3,8,19][i]).join(' · ')+'.';
+  if(suggested.excluded?.length)message+=' '+labels.out+' · '+suggested.excluded.map(p=>p.game_name||p.id).join(', ')+'.';
+  if(suggested.atRiskExcluded?.length)message+=' '+labels.repeat+' · '+suggested.atRiskExcluded.map(p=>p.game_name||p.name||p.id).join(', ')+'.';
+  if(warnings.includes('strong-manual-split'))message+=' '+labels.split;
   if(status)status.textContent=message;setSimpleStatus(message);
  };
  const apply=textNode('button',({it:'Continua alle assegnazioni',en:'Continue to assignments',fr:'Continuer vers les affectations',es:'Continuar a las asignaciones',de:'Weiter zu den Zuweisungen'})[(getContext()?.lang||'it').slice(0,2)]||'Continua alle assegnazioni');
@@ -1243,7 +1289,7 @@ function generateTactical(){if(!officer(getContext())||!generated?.result?.compl
 
 const tr=k=>(translations[getContext()?.lang]||translations.it)[k]||translations.it[k]||k;
 function msg(s='',error=false){const el=$('ds-lineups-msg');if(el){el.textContent=s;el.classList.toggle('error',error)}}
-function clear(){rotationCycle=null;resetLocalDraftState();renderLocalDraftNotice();confirmedRevision={a:null,b:null};confirmedConflict={a:null,b:null};signupSeq++;signupReviewed=null;signupPending=null;signupFailed=false;renderSignupNotice();archiveSelected=null;archiveLoadedFor='';battleArchive=[];battleRevisions={a:0,b:0};battleRevisionIdentity='';simplePicks={a:new Map(),b:new Map()};simpleInitialized.clear();simpleTab="home";simpleFinalEnabled={a:false,b:false};simpleConfirmed={a:false,b:false};resetTactical();tacticalPreferences.clear();loaded=[];allRoster=[];loadedAllianceId='';groups.clear();savedGroups.clear();rotationStats.clear();previousExclusions.clear();rotationHistoryAvailable=false;manualRosterFallback=false;week='';schedule=null;locked=false;persistAvailable=false;savedDraft=null;generated=null;const persist=$('ds-lineups-persist');if(persist)persist.textContent='';setSaveButtons();$('ds-lineups-output')?.replaceChildren();$('ds-manual-editor')?.classList.add('hidden');$('ds-lineups-classifications')?.replaceChildren();$('ds-lineups-editor')?.classList.add('hidden');if($('ds-lineups-generate'))$('ds-lineups-generate').disabled=true;if($('ds-lineups-week'))$('ds-lineups-week').textContent=''}
+function clear(){if(cutoffTimer!==null)clearTimeout(cutoffTimer);cutoffTimer=null;manualWindow=false;rotationCycle=null;resetLocalDraftState();renderLocalDraftNotice();confirmedRevision={a:null,b:null};confirmedConflict={a:null,b:null};signupSeq++;signupReviewed=null;signupPending=null;signupFailed=false;renderSignupNotice();archiveSelected=null;archiveLoadedFor='';battleArchive=[];battleRevisions={a:0,b:0};battleRevisionIdentity='';simplePicks={a:new Map(),b:new Map()};simpleInitialized.clear();simpleTab="home";simpleFinalEnabled={a:false,b:false};simpleConfirmed={a:false,b:false};resetTactical();tacticalPreferences.clear();loaded=[];allRoster=[];loadedAllianceId='';groups.clear();savedGroups.clear();rotationStats.clear();previousExclusions.clear();rotationHistoryAvailable=false;manualRosterFallback=false;week='';schedule=null;locked=false;persistAvailable=false;savedDraft=null;generated=null;const persist=$('ds-lineups-persist');if(persist)persist.textContent='';setSaveButtons();$('ds-lineups-output')?.replaceChildren();$('ds-manual-editor')?.classList.add('hidden');$('ds-lineups-classifications')?.replaceChildren();$('ds-lineups-editor')?.classList.add('hidden');if($('ds-lineups-generate'))$('ds-lineups-generate').disabled=true;if($('ds-lineups-week'))$('ds-lineups-week').textContent=''}
 function setSaveButtons(){const a=$('ds-lineups-save-groups'),b=$('ds-lineups-save-draft');if(a)a.disabled=busy||!persistAvailable||!loaded.length||!officer(getContext());if(b)b.disabled=busy||!persistAvailable||!generated||!officer(getContext())||locked;}
 function persistenceMessage(text){const el=$('ds-lineups-persist');if(el)el.textContent=text;}
 function missingSchema(e){return ['42P01','PGRST205','PGRST116'].includes(e?.code)||/relation .*does not exist|could not find the table/i.test(e?.message||'')}
@@ -1251,7 +1297,7 @@ function saveIdentity(){const c=getContext();return {allianceId:c?.allianceId,we
 function sameIdentity(s){return officer(getContext())&&getContext()?.allianceId===s.allianceId&&week===s.week;}
 function renderSavedDraft(){if(!savedDraft||!Array.isArray(savedDraft.assignments?.a?.starters))return;const box=$('ds-lineups-output');box.replaceChildren();box.append(textNode('p',tr('loadedDraft'),'muted small'));const byId=new Map(loaded.map(p=>[p.id,p]));for(const e of ['a','b']){const team=savedDraft.assignments[e];if(!team)continue;const section=document.createElement('section');section.className='ds-lineups-team';section.append(textNode('h4',tr('missing'+e.toUpperCase())));for(const pos of ['starters','reserves']){section.append(textNode('h5',tr(pos)+' ('+(team[pos]||[]).length+')'));const ol=document.createElement('ol');for(const id of team[pos]||[]){const p=byId.get(id);ol.append(textNode('li',p?.game_name||tr('missingPlayer')+id))}section.append(ol)}box.append(section)}}
 function reset(){++request;clear();msg()}
-function open(){if(!officer(getContext())){reset();const restricted=$('ds-lineups-area');if(restricted)restricted.classList.add('hidden');return}root.ACCDSChatPresets?.open(getContext());void root.ACCSyncSharedStrategies?.();if(loadedAllianceId&&getContext()?.allianceId!==loadedAllianceId)reset();const ok=officer(getContext())&&Boolean(getContext()?.allianceId);const box=$('ds-lineups-area');if(!box)return;box.classList.toggle('hidden',!ok);if(!ok){reset();return}translate();if(!week)msg(tr('loading'));ensureLoaded();simpleRender()}
+function open(){syncAvailability();if(!officer(getContext())){reset();const restricted=$('ds-lineups-area');if(restricted)restricted.classList.add('hidden');return}root.ACCDSChatPresets?.open(getContext());void root.ACCSyncSharedStrategies?.();if(loadedAllianceId&&getContext()?.allianceId!==loadedAllianceId)reset();const ok=officer(getContext())&&Boolean(getContext()?.allianceId);const box=$('ds-lineups-area');if(!box)return;box.classList.toggle('hidden',!ok);if(!ok){reset();return}translate();if(!week)msg(tr('loading'));ensureLoaded();simpleRender()}
 let loadingFor='';
 function ensureLoaded(){
  const c=getContext();if(!officer(c)||!c.allianceId)return;
@@ -1282,13 +1328,8 @@ async function load(){const ctx=getContext();if(!officer(ctx)||!ctx.allianceId){
  if(!schedule){msg(tr('missing'),true);return}
  allRoster=players.data||[];
  const picks=signupStates(regs.data);signupReviewed=picks;signupPending=null;signupFailed=false;
- manualRosterFallback=picks.size===0;
- // After sign-up closure, a tactical plan can be prepared from the complete
- // membership roster without reopening or modifying registration data.
- // Manual verification remains the officer's responsibility; automatic
- // matchmaking suggestions are disabled in this state.
- loaded=(players.data||[]).filter(p=>postCloseManual()||manualRosterFallback||['a','b','both'].includes(picks.get(p.id)))
-  .map(p=>({...p,availability:(postCloseManual()||manualRosterFallback)?'both':picks.get(p.id)}));
+ rebuildAvailability();
+ watchCutoff();
  // Restricted tables are entirely optional until reviewed and deployed on acc-test.
  const [privateGroups,privateDraft,confirmedTeams]=await Promise.all([
   client.from('acc_ds_planner_groups').select('player_id,group_code,revision').eq('alliance_id',aid),
@@ -1469,6 +1510,7 @@ document.addEventListener('acc:ds-registrations-updated',event=>{
  if(!loadedAllianceId||loadedAllianceId!==ctx?.allianceId||week!==getWeek()){
   ensureLoaded();return;
  }
+ if(typeof detail.locked==='boolean'&&detail.week===week)locked=detail.locked;
  if(signupReviewed)void readSignups();
 });
 root.ACCLineups={init,open,reset,translate,load,ensureLoaded,refreshStrategies:translateTactical};

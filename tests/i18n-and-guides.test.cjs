@@ -238,3 +238,14 @@ test('acc-boot.js binds auth logo fallback cleanly without inline onerror', () =
   assert.equal(logoEl.alt, 'Alliance Command Center');
   assert.equal(errorHandler, null, 'Fallback removes error listener after terminal fallback');
 });
+
+test('VS victory condition and Desert Storm section headings in every language',()=>{
+  for(const lang of LANGS){
+    const events=JSON.parse(fs.readFileSync(path.join(SITE_DIR,'guides','editorial','events-'+lang+'.json'),'utf8'));
+    const vs=events.find(g=>g.id==='vs').sections[0].content[0].text;
+    assert.match(vs,/7 (punti|points|puntos|Punkte)/);
+    assert.doesNotMatch(vs,/\. 7 | \. /);
+    const desert=events.find(g=>g.id==='desert').sections;
+    assert.notEqual(desert[1].title,desert[2].title);
+  }
+});

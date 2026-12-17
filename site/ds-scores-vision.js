@@ -7,27 +7,33 @@ const aliases={phil:'takeachillphil',baba:'babayaga2407',mrpauli:'mrpauli',direc
 const token=s=>aliases[clean(s)]||clean(s);
 const digits=s=>String(s||'').replace(/[^0-9]/g,'');
 const isScore=s=>/^\d{4,9}$/.test(digits(s)) && !/\d{4}[-/]\d{2}[-/]\d{2}/.test(s);
-function parseText(raw){
+const normalizeTag=value=>String(value||'').normalize('NFKC').replace(/[\s\[\]]/g,'').toUpperCase();
+const tagPattern=/\[([^\[\]]{1,20})\]\s*(.*)$/u;
+function parseText(raw,expectedTag=''){
  const lines=String(raw||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),out=[];
+ const wanted=normalizeTag(expectedTag);
  for(let i=0;i<lines.length;i++){
-  const normalized=lines[i].replace(/\[\s*L\s*A\s*D\s*G\s*\]/ig,'[LADG]');
-  const marker=normalized.match(/\[LADG\]\s*(.+)/i);if(!marker)continue;
-  let name=marker[1].trim(), score='';
+  const line=lines[i],marker=line.match(tagPattern);
+  if(!marker)continue;
+  const tag=normalizeTag(marker[1]);
+  if(!tag||wanted&&tag!==wanted)continue;
+  let name=marker[2].trim(),score='';
   const attached=name.match(/\s+(\d{4,9}|\d{1,3}(?:[., ]\d{3}){1,3})\s*$/);
   if(attached){score=digits(attached[1]);name=name.slice(0,attached.index).trim();}
-  if(!score){for(let j=i+1;j<Math.min(i+4,lines.length);j++){
-   if(/\[\s*L\s*A\s*D\s*G\s*\]/i.test(lines[j]))break;
-   if(/^\d{4}[-/]\d{2}[-/]\d{2}/.test(lines[j]))break;
-   if(isScore(lines[j])){score=digits(lines[j]);i=j;break}
-  }}
-  const rm=normalized.slice(0,normalized.indexOf('[LADG]')).match(/(?:^|\s)(\d{1,2})(?:\s|$)/);
-  if(name&&/^\d{4,9}$/.test(score))out.push({rank:rm?Number(rm[1]):null,readName:name,score:Number(score)});
+  if(!score)for(let j=i+1;j<Math.min(i+4,lines.length);j++){
+   const next=lines[j];
+   if(/[\[\]]/.test(next)||/^\d{4}[-/]\d{2}[-/]\d{2}/.test(next))break;
+   if(/^[\d., '’]+$/.test(next)&&isScore(next)){score=digits(next);i=j;break}
+   if(/\p{L}/u.test(next))break;
+  }
+  const rm=line.slice(0,marker.index).match(/(?:^|\s)(\d{1,2})(?:\s|$)/);
+  if(name&&/^\d{4,9}$/.test(score))out.push({tag,rank:rm?Number(rm[1]):null,readName:name,score:Number(score)});
  }
  return out;
 }
 function parsePaste(text){return String(text||'').split(/\r?\n/).map(line=>{
  const m=line.trim().match(/^\s*(?:(\d{1,2})\s*[;\t|]\s*)?(.*?)\s*[;\t|]\s*([\d .,'’]+)\s*$/);
- if(!m)return null;const score=Number(digits(m[3]));return m[2]&&Number.isSafeInteger(score)?{rank:m[1]?Number(m[1]):null,readName:m[2].replace(/^\[LADG\]/i,'').trim(),score}:null;
+ if(!m)return null;const score=Number(digits(m[3]));return m[2]&&Number.isSafeInteger(score)?{rank:m[1]?Number(m[1]):null,readName:m[2].replace(/^\[[^\[\]]{1,20}\]/u,'').trim(),score}:null;
 }).filter(Boolean)}
 function distance(a,b){let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const n=[i];for(let j=1;j<=b.length;j++)n[j]=Math.min(n[j-1]+1,p[j]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=n}return p[b.length]}
 // Prefer the saved lineup for this particular Friday and slot; never invent a
@@ -79,6 +85,9 @@ function openDialog(ctx,players,records,onSaved){const overlay=$('div');overlay.
  const expl=$('p','Carica la classifica DS. Il lettore cerca solo posizione, nickname e punti: non legge HQ né potenze T1. Controlla gli abbinamenti prima del salvataggio.');expl.className='muted small';d.append(expl);
  const controls=$('div');controls.className='acc-ds-vision-controls';d.append(controls);const date=$('input');date.type='date';const dt=new Date();dt.setUTCDate(dt.getUTCDate()-((dt.getUTCDay()+2)%7));date.value=dt.toISOString().slice(0,10);const dateLabel=$('label','Venerdì DS');dateLabel.append(date);controls.append(dateLabel);
  const slot=$('select');slot.add(new Option('Team A · 12:00','A'));slot.add(new Option('Team B · 21:00','B'));const slotLabel=$('label','Sessione');slotLabel.append(slot);controls.append(slotLabel);
+ const tagInput=$('input');tagInput.maxLength=20;tagInput.placeholder='ABC';
+ const tagLabel=$('label','Sigla alleanza per OCR (obbligatoria se ci sono più alleanze)');
+ tagLabel.append(tagInput);d.append(tagLabel);
  const files=$('input');files.type='file';files.multiple=true;files.accept='image/png,image/jpeg,image/webp';const fl=$('label','Screenshot della classifica');fl.append(files);d.append(fl);
  const toolbar=$('div');toolbar.className='acc-ds-score-toolbar';const run=$('button','Leggi punteggi dagli screenshot');run.type='button';run.className='acc-action acc-action--primary';toolbar.append(run);d.append(toolbar);
  const manual=$('details');manual.className='acc-ds-score-manual';manual.append($('summary','Inserisci o incolla una classifica'));const paste=$('textarea');paste.rows=4;paste.placeholder='1; PHIL; 4030767\n2; Great Iraq1; 3592738';manual.append(paste);const add=$('button','Aggiungi righe');add.type='button';add.className='acc-action acc-action--secondary';manual.append(add);d.append(manual);
@@ -135,7 +144,15 @@ function openDialog(ctx,players,records,onSaved){const overlay=$('div');overlay.
  date.addEventListener('change',refreshRoster);slot.addEventListener('change',refreshRoster);refreshRoster();
  add.onclick=()=>{const parsed=parsePaste(paste.value);if(!parsed.length){status.textContent='Formato: posizione; nickname; punti (una riga per giocatore).';return}addRows(parsed);paste.value=''};
  run.onclick=async()=>{const images=[...files.files];if(!images.length){status.textContent='Seleziona almeno uno screenshot.';return}run.disabled=true;let worker=null;try{status.textContent='Avvio OCR dedicato ai risultati DS…';const engine=await loadTesseract();worker=await engine.createWorker('eng');await worker.setParameters({tessedit_pageseg_mode: '6',preserve_interword_spaces:'1'});let found=[];
-  for(let i=0;i<images.length;i++){status.textContent=`Lettura classifica ${i+1} di ${images.length}…`;const canvas=await crop(images[i]);const result=await worker.recognize(canvas);const parsed=parseText(result.data.text);found.push(...parsed)}addRows(found);if(!found.length)status.textContent='Non ho individuato righe DS affidabili. Controlla gli screenshot o usa l’inserimento manuale.';
+  for(let i=0;i<images.length;i++){status.textContent=`Lettura classifica ${i+1} di ${images.length}…`;const canvas=await crop(images[i]);const result=await worker.recognize(canvas);const parsed=parseText(result.data.text);found.push(...parsed)}
+  const tags=[...new Set(found.map(r=>r.tag))],wanted=normalizeTag(tagInput.value);
+  if(!wanted&&tags.length>1){
+   status.textContent='Più sigle rilevate ('+tags.join(', ')+'). Inserisci la tua sigla e ripeti la lettura.';
+   tagInput.focus();return;
+  }
+  if(wanted)found=found.filter(r=>r.tag===wanted);
+  if(found.length){tagInput.value=found[0].tag;addRows(found)}
+  if(!found.length)status.textContent='Non ho individuato righe DS affidabili. Controlla gli screenshot o usa l’inserimento manuale.';
  }catch(e){status.textContent='OCR non riuscito: '+String(e.message||e)}finally{try{await worker?.terminate()}catch(_){}run.disabled=false}};
  let saving=false;
  const showSaveMessage=(message)=>{status.textContent=message;try{status.scrollIntoView({behavior:'smooth',block:'nearest'})}catch(_){}};

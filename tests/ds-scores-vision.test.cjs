@@ -9,3 +9,9 @@ assert.deepEqual(rows.map(r=>r.playerId),['x1','x2']);assert(x.validate(rows));
 assert(!x.validate([...rows,rows[0]]));
 assert.equal(x.matchPlayers([{readName:'Directorul92',rank:3,score:100}],players)[0].playerId,'x3');
 console.log('DS OCR parsing and validation PASS');
+
+const mixed='1 [ABC]FintoUno\n2 [XYZ]FintoDue\n1,234,567\n3 [A B C]FintoTre 2.345.678';
+assert.deepEqual(x.parseText(mixed,'abc').map(r=>[r.readName,r.score]),[['FintoTre',2345678]]);
+assert.deepEqual(x.parseText(mixed).map(r=>r.readName),['FintoDue','FintoTre']);
+assert.equal(x.parseText('[ABC]FintoUno\n2 [XYZ]FintoDue\n1234567','ABC').length,0);
+assert.equal(x.parsePaste('1; [ABC]FintoUno; 1234567')[0].readName,'FintoUno');

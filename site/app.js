@@ -506,7 +506,11 @@ function accSetSidebarOpen(open){
     document.body.style.right="0";
     document.body.style.width="100%";
   }
+  const hadFocus=side.contains(document.activeElement);
+  side.inert=!open;
   side.classList.toggle("open",open);
+  if(open)$("close-menu")?.focus({preventScroll:true});
+  else if(hadFocus||accSidebarScrollY!==null)$("open-menu")?.focus({preventScroll:true});
   document.body.classList.toggle("sidebar-open",open);
   $("open-menu")?.setAttribute("aria-expanded",String(open));
   $("sidebar-backdrop")?.classList.toggle("hidden",!open);
@@ -743,7 +747,7 @@ const lineupAssets = [
   ["ds-rotation-history.js?v=ds-queue-v2", "ACCDSRotationHistory", "derive"],
   ["ds-plan-image.js", "ACCBattlePlanImage", "draw"],
   ["ds-chat-presets.js", "ACCDSChatPresets", "open"],
-  ["ds-lineups.js?v=ds-queue-v2", "ACCLineups", "init"]
+  ["ds-lineups.js?v=acc-fixes-1", "ACCLineups", "init"]
 ];
 const lineupAssetRequests=new Map();
 let lineupReady=false,lineupOpenToken=0;

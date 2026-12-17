@@ -7,22 +7,25 @@ const anchor='root.ACCLineups={init,open,reset,translate,load,ensureLoaded,refre
 function setup(){
  let listener,reads=[],ctx={allianceId:'fixture',rank:'R4',lang:'it'};
  // These scenarios exercise sign-up validation before the Thursday cutoff.
- const now=Date.parse('2026-12-16T12:00:00Z');
+ let now=Date.parse('2026-12-16T12:00:00Z');
  class FixtureDate extends Date {
   constructor(...args){super(...(args.length?args:[now]));}
   static now(){return now;}
  }
- const env={Date:FixtureDate,document:{addEventListener:(name,fn)=>{if(name==='acc:ds-registrations-updated')listener=fn},getElementById:()=>null},console};
+ const status={textContent:""};
+ const env={Date:FixtureDate,document:{documentElement:{lang:"it"},addEventListener:(name,fn)=>{if(name==='acc:ds-registrations-updated')listener=fn},getElementById:id=>id==='ds-simple-status'?status:null},console};
  let query=()=>{let resolve;const promise=new Promise(r=>resolve=r);reads.push(resolve);const q={select:()=>q,eq:()=>q,then:promise.then.bind(promise)};return q};
  vm.runInNewContext(source.replace(anchor,anchor+`
  root.fx={
  seed(client,context){getClient=()=>client;getContext=context;week=getWeek();loadedAllianceId='fixture';schedule={server_utc_offset_minutes:-120};allRoster=loaded=[{id:'p1',game_name:'One',availability:'a'},{id:'p2',game_name:'Two',availability:'b'}];signupReviewed=signupStates([{player_id:'p1',availability:'a'},{player_id:'p2',availability:'b'}]);simplePicks={a:new Map([['p1','starter']]),b:new Map([['p2','starter']])};simpleTab='map';generated={result:{events:{a:{starters:[loaded[0]],reserves:[]},b:{starters:[loaded[1]],reserves:[]}}}};tacticalPlans={a:{}};return week;},
  state(){return {tab:simpleTab,a:simplePicks.a.size,b:simplePicks.b.size,generated:!!generated,tactics:!!tacticalPlans,pending:signupPending&&Object.fromEntries(signupPending),error:signupFailed}},
+ save:saveBattlePlan, busy:()=>archiveBusy, refresh:syncAvailability,
+ eligible:signupEligible,canEdit:side=>battleCanEdit(week,side),
  review:reviewSignups, permit:signupsPermitConfirmation
  };
  `),env);
  const week=env.fx.seed({from:query},()=>ctx);
- return {fx:env.fx,ping:(d={})=>listener({detail:{allianceId:'fixture',week,...d}}),reply:(i,data,error=null)=>reads[i]({data,error}),reads,recontext:()=>{ctx={...ctx,allianceId:'other'}}};
+ return {status,at:stamp=>{now=Date.parse(stamp);env.fx.refresh()},fx:env.fx,ping:(d={})=>listener({detail:{allianceId:'fixture',week,...d}}),reply:(i,data,error=null)=>reads[i]({data,error}),reads,recontext:()=>{ctx={...ctx,allianceId:'other'}}};
 }
 const old=[{player_id:'p1',availability:'a'},{player_id:'p2',availability:'b'}], newer=[{player_id:'p1',availability:'b'},{player_id:'p2',availability:'a'}];
 const tick=()=>new Promise(setImmediate);
@@ -49,4 +52,33 @@ test('fresh confirmation check catches a missed live update and guards invalid p
 test('when sign-ups cannot be read, fail safely instead of confirming',async()=>{
  const h=setup();const p=h.fx.permit('a',['p1']);await tick();h.reply(0,null,{message:'offline'});assert.equal(await p,false);
  assert.deepEqual(state(h),{...keep,pending:null,error:true});
+});
+
+test('saving the map stops waiting when signups change or another read wins',async()=>{
+ for(const overlap of [true,false]){
+  const h=setup(),saving=h.fx.save('a');await tick();
+  assert.equal(h.fx.busy(),true);
+  if(overlap){h.ping();await tick();h.reply(1,old);await tick()}
+  h.reply(0,newer);await saving;
+  assert.equal(h.fx.busy(),false);
+  assert.match(h.status.textContent,overlap?/Riprova/:/Aggiorna disponibilità/);
+  assert.deepEqual(state(h),{...keep,pending:overlap?null:{p1:'b',p2:'a'},error:false});
+ }
+});
+test('editor stays open across cutoff and each team locks at its own start',async()=>{
+ const h=setup();
+ h.at('2026-12-17T01:59:59Z');assert(!h.fx.eligible('p2','a'));
+ h.at('2026-12-17T02:00:00Z');assert(h.fx.eligible('p2','a'));
+ const check=h.fx.permit('a',['p2']);await tick();h.reply(0,old);assert(await check);
+ h.at('2026-12-18T11:00:00Z');assert(!h.fx.canEdit('a'));assert(h.fx.canEdit('b'));
+ assert(h.fx.eligible('p1','b'));
+ h.at('2026-12-18T20:00:00Z');assert(!h.fx.canEdit('b'));
+ assert.deepEqual(state(h),{...keep,pending:null,error:false});
+});
+test('lock-only updates switch the manual pool without rebuilding tactics',async()=>{
+ const h=setup();
+ h.ping({locked:true});await tick();h.reply(0,old);await tick();
+ assert(h.fx.eligible('p2','a'));
+ h.ping({locked:false});await tick();h.reply(1,old);await tick();
+ assert(!h.fx.eligible('p2','a'));assert.deepEqual(state(h),{...keep,pending:null,error:false});
 });
