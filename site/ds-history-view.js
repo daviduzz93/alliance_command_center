@@ -319,6 +319,8 @@ function projectHistory({b,m,c,plans,confirmed,registrations,e,linked,p,anchors}
   const sides=verified.get(r.event_friday);
   if(sides&&(sides.has(r.availability)||r.availability==='both'&&sides.size===2))recordMiss(r.event_friday,r.player_id);
  }
+ // Explicitly saved exclusions also cover signups collected outside ACC.
+ for(const row of e.data||[]) recordMiss(row.event_friday,row.player_id);
  official.exclusions=[...excluded.values()];
  return {merged,players,auto,anchor,official};
 }
