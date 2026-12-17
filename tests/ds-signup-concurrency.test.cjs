@@ -6,7 +6,13 @@ const source=fs.readFileSync(require('node:path').join(__dirname, '../site/ds-li
 const anchor='root.ACCLineups={init,open,reset,translate,load,ensureLoaded,refreshStrategies:translateTactical};';
 function setup(){
  let listener,reads=[],ctx={allianceId:'fixture',rank:'R4',lang:'it'};
- const env={document:{addEventListener:(name,fn)=>{if(name==='acc:ds-registrations-updated')listener=fn},getElementById:()=>null},console};
+ // These scenarios exercise sign-up validation before the Thursday cutoff.
+ const now=Date.parse('2026-12-16T12:00:00Z');
+ class FixtureDate extends Date {
+  constructor(...args){super(...(args.length?args:[now]));}
+  static now(){return now;}
+ }
+ const env={Date:FixtureDate,document:{addEventListener:(name,fn)=>{if(name==='acc:ds-registrations-updated')listener=fn},getElementById:()=>null},console};
  let query=()=>{let resolve;const promise=new Promise(r=>resolve=r);reads.push(resolve);const q={select:()=>q,eq:()=>q,then:promise.then.bind(promise)};return q};
  vm.runInNewContext(source.replace(anchor,anchor+`
  root.fx={
