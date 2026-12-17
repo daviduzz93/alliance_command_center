@@ -747,7 +747,8 @@ const lineupAssets = [
   ["ds-rotation-history.js?v=ds-queue-v2", "ACCDSRotationHistory", "derive"],
   ["ds-plan-image.js", "ACCBattlePlanImage", "draw"],
   ["ds-chat-presets.js", "ACCDSChatPresets", "open"],
-  ["ds-lineups.js?v=acc-fixes-1", "ACCLineups", "init"]
+  ["ds-sync.js?v=sync-1","ACCDSSync","start"],
+  ["ds-lineups.js?v=sync-1", "ACCLineups", "init"]
 ];
 const lineupAssetRequests=new Map();
 let lineupReady=false,lineupOpenToken=0;

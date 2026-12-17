@@ -82,3 +82,33 @@ test('lock-only updates switch the manual pool without rebuilding tactics',async
  h.ping({locked:false});await tick();h.reply(1,old);await tick();
  assert(!h.fx.eligible('p2','a'));assert.deepEqual(state(h),{...keep,pending:null,error:false});
 });
+
+test('resume only compatible picks with matching revisions for both resources',()=>{
+ const env={console,document:{addEventListener(){},getElementById:()=>null}};
+ vm.runInNewContext(source.replace(anchor,anchor+`
+ root.resume=(draft)=>{
+  loadedAllianceId='fixture';week=getWeek();battleRevisionIdentity='fixture|'+week;
+  battleCanEdit=()=>true;
+  allRoster=loaded=[{id:'one',availability:'both'},{id:'two',availability:'b'}];
+  confirmedRevision={a:1,b:0};battleRevisions={a:2,b:0};
+  simplePicks.b=new Map([['two','starter']]);
+  return canAutoResume(draft)
+ };`),env);
+ const a={availability:'[]',picks:[['one','reserve']],confirmedRevision:1,battleRevision:2};
+ const check=patch=>env.resume({sides:{a:{...a,...patch}}});
+ assert.equal(check({}),true);
+ for(const patch of [{availability:'changed'},{confirmedRevision:0},{battleRevision:1},{plan:{}},{picks:[]},
+  {picks:[['missing','starter']]},{picks:[['one','starter'],['one','reserve']]},{picks:[['two','starter']]}]){
+   assert.equal(check(patch),false);
+ }
+ assert.equal(env.resume({sides:{a,b:{...a,confirmedRevision:0,battleRevision:0}}}),false);
+});
+test('DS version check catches remote creation, edits and deletion without mutating local state',()=>{
+ const env={};
+ vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../site/ds-sync.js'),'utf8'),env);
+ const local={lineups:{a:1,b:0},plans:{a:0,b:2}};
+ const changes=env.ACCDSSync.diff(local,[{data:[{team:'a',revision:2},{team:'b',revision:1}]},{data:[]}]);
+ assert.equal(JSON.stringify(changes),JSON.stringify([{index:0,side:'a'},{index:0,side:'b'},{index:1,side:'b'}]));
+ assert.equal(local.lineups.a,1);
+ assert.throws(()=>env.ACCDSSync.diff({...local,plans:{}},[{data:[]},{data:[]}]));
+});

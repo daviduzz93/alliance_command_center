@@ -3656,3 +3656,11 @@ button.alliance-chip{
 
 
 
+
+#ds-sync:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-block:8px;overflow-wrap:anywhere}
+#ds-sync>span{flex:1;min-width:130px;color:var(--text-soft)}
+#ds-sync>button,#ds-sync summary{min-height:44px;cursor:pointer}
+#ds-sync summary{padding:12px 0}
+#ds-sync>p,#ds-sync>details{flex-basis:100%;margin:0}
+#ds-sync ul{max-height:18rem;overflow:auto;padding-inline-start:20px}
+#ds-sync li{margin-block:8px;line-height:1.45}

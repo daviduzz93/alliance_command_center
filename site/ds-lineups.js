@@ -231,6 +231,9 @@ function syncTacticalPlanStarters(prev,starters){
  }
  return {...prev,phases};
 }
+function draftAvailability(){
+ return JSON.stringify([...(signupReviewed||[])].sort(([a],[b])=>String(a).localeCompare(String(b))));
+}
 function recordLocalDraft(side){
  if(!localDraftScope||localDraftScope!==localDraftKey()||localDraftPending||!battleCanEdit(week,side))return;
  const picks=[...(simplePicks[side]||new Map())];
@@ -241,7 +244,7 @@ function recordLocalDraft(side){
   const synced=syncTacticalPlanStarters(tacticalPlans[side],starters.map(id=>members.get(id)||{id,game_name:id}));
   if(synced)plan={strategyId:synced.strategyId,phases:Object.fromEntries(root.ACCTactical.PHASES.map(phase=>[phase,(synced.phases[phase]||[]).map(({playerId,building,manual,additionalBuildings})=>({playerId,building,manual,additionalBuildings}))]))};
  }
- localDraftSides[side]={picks,plan,finalEnabled:Boolean(simpleFinalEnabled[side]),confirmedRevision:localRevision(confirmedRevision[side]),
+ localDraftSides[side]={picks,plan,availability:draftAvailability(),finalEnabled:Boolean(simpleFinalEnabled[side]),confirmedRevision:localRevision(confirmedRevision[side]),
   battleRevision:Object.hasOwn(localDraftRecovered,side)?localDraftRecovered[side]:battleRevisionIdentity===loadedAllianceId+'|'+week?localRevision(battleRevisions[side]):null};
  localDraftSeq[side]++;
  persistLocalDraft();renderLocalDraftNotice();
@@ -250,6 +253,27 @@ function forgetLocalDraftSide(side,expected=localDraftSeq[side]){
  if(expected!==localDraftSeq[side])return;
  delete localDraftRecovered[side];
  if(Object.hasOwn(localDraftSides,side)){delete localDraftSides[side];persistLocalDraft();}
+}
+// A stale, partial or ambiguous draft still requires an explicit decision.
+function canAutoResume(draft){
+ if(!draft||signupPending||signupFailed||battleRevisionIdentity!==loadedAllianceId+'|'+week)return false;
+ const roster=new Map(allRoster.map(p=>[p.id,p])),used=new Set();
+ let total=0;
+ for(const side of ['a','b']){
+  const saved=draft.sides?.[side];
+  if(confirmedRevision[side]===null)return false;
+  const picks=saved?decodeLocalPickList(saved.picks,roster):simplePicks[side];
+  if(saved){
+   if(saved.availability!==draftAvailability()||!battleCanEdit(week,side)||!picks.size||picks.size!==saved.picks.length||
+    saved.confirmedRevision!==confirmedRevision[side]||saved.battleRevision!==battleRevisions[side])return false;
+   if([...picks.keys()].some(id=>!signupEligible(id,side)))return false;
+   const starters=[...picks].filter(([,role])=>role==='starter').map(([id])=>roster.get(id));
+   if(saved.plan&&!decodeLocalPlan(saved.plan,starters))return false;
+   total+=picks.size;
+  }
+  for(const id of picks.keys()){if(used.has(id))return false;used.add(id)}
+ }
+ return total>0;
 }
 function resumeLocalDraft(){
  const draft=localDraftPending,key=localDraftKey();
@@ -365,9 +389,28 @@ const person=p=>({id:p.id,name:p.game_name||p.name||p.id,t1_power:Number(p.t1_po
 const models={};const before=simplePlanLanguage;try{for(const lang of ['it','en','fr','es','de']){simplePlanLanguage=lang;models[lang]=simplePlanModel(side)}}finally{simplePlanLanguage=before}
 return {schema:'ACC_BATTLE_PLAN_V1',starters:event.starters.map(person),reserves:event.reserves.map(person),phases:structuredClone(plan.phases),phase3Enabled:Boolean(simpleFinalEnabled[side]),models,language:before,serverUtcOffsetMinutes:Number(schedule?.server_utc_offset_minutes??-120)};
 }
-async function fetchBattleArchive(){const identity=saveIdentity();if(!identity.allianceId||!officer(getContext()))return;archiveBusy=true;try{const {data,error}=await getClient().from('acc_ds_battle_plans').select('alliance_id,event_friday,team,plan,revision,updated_at').eq('alliance_id',identity.allianceId).order('event_friday',{ascending:false}).order('team',{ascending:true});if(error)throw error;if(getContext()?.allianceId!==identity.allianceId)return;battleArchive=data||[];archiveLoadedFor=identity.allianceId;// A list refresh must NEVER advance the revision of an open, possibly stale editor.
+let syncMonitor=null;
+async function fetchBattleArchive(){const token=request,identity=saveIdentity();if(!identity.allianceId||!officer(getContext()))return;archiveBusy=true;try{const {data,error}=await timedPlannerRead(getClient().from('acc_ds_battle_plans').select('alliance_id,event_friday,team,plan,revision,updated_at').eq('alliance_id',identity.allianceId).order('event_friday',{ascending:false}).order('team',{ascending:true}).limit(24));if(error)throw error;if(token!==request||!sameIdentity(identity))return;
+ archiveMore=data.length===24;battleArchive=data||[];archiveLoadedFor=identity.allianceId;// A list refresh must NEVER advance the revision of an open, possibly stale editor.
 const revisionIdentity=identity.allianceId+'|'+identity.week;
-if(battleRevisionIdentity!==revisionIdentity){battleRevisions={a:0,b:0};for(const row of battleArchive.filter(r=>r.event_friday===week))battleRevisions[row.team]=Number(row.revision)||0;battleRevisionIdentity=revisionIdentity}}catch(error){console.warn('Battle archive load error',error);setSimpleStatus(al('failed')+': '+(error.message||error))}finally{archiveBusy=false;simpleRender()}}
+if(battleRevisionIdentity!==revisionIdentity){battleRevisions={a:0,b:0};for(const row of battleArchive.filter(r=>r.event_friday===week))battleRevisions[row.team]=Number(row.revision)||0;battleRevisionIdentity=revisionIdentity}}catch(error){if(token!==request||!sameIdentity(identity))return;console.warn('Battle archive load error',error);setSimpleStatus(al('failed')+': '+(error.message||error))}finally{if(token===request){archiveBusy=false;simpleRender()}}}
+let archiveMore=false;
+async function earlierPlans(){
+ if(archiveBusy||!archiveMore||!battleArchive.length)return;
+ const token=request,identity=saveIdentity(),offset=battleArchive.length;
+ archiveBusy=true;
+ try{
+  const {data,error}=await timedPlannerRead(getClient().from('acc_ds_battle_plans')
+   .select('alliance_id,event_friday,team,plan,revision,updated_at').eq('alliance_id',identity.allianceId)
+   .order('event_friday',{ascending:false}).order('team',{ascending:true}).range(offset,offset+23));
+  if(token!==request||!sameIdentity(identity))return;
+  if(error)throw error;
+  const older=data.filter(x=>!battleArchive.some(r=>r.event_friday===x.event_friday&&r.team===x.team));
+  battleArchive.push(...older);archiveMore=data.length===24&&older.length>0;
+  if(older.length){archiveWeek=older[0].event_friday;archiveSelected=null}
+ }catch{if(token===request)setSimpleStatus(al('failed'))}
+ finally{if(token===request){archiveBusy=false;simpleRender()}}
+}
 async function saveBattlePlan(side){
  if(!simpleAllowed()||!battleCanEdit(week,side)||archiveBusy)return;
  const identity=saveIdentity(),client=getClient(),userId=getContext()?.userId,token=request;
@@ -393,7 +436,7 @@ async function saveBattlePlan(side){
   const {data,error}=await client.rpc('acc_ds_save_battle_plan',{p_alliance_id:identity.allianceId,p_event_friday:identity.week,p_team:side,p_plan:plan,p_expected_revision:expected??0});
   if(!valid())return;
   if(error)throw error;
-  battleRevisions[side]=Number(data);delete localDraftRecovered[side];
+  battleRevisions[side]=Number(data);delete localDraftRecovered[side];void syncMonitor?.check();
   if(revision===localDraftSeq[side])forgetLocalDraftSide(side,revision);
   else if(Object.hasOwn(localDraftSides,side))recordLocalDraft(side);
   setSimpleStatus(al('saved'));await fetchBattleArchive();
@@ -445,6 +488,10 @@ async function deleteBattlePlan(row){
  finally{archiveBusy=false;simpleRender()}
 }
 function renderBattleArchive(host){labBack(host,'home');if(!officer(getContext())){host.replaceChildren();return}const headline=textNode('h3',al('archive'));host.append(headline);const refresh=textNode('button',al('refresh'));refresh.className='secondary';refresh.type='button';refresh.disabled=archiveBusy;refresh.onclick=fetchBattleArchive;host.append(refresh);
+if(archiveMore){
+ const more=textNode('button',({it:'Carica piani precedenti',en:'Load earlier plans',fr:'Plans précédents',de:'Ältere Pläne',es:'Planes anteriores'})[getContext()?.lang]||'Older plans','secondary');
+ more.type='button';more.onclick=earlierPlans;more.disabled=archiveBusy;host.append(more);
+}
 if(archiveLoadedFor!==getContext()?.allianceId){host.append(textNode('p',al('refresh'),'muted'));return}if(!battleArchive.length){host.append(textNode('p',al('empty'),'muted'));return}
 const dates=[...new Set(battleArchive.map(row=>row.event_friday))].sort().reverse();
 if(!dates.includes(archiveWeek)){archiveWeek=dates[0];archiveSelected=null}
@@ -815,7 +862,7 @@ async function confirmSimpleLineup(side){
    await readSignups({report:true});return;
   }
   if(result.error||result.data?.team!==side||result.data?.revision!==next.revision)throw result.error||new Error('Missing confirmation');
-  confirmedRevision[side]=result.data.revision;if(Object.hasOwn(localDraftSides,side)){if(!localDraftSides[side].plan&&localSequence===localDraftSeq[side])forgetLocalDraftSide(side,localSequence);else recordLocalDraft(side);}setSimpleStatus(words[2]);
+  confirmedRevision[side]=result.data.revision;void syncMonitor?.check();if(Object.hasOwn(localDraftSides,side)){if(!localDraftSides[side].plan&&localSequence===localDraftSeq[side])forgetLocalDraftSide(side,localSequence);else recordLocalDraft(side);}setSimpleStatus(words[2]);
  }catch(e){if(token===request&&sameIdentity(identity))setSimpleStatus(words[3]+': '+(e.message||''));}
  finally{confirmingLineup=false;if(token===request&&sameIdentity(identity)){simpleRender();if(simpleTab==='team'&&simpleSide===side&&confirmedConflict[side])$('ds-confirmation-conflict')?.focus();}}
 }
@@ -1289,7 +1336,7 @@ function generateTactical(){if(!officer(getContext())||!generated?.result?.compl
 
 const tr=k=>(translations[getContext()?.lang]||translations.it)[k]||translations.it[k]||k;
 function msg(s='',error=false){const el=$('ds-lineups-msg');if(el){el.textContent=s;el.classList.toggle('error',error)}}
-function clear(){if(cutoffTimer!==null)clearTimeout(cutoffTimer);cutoffTimer=null;manualWindow=false;rotationCycle=null;resetLocalDraftState();renderLocalDraftNotice();confirmedRevision={a:null,b:null};confirmedConflict={a:null,b:null};signupSeq++;signupReviewed=null;signupPending=null;signupFailed=false;renderSignupNotice();archiveSelected=null;archiveLoadedFor='';battleArchive=[];battleRevisions={a:0,b:0};battleRevisionIdentity='';simplePicks={a:new Map(),b:new Map()};simpleInitialized.clear();simpleTab="home";simpleFinalEnabled={a:false,b:false};simpleConfirmed={a:false,b:false};resetTactical();tacticalPreferences.clear();loaded=[];allRoster=[];loadedAllianceId='';groups.clear();savedGroups.clear();rotationStats.clear();previousExclusions.clear();rotationHistoryAvailable=false;manualRosterFallback=false;week='';schedule=null;locked=false;persistAvailable=false;savedDraft=null;generated=null;const persist=$('ds-lineups-persist');if(persist)persist.textContent='';setSaveButtons();$('ds-lineups-output')?.replaceChildren();$('ds-manual-editor')?.classList.add('hidden');$('ds-lineups-classifications')?.replaceChildren();$('ds-lineups-editor')?.classList.add('hidden');if($('ds-lineups-generate'))$('ds-lineups-generate').disabled=true;if($('ds-lineups-week'))$('ds-lineups-week').textContent=''}
+function clear(){syncMonitor?.stop();syncMonitor=null;archiveBusy=false;archiveMore=false;if(cutoffTimer!==null)clearTimeout(cutoffTimer);cutoffTimer=null;manualWindow=false;rotationCycle=null;resetLocalDraftState();renderLocalDraftNotice();confirmedRevision={a:null,b:null};confirmedConflict={a:null,b:null};signupSeq++;signupReviewed=null;signupPending=null;signupFailed=false;renderSignupNotice();archiveSelected=null;archiveLoadedFor='';battleArchive=[];battleRevisions={a:0,b:0};battleRevisionIdentity='';simplePicks={a:new Map(),b:new Map()};simpleInitialized.clear();simpleTab="home";simpleFinalEnabled={a:false,b:false};simpleConfirmed={a:false,b:false};resetTactical();tacticalPreferences.clear();loaded=[];allRoster=[];loadedAllianceId='';groups.clear();savedGroups.clear();rotationStats.clear();previousExclusions.clear();rotationHistoryAvailable=false;manualRosterFallback=false;week='';schedule=null;locked=false;persistAvailable=false;savedDraft=null;generated=null;const persist=$('ds-lineups-persist');if(persist)persist.textContent='';setSaveButtons();$('ds-lineups-output')?.replaceChildren();$('ds-manual-editor')?.classList.add('hidden');$('ds-lineups-classifications')?.replaceChildren();$('ds-lineups-editor')?.classList.add('hidden');if($('ds-lineups-generate'))$('ds-lineups-generate').disabled=true;if($('ds-lineups-week'))$('ds-lineups-week').textContent=''}
 function setSaveButtons(){const a=$('ds-lineups-save-groups'),b=$('ds-lineups-save-draft');if(a)a.disabled=busy||!persistAvailable||!loaded.length||!officer(getContext());if(b)b.disabled=busy||!persistAvailable||!generated||!officer(getContext())||locked;}
 function persistenceMessage(text){const el=$('ds-lineups-persist');if(el)el.textContent=text;}
 function missingSchema(e){return ['42P01','PGRST205','PGRST116'].includes(e?.code)||/relation .*does not exist|could not find the table/i.test(e?.message||'')}
@@ -1297,7 +1344,7 @@ function saveIdentity(){const c=getContext();return {allianceId:c?.allianceId,we
 function sameIdentity(s){return officer(getContext())&&getContext()?.allianceId===s.allianceId&&week===s.week;}
 function renderSavedDraft(){if(!savedDraft||!Array.isArray(savedDraft.assignments?.a?.starters))return;const box=$('ds-lineups-output');box.replaceChildren();box.append(textNode('p',tr('loadedDraft'),'muted small'));const byId=new Map(loaded.map(p=>[p.id,p]));for(const e of ['a','b']){const team=savedDraft.assignments[e];if(!team)continue;const section=document.createElement('section');section.className='ds-lineups-team';section.append(textNode('h4',tr('missing'+e.toUpperCase())));for(const pos of ['starters','reserves']){section.append(textNode('h5',tr(pos)+' ('+(team[pos]||[]).length+')'));const ol=document.createElement('ol');for(const id of team[pos]||[]){const p=byId.get(id);ol.append(textNode('li',p?.game_name||tr('missingPlayer')+id))}section.append(ol)}box.append(section)}}
 function reset(){++request;clear();msg()}
-function open(){syncAvailability();if(!officer(getContext())){reset();const restricted=$('ds-lineups-area');if(restricted)restricted.classList.add('hidden');return}root.ACCDSChatPresets?.open(getContext());void root.ACCSyncSharedStrategies?.();if(loadedAllianceId&&getContext()?.allianceId!==loadedAllianceId)reset();const ok=officer(getContext())&&Boolean(getContext()?.allianceId);const box=$('ds-lineups-area');if(!box)return;box.classList.toggle('hidden',!ok);if(!ok){reset();return}translate();if(!week)msg(tr('loading'));ensureLoaded();simpleRender()}
+function open(){syncAvailability();if(!officer(getContext())){reset();const restricted=$('ds-lineups-area');if(restricted)restricted.classList.add('hidden');return}root.ACCDSChatPresets?.open(getContext());void root.ACCSyncSharedStrategies?.();if(loadedAllianceId&&getContext()?.allianceId!==loadedAllianceId)reset();const ok=officer(getContext())&&Boolean(getContext()?.allianceId);const box=$('ds-lineups-area');if(!box)return;box.classList.toggle('hidden',!ok);if(!ok){reset();return}translate();if(!week)msg(tr('loading'));ensureLoaded();simpleRender();void syncMonitor?.check(true)}
 let loadingFor='';
 function ensureLoaded(){
  const c=getContext();if(!officer(c)||!c.allianceId)return;
@@ -1346,7 +1393,18 @@ async function load(){const ctx=getContext();if(!officer(ctx)||!ctx.allianceId){
  }
  loadAlgorithmSettings();await loadRotationHistory(aid,when,token);if(token!==request||getContext()?.allianceId!==aid)return;
  readLocalDraft();
- renderRows();simpleRender();setSaveButtons();fetchBattleArchive();persistenceMessage(tr(persistAvailable?'schemaReady':'schemaMissing'));
+ renderRows();simpleRender();setSaveButtons();
+ const offered=localDraftPending;
+ await fetchBattleArchive();
+ if(token!==request||!sameIdentity({allianceId:aid,week:when})||ctx.userId!==getContext()?.userId)return;
+ if(offered&&offered===localDraftPending&&canAutoResume(offered))resumeLocalDraft();
+ syncMonitor=root.ACCDSSync?.start({
+  client,context:getContext,week:when,
+  valid:()=>token===request&&sameIdentity({allianceId:aid,week:when})&&getWeek()===when,
+  versions:()=>({lineups:{...confirmedRevision},plans:battleRevisionIdentity===aid+'|'+when?{...battleRevisions,...localDraftRecovered}:{} }),
+  signupCheck:()=>{if(!confirmingLineup&&!archiveBusy)void readSignups({report:true})}
+ });
+ persistenceMessage(tr(persistAvailable?'schemaReady':'schemaMissing'));
  if(savedDraft)renderSavedDraft();
  msg((locked?tr('closed')+' ':'')+tr('ready')+loaded.length+(loaded.length?'. '+tr('refresh'):''),!loaded.length);
  }catch(e){if(token===request){clear();console.warn('DS lineups load failed',e);msg(tr('failed'),true)}}
