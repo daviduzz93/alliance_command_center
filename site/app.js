@@ -202,7 +202,7 @@ function showOnboard(){
 }
 function choosePanel(which){$("choices").classList.add("hidden");$("alliance-list-section").classList.add("hidden");$("make-panel").classList.toggle("hidden",which!=="make");$("join-panel").classList.toggle("hidden",which!=="join")}
 async function getMemberships(){const {data,error}=await sb.from("alliance_memberships").select("alliance_id,role,rank,game_player_name").eq("user_id",user.id);if(error)throw error;return data||[]}
-async function enterAlliance(id,r,rank,playerName="",restorePage="home"){const {data,error}=await sb.from("alliances").select("id,name,server_number").eq("id",id).single();if(error)throw error;alliance=data;role=r;memberRank=rank||(r==="owner"?"R5":r==="manager"?"R4":"R1");window.ACCRefreshDSAccess?.();accSyncCalendarAccess();accRefreshWeeklyEvents();membersRequest++;membersCache=[];window.ACCRoster?.reset();window.ACCTrains?.reset();window.ACCDS?.reset();window.ACCLineups?.reset();currentPlayerName=playerName||"";inviteCode=null;inviteRequest++;inviteBusy=false;inviteControls();if(window.ACCTheme)window.ACCTheme.setAlliance(data.id);showOnly("app");$("alliance-label").textContent=data.name;$("server-label").textContent="Server #"+data.server_number;updateUserLabel();loadEmblem();refreshAllianceSettings();accRememberAlliance();
+async function enterAlliance(id,r,rank,playerName="",restorePage="home"){const {data,error}=await sb.from("alliances").select("id,name,server_number").eq("id",id).single();if(error)throw error;alliance=data;role=r;memberRank=rank||(r==="owner"?"R5":r==="manager"?"R4":"R1");window.ACCRefreshDSAccess?.();accSyncCalendarAccess();accRefreshWeeklyEvents();membersRequest++;membersCache=[];window.ACCRoster?.reset();window.ACCTrains?.reset();window.ACCDS?.reset();window.ACCLineups?.reset();currentPlayerName=playerName||"";inviteCode=null;inviteRequest++;inviteBusy=false;inviteControls();if(window.ACCTheme)window.ACCTheme.setAlliance(data.id);showOnly("app");document.dispatchEvent(new Event("acc:workspace"));$("alliance-label").textContent=data.name;$("server-label").textContent="Server #"+data.server_number;updateUserLabel();loadEmblem();refreshAllianceSettings();accRememberAlliance();
 // During startup restoration, do not overwrite the browser's DS sub-route
 // with the temporary default "home" route.
 const restoringDS=restorePage==="ds";
@@ -507,7 +507,7 @@ function accSetSidebarOpen(open){
     document.body.style.width="100%";
   }
   const hadFocus=side.contains(document.activeElement);
-  side.inert=!open;
+  side.inert=!open && innerWidth<1000;
   side.classList.toggle("open",open);
   if(open)$("close-menu")?.focus({preventScroll:true});
   else if(hadFocus||accSidebarScrollY!==null)$("open-menu")?.focus({preventScroll:true});
@@ -882,11 +882,157 @@ $("open-menu").onclick=()=>accSetSidebarOpen(!$("sidebar").classList.contains("o
 function showRecovery(){
   showOnly("auth");$("login-form").classList.add("hidden");$("register-form").classList.add("hidden");$("oauth-auth-section")?.classList.add("hidden");$("forgot-password").classList.add("hidden");$("recovery-form").classList.remove("hidden");setMsg("auth-msg","");
 }
+function initAccScenes(){
+ const dock=$('dock'),nav=document.querySelector('#sidebar nav');
+ const sync=()=>{
+   $('sidebar').inert=innerWidth<1000&&!$('sidebar').classList.contains('open');
+   dock.hidden=$('app').classList.contains('hidden')||$('sidebar').classList.contains('open');
+   dock.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.dest===currentPage?'page':'false'));
+ };
+ new MutationObserver(sync).observe($('app'),{attributes:true,attributeFilter:['class']});
+ new MutationObserver(sync).observe($('sidebar'),{attributes:true,attributeFilter:['class'],subtree:true});
+ window.addEventListener('resize',()=>{if(innerWidth>=1000&&$('sidebar').classList.contains('open'))accCloseSidebar();sync()});sync();
+ $('flip').onclick=()=>{const v=ACCTheme.getMode()==='light'?'dark':'light';ACCTheme.setMode(v)};
+
+ const hero=document.querySelector('#page-home .home-hero');
+ hero.className='cover1';
+ hero.innerHTML='<div class="headline"><small></small><h2>Home</h2></div><i></i>';
+ function update(){
+ const strings=({
+  it:['Oggi','Apri i treni','Treni'],en:['Today','Open trains','Trains'],
+  de:['Heute','Züge öffnen','Züge'],fr:['Aujourd’hui','Voir les trains','Trains'],
+  es:['Hoy','Ver trenes','Trenes']
+ })[lang];
+ refreshDate();
+ const action=$('acc-next-move');
+ const title=document.createElement('h3');title.textContent=strings[0];
+ const train=document.createElement('article');
+ train.innerHTML='<small>'+strings[2]+'</small><strong>'+({it:'Due treni gratuiti',en:'Two free trains',de:'Zwei kostenlose Züge',es:'Dos trenes gratuitos',fr:'Deux trains gratuits'})[lang]+'</strong><p>'+({it:'Controlla i conducenti e le assegnazioni della settimana.',en:'Check drivers and weekly assignments.',de:'Fahrer und Wochenplan prüfen.',es:'Revisa los conductores y el plan semanal.',fr:'Vérifiez les conducteurs et le planning.'})[lang]+'</p><button type="button">'+strings[1]+' →</button>';
+ train.querySelector('button').onclick=()=>{showPage('trains');scrollTo(0,0)};
+ $('brief').replaceChildren(title,action,train);
+ }
+ update();document.addEventListener('acc:language-changed',update);
+ function refreshDate(){
+  const stamp=new Intl.DateTimeFormat(lang,{weekday:'short',day:'numeric',month:'short'}).format(new Date())+(navigator.onLine?'':' · OFFLINE');
+  document.querySelectorAll('.cover1 .headline small').forEach(node=>node.textContent=stamp);
+ }
+ for(const e of ['online','offline','pageshow'])window.addEventListener(e,refreshDate);
+ document.addEventListener('visibilitychange',refreshDate);
+ const ids=['brief','acc-weekly-today','acc-arms-race','acc-alliance-vs','acc-shiny-disclosure'];
+ const choices=Array.from(nav.querySelectorAll('[data-page]'),b=>b.dataset.page).filter(x=>x!=='home');
+ const defaults=()=>({links:['ds','trains','calendar'],order:ids.slice(),off:[]});
+ let prefKey;
+ let state=defaults(),persist=true;
+ function loadPrefs(){
+  prefKey='acc.layout.13.'+user.id+'.'+alliance.id;
+  state=defaults();persist=true;
+ try{
+  const v=JSON.parse(localStorage.getItem(prefKey));
+  const ok=(a,list,n)=>Array.isArray(a)&&a.length===n&&new Set(a).size===n&&a.every(k=>list.includes(k));
+  if(v&&ok(v.links,choices,3)&&ok(v.order,ids,5)&&ok(v.off,ids,v.off?.length))state=v;
+ }catch{persist=false}
+ }
+ const el=(tag,txt,cls)=>{const a=document.createElement(tag);if(txt)a.textContent=txt;if(cls)a.className=cls;return a};
+ const button=(txt,fn)=>{const b=el('button',txt);b.type='button';b.onclick=fn;return b};
+ const panel=el('details',null,'acc-settings-group');panel.id='personal';
+ document.querySelector('#page-settings .acc-settings-groups').prepend(panel);
+ const summary=el('summary',null,'acc-settings-group-summary'),area=el('div'),status=el('small');
+ status.setAttribute('role','status');panel.append(summary,area,status);
+ const feed=document.querySelector('#page-home .acc-home-events-grid');feed.id='feed';
+ const empty=el('div'),edit=button('',()=>{showPage('settings');panel.open=true;summary.focus();panel.scrollIntoView({block:'start'})});
+ empty.id='emptyFeed';empty.append(el('p'),edit);feed.after(empty);
+ const words={
+ it:'Personalizzazione|Barra mobile e schede della Home|Barra mobile|Home resta fissa. Puoi scegliere tre sezioni diverse.|Schede della Home|Oggi|Prossimi eventi|Corsa alle Armi|VS del giorno|Compiti Brillanti|Sposta su|Sposta giù|Mostra|Ripristina predefiniti|Salvato su questo dispositivo|Solo per questa sessione|Nessuna scheda visibile|Personalizza Home|Posizione|Treni|Calendario',
+ en:'Personalization|Mobile bar and Home cards|Mobile bar|Home stays fixed. Choose three different sections.|Home cards|Today|Upcoming events|Arms Race|Daily VS|Shiny tasks|Move up|Move down|Show|Reset defaults|Saved on this device|This session only|No cards visible|Customize Home|Position|Trains|Calendar',
+ fr:'Personnalisation|Barre mobile et accueil|Barre mobile|Accueil reste fixe. Choisissez trois sections différentes.|Cartes d’accueil|Aujourd’hui|Prochains événements|Course aux armes|VS du jour|Tâches brillantes|Monter|Descendre|Afficher|Réinitialiser|Enregistré sur cet appareil|Session uniquement|Aucune carte visible|Personnaliser|Position|Trains|Agenda',
+ de:'Anpassung|Mobile Leiste und Startseite|Mobile Leiste|Home bleibt fest. Wähle drei verschiedene Bereiche.|Startkarten|Heute|Nächste Termine|Wettrüsten|Tages-VS|Glanzaufgaben|Nach oben|Nach unten|Anzeigen|Zurücksetzen|Auf diesem Gerät gespeichert|Nur diese Sitzung|Keine Karten sichtbar|Anpassen|Position|Züge|Kalender',
+ es:'Personalización|Barra móvil y tarjetas de inicio|Barra móvil|Inicio permanece fijo. Elige tres secciones diferentes.|Tarjetas de inicio|Hoy|Próximos eventos|Carrera de armamento|VS diario|Tareas brillantes|Subir|Bajar|Mostrar|Restablecer|Guardado en este dispositivo|Solo esta sesión|Sin tarjetas visibles|Personalizar|Posición|Trenes|Agenda'};
+ function layout(focus){
+  const t=(words[lang]||words.it).split('|');
+  const source=k=>nav.querySelector('[data-page="'+k+'"]');
+  const name=k=>source(k).textContent.trim();
+  const heading=el('span',null,'acc-settings-group-heading');heading.append(el('strong',t[0]),el('small',t[1]));
+  summary.replaceChildren(heading,el('span','⌄','acc-settings-chevron'));
+  dock.replaceChildren();
+  for(const key of ['home',...state.links]){
+   const b=button('',()=>{source(key).click();scrollTo(0,0)});
+   b.dataset.dest=key;b.setAttribute('aria-label',name(key));
+   b.append(source(key).querySelector('svg').cloneNode(true),el('span',({home:'Home',ds:'DS',trains:t[19],calendar:t[20]})[key]||name(key)));
+   dock.append(b);
+  }
+  sync();
+  area.replaceChildren(el('h3',t[2]),el('p',t[3]));
+  const save=id=>{try{localStorage.setItem(prefKey,JSON.stringify(state));persist=true}catch{persist=false}layout(id)};
+  state.links.forEach((key,i)=>{
+   const label=el('label',t[18]+' '+(i+2)),sel=el('select');sel.id='pick'+i;
+   for(const k of choices){
+    const opt=new Option(name(k),k);opt.disabled=k!==key&&state.links.includes(k);sel.add(opt);
+   }
+   sel.value=key;sel.onchange=()=>{state.links[i]=sel.value;save(sel.id)};
+   label.append(sel);area.append(label);
+  });
+  area.append(el('h3',t[4]));
+  for(const [i,id] of state.order.entries()){
+   const node=$(id),off=state.off.includes(id),text=t[5+ids.indexOf(id)];
+   node.classList.toggle('userOff',off);feed.append(node);
+   const row=el('div',null,'prefRow'),label=el('label'),check=el('input');
+   check.type='checkbox';check.id='show-'+id;check.checked=!off;check.setAttribute('aria-label',t[12]+' '+text);
+   check.onchange=()=>{state.off=off?state.off.filter(x=>x!==id):[...state.off,id];save(check.id)};
+   label.append(check,el('span',text));row.append(label);
+   for(const d of [-1,1]){
+    const j=i+d,b=button(d<0?'↑':'↓',()=>{state.order.splice(i,1);state.order.splice(j,0,id);save(j===0||j===4?('move'+(-d)+id):b.id)});
+    b.disabled=j<0||j>=ids.length;b.id='move'+d+id;b.setAttribute('aria-label',t[d<0?10:11]+' · '+text);row.append(b);
+   }
+   area.append(row);
+  }
+  empty.firstChild.textContent=t[16];edit.textContent=t[17];
+  const reset=button(t[13],()=>{state=defaults();save('prefReset')});reset.id='prefReset';area.append(reset);
+  status.textContent=persist?(focus?t[14]:''):t[15];
+  if(focus)$(focus)?.focus({preventScroll:true});
+ }
+ function activate(){
+  loadPrefs();refreshDate();layout();
+ }
+ document.addEventListener('acc:workspace',activate);
+ if(user && alliance)activate();else layout();
+ document.addEventListener('acc:language-changed',()=>layout());
+ const measureDock=()=>{if(dock.offsetHeight)document.documentElement.style.setProperty('--bar-size',dock.offsetHeight+'px')};
+ new ResizeObserver(measureDock).observe(dock,{box:'border-box'});measureDock();
+ const source=k=>nav.querySelector('[data-page='+k+']');
+ for(const banner of document.querySelectorAll('.acc-hero-banner')){
+  const section=banner.closest('.page').id.slice(5);
+  const art=Array.from(banner.classList).find(s=>s.startsWith('acc-hero-')&&s!=='acc-hero-banner').slice(9);
+  const title=el('h2'),tag=el('small'),block=el('div',null,'headline');
+  block.append(tag,title);
+  const original=el('div',null,'originalIntro');original.append(...banner.childNodes);
+  banner.className='cover1 subCover graphic-'+art;
+  banner.append(block,el('i'),original);
+  const refreshTitle=()=>{
+   tag.textContent=hero.querySelector('small').textContent;
+   title.textContent=section==='ds'?'Desert Storm':section==='calendar'||section==='trains'?dockLabel(section):source(section).textContent.trim();
+   title.style.fontSize='';
+   let sz=parseFloat(getComputedStyle(title).fontSize);
+   while(title.clientWidth&&title.scrollWidth>title.clientWidth+1&&sz>16)title.style.fontSize=(--sz)+'px';
+  };
+  function dockLabel(k){return (words[lang]||words.it).split('|')[k==='calendar'?20:19]}
+  new ResizeObserver(refreshTitle).observe(banner);
+  document.addEventListener('acc:language-changed',refreshTitle);
+  refreshTitle();
+ }
+ for(const head of document.querySelectorAll('.cover1')){
+  const layer=el('div',null,'scene '+Array.from(head.classList).filter(x=>x.startsWith('graphic-')).join(' '));
+  if(layer.matches('.graphic-membri,.graphic-notifiche'))layer.append(el('span',null,'sky-tone'));
+  layer.setAttribute('aria-hidden','true');head.prepend(layer);
+  head.parentElement.classList.add('scenePage');
+ }
+
+}
 async function boot(){
   // Mantieni le schermate di accesso nascoste finché la sessione non è stata verificata.
   showOnly("loading");
   try{const saved=localStorage.getItem("acc_demo_language");if(dict[saved])lang=saved}catch{}
   try{bind();applyLang()}catch(error){console.error("ACC init failed",error);const loc=String(error?.stack||"").match(/app\.js:(\d+):(\d+)/);$("warning").classList.remove("hidden");$("warning").textContent=t("startup-error")+String(error?.name||"UnknownError")+(loc?" · app.js:"+loc[1]:"")+" · "+String(error?.message||"").slice(0,110);return}
+  try{initAccScenes()}catch(error){console.error("ACC scenes",error)}
   if(window.ACC_BOOT_WARNINGS?.length){console.warn("ACC optional modules",window.ACC_BOOT_WARNINGS);const note=$("warning");note.classList.remove("hidden");note.textContent=t("bootWarning")+window.ACC_BOOT_WARNINGS.join(", ");}
   if(!missing&&!window.supabase?.createClient&&window.ACCAuthLibrary)await window.ACCAuthLibrary;
   if(missing||!window.supabase?.createClient){$("warning").classList.remove("hidden");$("warning").textContent=t(missing?"config-warning":"supabase-warning");return}
