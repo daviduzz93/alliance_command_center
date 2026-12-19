@@ -55,9 +55,11 @@
 @media(max-width:370px){#app #alliance-chip{min-width:0}#app .content>header{gap:3px}#flip{width:34px}}
 [data-mode=light] #app #brief .acc-next-move-heading strong,[data-mode=light] #app #acc-weekly-today .acc-week-time,[data-mode=light] #dock button[aria-current=page]{color:#904000!important}
 @media(min-width:1000px){#app .content:has(#page-home:not(.hidden)) header .header-title{visibility:hidden}}
-#feed.acc-home-events-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+/* Navigation lives in the sidebar and dock. Keep stored module preferences intact. */
+#page-home :is(.acc-home-modules-toolbar,#acc-home-module-editor,.home-grid,#acc-home-no-modules){display:none!important}
+#feed.acc-home-events-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px;margin:16px 0}
 #page-home #feed>*{min-width:0;margin:0!important;grid-column:1/-1}
-#page-home #feed>:is(#acc-arms-race,#acc-alliance-vs):not(.userOff):has(+ :is(#acc-arms-race,#acc-alliance-vs):not(.userOff)),#page-home #feed>:is(#acc-arms-race,#acc-alliance-vs):not(.userOff)+:is(#acc-arms-race,#acc-alliance-vs):not(.userOff){grid-column:auto}
+#page-home #feed>:is(#acc-arms-race,#acc-alliance-vs):not(.userOff,[hidden]):has(+ :is(#acc-arms-race,#acc-alliance-vs):not(.userOff,[hidden])),#page-home #feed>:is(#acc-arms-race,#acc-alliance-vs):not(.userOff,[hidden])+:is(#acc-arms-race,#acc-alliance-vs):not(.userOff,[hidden]){grid-column:auto}
 #app #page-home #feed>.userOff,#app #page-home #feed>[hidden],#feed:has(>:not(.userOff,[hidden]))+#emptyFeed{display:none!important}
 #personal>div{padding:0 16px 12px}
 #personal h3{margin:18px 0 8px;font-size:17px}
@@ -76,7 +78,7 @@
 #emptyFeed{text-align:center;padding:24px}
 #dock button{min-width:0;align-content:center;overflow-wrap:anywhere}
 #dock span{max-width:100%}
-@media(max-width:500px){#feed.acc-home-events-grid{grid-template-columns:minmax(0,1fr)}#personal>div{padding:0 10px 12px}}
+@media(max-width:500px){#personal>div{padding:0 10px 12px}}
 #app .cover1{--extend:0px;height:calc(132px + var(--extend));padding-bottom:var(--extend);margin-bottom:calc(-1 * var(--extend));pointer-events:none}
 #page-home:has(#feed>#brief:first-child:not(.userOff)) .cover1{--extend:48px}
 #app .scene i{top:66%}
