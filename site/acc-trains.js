@@ -28,11 +28,11 @@ Object.assign(labels.fr,{verifyLegacy:'à vérifier',addPast:'Saisir une semaine
 Object.assign(labels.es,{verifyLegacy:'por verificar',addPast:'Registrar semana pasada',editTrain:'Editar',removeTrain:'Eliminar',removeConfirm:'¿Eliminar asignación?',replaceConfirm:'¿Cambiar conductor registrado?'});
 Object.assign(labels.de,{verifyLegacy:'zu prüfen',addPast:'Vergangene Woche erfassen',editTrain:'Bearbeiten',removeTrain:'Entfernen',removeConfirm:'Eintrag löschen?',replaceConfirm:'Gespeicherten Fahrer ändern?'});
 const secondTrainLabels={
- it:{draft:'Bozza',firstFree:'Treno 1',secondFree:'Treno 2',secondCriterion:'Criterio treno 2',secondRanks:'Ranghi treno 2',sameCriterion:'Come Treno 1',manualException:'Il conducente è già assegnato o non rispetta le regole. Confermi l’eccezione?',actualDeparture:'Partenza',rulesTwoNote:'Ogni giorno prevede 2 treni (Treno 1 e Treno 2) con criteri e ranghi indipendenti.',rankRequired:'seleziona almeno un rango.',presetApplied:'Modello applicato alla schermata (Treno 1 e Treno 2). Premi Salva per confermare.',conflict:'Modificato nel frattempo da un altro ufficiale: dati aggiornati, ricontrolla prima di salvare.'},
- en:{draft:'Draft',firstFree:'Train 1',secondFree:'Train 2',secondCriterion:'Train 2 criterion',secondRanks:'Train 2 ranks',sameCriterion:'Same as Train 1',manualException:'This driver is already assigned or does not meet the rules. Confirm the exception?',actualDeparture:'Departure',rulesTwoNote:'Each day has 2 trains (Train 1 and Train 2) with independent criteria and ranks.',rankRequired:'select at least one rank.',presetApplied:'Template applied (Train 1 and Train 2). Press Save to confirm.',conflict:'Updated by another officer in the meantime: refreshed data, please review before saving.'},
- fr:{draft:'Brouillon',firstFree:'Train 1',secondFree:'Train 2',secondCriterion:'Critère du train 2',secondRanks:'Rangs du train 2',sameCriterion:'Comme Train 1',manualException:'Ce conducteur est déjà attribué ou ne respecte pas les règles. Confirmer l’exception ?',actualDeparture:'Départ',rulesTwoNote:'Chaque jour comporte 2 trains (Train 1 et Train 2) avec critères et rangs indépendants.',rankRequired:'sélectionnez au moins un rang.',presetApplied:'Modèle appliqué (Train 1 et Train 2). Cliquez sur Enregistrer pour confirmer.',conflict:'Modifié entre-temps par un autre officier : données actualisées, vérifie avant d’enregistrer.'},
- es:{draft:'Borrador',firstFree:'Tren 1',secondFree:'Tren 2',secondCriterion:'Criterio del tren 2',secondRanks:'Rangos del tren 2',sameCriterion:'Igual que Tren 1',manualException:'Este conductor ya está asignado o no cumple las reglas. ¿Confirmas la excepción?',actualDeparture:'Salida',rulesTwoNote:'Cada día incluye 2 trenes (Tren 1 y Tren 2) con criterios y rangos independientes.',rankRequired:'selecciona al menos un rango.',presetApplied:'Modelo aplicado (Tren 1 y Tren 2). Pulsa Guardar para confirmar.',conflict:'Modificado entretanto por otro oficial: datos actualizados, revisa antes de guardar.'},
- de:{draft:'Entwurf',firstFree:'Zug 1',secondFree:'Zug 2',secondCriterion:'Kriterium für Zug 2',secondRanks:'Ränge für Zug 2',sameCriterion:'Wie Zug 1',manualException:'Dieser Zugführer ist bereits eingeplant oder erfüllt die Regeln nicht. Ausnahme bestätigen?',actualDeparture:'Abfahrt',rulesTwoNote:'Jeder Tag hat 2 Züge (Zug 1 und Zug 2) mit eigenen Kriterien und Rängen.',rankRequired:'mindestens einen Rang wählen.',presetApplied:'Vorlage geladen (Zug 1 und Zug 2). Zum Bestätigen auf Speichern tippen.',conflict:'Inzwischen von einem anderen Offizier geändert: Daten aktualisiert, bitte vor dem Speichern prüfen.'}
+ it:{draft:'Bozza',firstFree:'Treno 1',secondFree:'Treno 2',secondCriterion:'Criterio treno 2',secondRanks:'Ranghi treno 2',sameCriterion:'Come Treno 1',manualException:'Il conducente è già assegnato o non rispetta le regole. Confermi l’eccezione?',actualDeparture:'Partenza',rulesTwoNote:'Ogni giorno prevede 2 treni (Treno 1 e Treno 2) con criteri e ranghi indipendenti.',rankRequired:'seleziona almeno un rango.',conflict:'Modificato nel frattempo da un altro ufficiale: dati aggiornati, ricontrolla prima di salvare.'},
+ en:{draft:'Draft',firstFree:'Train 1',secondFree:'Train 2',secondCriterion:'Train 2 criterion',secondRanks:'Train 2 ranks',sameCriterion:'Same as Train 1',manualException:'This driver is already assigned or does not meet the rules. Confirm the exception?',actualDeparture:'Departure',rulesTwoNote:'Each day has 2 trains (Train 1 and Train 2) with independent criteria and ranks.',rankRequired:'select at least one rank.',conflict:'Updated by another officer in the meantime: refreshed data, please review before saving.'},
+ fr:{draft:'Brouillon',firstFree:'Train 1',secondFree:'Train 2',secondCriterion:'Critère du train 2',secondRanks:'Rangs du train 2',sameCriterion:'Comme Train 1',manualException:'Ce conducteur est déjà attribué ou ne respecte pas les règles. Confirmer l’exception ?',actualDeparture:'Départ',rulesTwoNote:'Chaque jour comporte 2 trains (Train 1 et Train 2) avec critères et rangs indépendants.',rankRequired:'sélectionnez au moins un rang.',conflict:'Modifié entre-temps par un autre officier : données actualisées, vérifie avant d’enregistrer.'},
+ es:{draft:'Borrador',firstFree:'Tren 1',secondFree:'Tren 2',secondCriterion:'Criterio del tren 2',secondRanks:'Rangos del tren 2',sameCriterion:'Igual que Tren 1',manualException:'Este conductor ya está asignado o no cumple las reglas. ¿Confirmas la excepción?',actualDeparture:'Salida',rulesTwoNote:'Cada día incluye 2 trenes (Tren 1 y Tren 2) con criterios y rangos independientes.',rankRequired:'selecciona al menos un rango.',conflict:'Modificado entretanto por otro oficial: datos actualizados, revisa antes de guardar.'},
+ de:{draft:'Entwurf',firstFree:'Zug 1',secondFree:'Zug 2',secondCriterion:'Kriterium für Zug 2',secondRanks:'Ränge für Zug 2',sameCriterion:'Wie Zug 1',manualException:'Dieser Zugführer ist bereits eingeplant oder erfüllt die Regeln nicht. Ausnahme bestätigen?',actualDeparture:'Abfahrt',rulesTwoNote:'Jeder Tag hat 2 Züge (Zug 1 und Zug 2) mit eigenen Kriterien und Rängen.',rankRequired:'mindestens einen Rang wählen.',conflict:'Inzwischen von einem anderen Offizier geändert: Daten aktualisiert, bitte vor dem Speichern prüfen.'}
 };
 for(const [lang,t] of Object.entries(secondTrainLabels))Object.assign(labels[lang],t);
 const L=k=>(labels[(getCtx().lang||'it').slice(0,2)]||labels.it)[k]||labels.it[k]||k;
@@ -95,9 +95,8 @@ root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b
  if(b.dataset.trainAction==='refresh'){await load();return}
 
  if(b.dataset.trainAction==='rules-save'){await saveRules();return}
- if(b.dataset.trainAction==='rules-preset'){applyPreset(b.dataset.preset);return}
  if(b.dataset.trainAction==='train-save'){await saveTrain(b.dataset.date,Number(b.dataset.slot)||1);return}
- if(b.dataset.trainAction==='train-edit'){selectedWeek=weekStart(b.dataset.date);tab='plan';root=$('acc-train-root');shell();render();root.querySelector(`[data-player="${slotKey(b.dataset.date,Number(b.dataset.slot)||1)}"]`)?.focus();return}
+ if(b.dataset.trainAction==='train-edit'&&canWrite()){selectedWeek=weekStart(b.dataset.date);tab='plan';root=$('acc-train-root');shell();render();root.querySelector(`[data-player="${slotKey(b.dataset.date,Number(b.dataset.slot)||1)}"]`)?.focus();return}
  if(b.dataset.trainAction==='train-remove'){await removeTrain(b.dataset.date,Number(b.dataset.slot)||1);return}
  if(b.dataset.trainAction==='parse'){parseInput();return}
  if(b.dataset.trainAction==='ocr'){await ocrImages();return}
@@ -115,6 +114,7 @@ if(e.target.dataset?.player){const k=e.target.dataset.player;pendingEdits.set(k,
 }
 function render(){if(!root)shell();if(!root)return;root.querySelectorAll('[data-train-tab]').forEach(x=>x.setAttribute('aria-selected',String(x.classList.toggle('active',x.dataset.trainTab===tab))));const b=root.querySelector('#acc-train-body');if(!b)return;b.innerHTML=tab==='plan'?renderPlan():tab==='archive'?renderArchive():tab==='ranking'?renderRanking():renderRules();if(tab==='ranking')drawRows();}
 function renderPlan(){
+ const editable=canWrite();
  const week=selectedWeek||weekStart(trainToday());
  const days=Array.from({length:7},(_,i)=>addDays(week,i));
  return `<div class="acc-train-toolbar"><label>${L('week')} <input type="date" id="train-week" value="${week}"></label><button class="acc-action acc-action--secondary" data-train-action="refresh">${L('refresh')}</button></div><div class="acc-train-days">${days.map(date=>`
@@ -122,17 +122,29 @@ function renderPlan(){
    <div class="pairdate"><b>${esc(weekday(date))}</b><small>${esc(prettyDate(date))}</small></div>
    ${planSlots().map(slot=>{
   const entry=recordAt(date,slot);
-  const key=slotKey(date,slot),draft=pendingEdits.get(key);
+  const key=slotKey(date,slot),draft=editable?pendingEdits.get(key):null;
   const current=draft&&Object.hasOwn(draft,'player')?draft.player:((entry?.status==='cancelled'?null:entry?.player_id)||'');
   const last=lastAssigned(current,date,slot);
   const slotName=labelSlot(slot);
   const stamp=`<small class="acc-train-slot-badge">${esc(slotName)}</small>`;
+  if(!editable){
+   const criterion=entry?.criterion||ruleFor(date,slot).method;
+   return `<article class="acc-train-day" data-train-key="${key}" data-train-slot="${slot}">
+    <div>${stamp}</div>
+    <div class="acc-train-day-main">
+     <div><small>${esc(L('criterion'))}</small><div>${esc(L(criterion))}</div></div>
+     <div><small>${esc(L('driver'))}</small><div><strong>${esc(current?playerName(current):L('none'))}</strong></div></div>
+     <small>${esc(L('last'))}: ${last?esc(prettyDate(last.train_date)):'—'}</small>
+    </div>
+   </article>`;
+  }
   const actionContext=`${prettyDate(date)} · ${slotName}`;
   return `<article class="acc-train-day" data-train-key="${key}" data-train-slot="${slot}"><div>${stamp}<em data-train-state>${draft?L('draft'):entry?L('saved').replace(/\.$/,''):''}</em></div><div class="acc-train-day-main"><label>${L('criterion')} <select data-criterion="${key}" aria-label="${esc(L('criterion')+' · '+actionContext)}" ${canWrite()?'':'disabled'}>${methodOptions()}</select></label><label>${L('driver')} <select data-player="${key}" aria-label="${esc(L('driver')+' · '+actionContext)}" ${canWrite()?'':'disabled'}>${optionPlayers(current,null,!!entry?.player_id)}</select></label><small>${L('last')}: ${last?prettyDate(last.train_date):'—'}</small></div>${canWrite()?`<div class="acc-train-row-buttons"><button class="acc-action acc-action--secondary" data-train-action="train-save" data-date="${date}" data-slot="${slot}" aria-label="${esc(L('save')+' · '+actionContext)}">${L('save')}</button>${entry?`<button class="acc-action acc-action--secondary" data-train-action="train-remove" data-date="${date}" data-slot="${slot}" aria-label="${esc(L('removeTrain')+' · '+actionContext)}">${L('removeTrain')}</button>`:''}</div>`:''}</article>`;
  }).join('')}
   </section>`).join('')}</div>`;
 }
 function hydratePlan(){
+ if(!canWrite())return;
  const week=selectedWeek||weekStart(trainToday());
  for(let i=0;i<7;i++){const date=addDays(week,i);for(const slot of planSlots()){
   const key=slotKey(date,slot),a=root.querySelector(`[data-criterion="${key}"]`);
@@ -171,25 +183,7 @@ function trainWeeks(query=''){
 }
 function renderArchive(){
  const list=trainWeeks();
- return `<div class="acc-train-toolbar"><h3>${L('past')}</h3><label>${L('week')} <input type="date" id="train-week" value="${selectedWeek||weekStart(trainToday())}"></label><button type="button" data-train-action="train-edit" data-date="${selectedWeek||weekStart(trainToday())}" class="secondary">${L('addPast')}</button><input id="acc-train-history-search" type="search" placeholder="${L('search')}" aria-label="${L('search')}"><button class="acc-action acc-action--secondary" data-train-action="refresh">${L('refresh')}</button></div><div id="acc-train-history-list">${list}</div>`;
-}
-const presetLabels={
- it:['Modello rapido (2 treni/giorno)','Rotazione semplice','Misto bilanciato','Solo classifiche'],
- en:['Quick template (2 trains/day)','Simple rotation','Balanced mixed','Rankings only'],
- fr:['Modèle rapide (2 trains/jour)','Rotation simple','Mixte équilibré','Classements uniquement'],
- es:['Modelo rápido (2 trenes/día)','Rotación sencilla','Mixto equilibrado','Solo clasificaciones'],
- de:['Schnellvorlage (2 Züge/Tag)','Einfache Rotation','Ausgewogen gemischt','Nur Ranglisten']
-};
-function applyPreset(preset){if(!canWrite())return;
- const next=defRules();
- if(preset==='rotation'){
-  next.days=Array.from({length:7},()=>({method:'rotation',ranks:['R1','R2','R3','R4','R5'],secondMethod:'rotation',secondRanks:['R1','R2','R3','R4','R5']}));
- }else if(preset==='rankings'){
-  const primary=['vs_daily','vs_weekly','donations_weekly','ds'];
-  const secondary=['donations_weekly','ds','vs_daily','vs_weekly'];
-  next.days=Array.from({length:7},(_,i)=>({method:primary[i%4],ranks:['R1','R2','R3','R4','R5'],secondMethod:secondary[i%4],secondRanks:['R1','R2','R3','R4','R5']}));
- }
- rules=next;render();signal(L('presetApplied'));
+ return `<div class="acc-train-toolbar"><h3>${L('past')}</h3>${canWrite()?`<label>${L('week')} <input type="date" id="train-week" value="${selectedWeek||weekStart(trainToday())}"></label><button type="button" data-train-action="train-edit" data-date="${selectedWeek||weekStart(trainToday())}" class="secondary">${L('addPast')}</button>`:''}<input id="acc-train-history-search" type="search" placeholder="${L('search')}" aria-label="${L('search')}"><button class="acc-action acc-action--secondary" data-train-action="refresh">${L('refresh')}</button></div><div id="acc-train-history-list">${list}</div>`;
 }
 function renderRules(){
  const days=rules.days||defRules().days;
@@ -197,8 +191,7 @@ function renderRules(){
   const waitSummary=['R1','R2','R3','R4','R5'].map(r=>`${r}: ${Number(rules.cooldowns?.[r]||0)}g`).join(' · ');
   return `<p class="muted">${L('limit')}</p><p class="muted small">${esc(L('rulesTwoNote'))}</p><div class="acc-train-rule-grid">${days.map((d,i)=>{const r2=Array.isArray(d.secondRanks)&&d.secondRanks.length?d.secondRanks:(d.ranks||[]);return `<div class="acc-train-rule acc-train-rule-readonly"><b>${esc(weekday(addDays('2026-11-02',i)))}</b><div class="acc-train-rule-slot"><span class="acc-train-rule-slot-head">${esc(L('firstFree'))}</span><span>${esc(L(d.method))} <small class="muted">(${esc((d.ranks||[]).join(', '))})</small></span></div><div class="acc-train-rule-slot"><span class="acc-train-rule-slot-head">${esc(L('secondFree'))}</span><span>${esc(L(d.secondMethod||d.method))} <small class="muted">(${esc(r2.join(', '))})</small></span></div></div>`;}).join('')}</div><p class="muted small"><strong>${esc(L('wait'))}:</strong> ${esc(waitSummary)}${rules.avoidSameWeek?` · ${esc(L('avoid'))}`:''}</p>`;
  }
- const pLabels=presetLabels[(getCtx().lang||'it').slice(0,2)]||presetLabels.it;
- return `<p class="muted small">${esc(L('rulesHint'))}</p><div class="acc-train-preset-bar"><span>${esc(pLabels[0])}</span>${['rotation','mixed','rankings'].map((id,i)=>`<button type="button" class="acc-action acc-action--secondary" data-train-action="rules-preset" data-preset="${id}">${esc(pLabels[i+1])}</button>`).join('')}</div><div class="acc-train-rule-grid">${days.map((d,i)=>{const r2=Array.isArray(d.secondRanks)&&d.secondRanks.length?d.secondRanks:(d.ranks||[]);return `<div class="acc-train-rule"><b>${esc(weekday(addDays('2026-11-02',i)))}</b><div class="acc-train-rule-slot"><span class="acc-train-rule-slot-head">${esc(L('firstFree'))}</span><label>${esc(L('criterion'))}<select data-rule-method="${i}">${methodOptions()}</select></label><div class="acc-train-ranks" aria-label="${esc(L('firstFree'))}">${['R1','R2','R3','R4','R5'].map(r=>`<label><input type="checkbox" data-rule-rank="${i}" value="${r}" ${(d.ranks||[]).includes(r)?'checked':''}>${r}</label>`).join('')}</div></div><div class="acc-train-rule-slot"><span class="acc-train-rule-slot-head">${esc(L('secondFree'))}</span><label>${esc(L('criterion'))}<select data-rule-second-method="${i}"><option value="">${esc(L('sameCriterion'))}</option>${methodOptions()}</select></label><div class="acc-train-ranks" aria-label="${esc(L('secondRanks'))}">${['R1','R2','R3','R4','R5'].map(r=>`<label><input type="checkbox" data-rule-second-rank="${i}" value="${r}" ${r2.includes(r)?'checked':''}>${r}</label>`).join('')}</div></div></div>`;}).join('')}</div><h3>${L('wait')}</h3><div class="acc-train-cooldowns">${['R1','R2','R3','R4','R5'].map(r=>`<label>${r} <input type="number" min="0" max="365" step="1" data-cooldown="${r}" value="${Number(rules.cooldowns?.[r]||0)}"></label>`).join('')}</div><label class="acc-train-check"><input type="checkbox" id="acc-train-same-week" ${rules.avoidSameWeek?'checked':''}>${L('avoid')}</label><button type="button" class="acc-action acc-action--primary" data-train-action="rules-save">${L('save')}</button>`;
+ return `<p class="muted small">${esc(L('rulesHint'))}</p><div class="acc-train-rule-grid">${days.map((d,i)=>{const r2=Array.isArray(d.secondRanks)&&d.secondRanks.length?d.secondRanks:(d.ranks||[]);return `<div class="acc-train-rule"><b>${esc(weekday(addDays('2026-11-02',i)))}</b><div class="acc-train-rule-slot"><span class="acc-train-rule-slot-head">${esc(L('firstFree'))}</span><label>${esc(L('criterion'))}<select data-rule-method="${i}">${methodOptions()}</select></label><div class="acc-train-ranks" aria-label="${esc(L('firstFree'))}">${['R1','R2','R3','R4','R5'].map(r=>`<label><input type="checkbox" data-rule-rank="${i}" value="${r}" ${(d.ranks||[]).includes(r)?'checked':''}>${r}</label>`).join('')}</div></div><div class="acc-train-rule-slot"><span class="acc-train-rule-slot-head">${esc(L('secondFree'))}</span><label>${esc(L('criterion'))}<select data-rule-second-method="${i}"><option value="">${esc(L('sameCriterion'))}</option>${methodOptions()}</select></label><div class="acc-train-ranks" aria-label="${esc(L('secondRanks'))}">${['R1','R2','R3','R4','R5'].map(r=>`<label><input type="checkbox" data-rule-second-rank="${i}" value="${r}" ${r2.includes(r)?'checked':''}>${r}</label>`).join('')}</div></div></div>`;}).join('')}</div><h3>${L('wait')}</h3><div class="acc-train-cooldowns">${['R1','R2','R3','R4','R5'].map(r=>`<label>${r} <input type="number" min="0" max="365" step="1" data-cooldown="${r}" value="${Number(rules.cooldowns?.[r]||0)}"></label>`).join('')}</div><label class="acc-train-check"><input type="checkbox" id="acc-train-same-week" ${rules.avoidSameWeek?'checked':''}>${L('avoid')}</label><button type="button" class="acc-action acc-action--primary" data-train-action="rules-save">${L('save')}</button>`;
 }
 function hydrateRules(){root.querySelectorAll('[data-rule-method]').forEach(e=>e.value=rules.days[Number(e.dataset.ruleMethod)].method);root.querySelectorAll('[data-rule-second-method]').forEach(e=>e.value=rules.days[Number(e.dataset.ruleSecondMethod)].secondMethod||'')}
 function updateDsImportVisibility(){const isDs=$('acc-score-type')?.value==='ds';const slotBox=$('acc-ds-slot-wrap'),outcomeBox=$('acc-ds-outcome-wrap'),attendanceBox=$('acc-ds-attendance-wrap'),additional=$('acc-ds-attendance-extra');if(slotBox)slotBox.hidden=!isDs;if(outcomeBox)outcomeBox.hidden=!isDs;if(attendanceBox)attendanceBox.hidden=!isDs;if(additional)additional.hidden=!isDs||!$('acc-score-attendance')?.checked;root?.querySelectorAll('.acc-score-role').forEach(x=>x.hidden=!isDs||!$('acc-score-attendance')?.checked);}
@@ -477,10 +470,18 @@ async function removeTrain(date,slot=1){
   pendingEdits.delete(key);await load();signal(`${departureTag} · ${L('saved')}`);
  }catch(e){signal(e.message,true)}finally{busy=false}
 }
-function init(options){getCtx=options.context;getClient=options.client;shell();}
-function open(){const c=getCtx();if(!c.allianceId)return;const r=$('acc-train-root');if(r&&root!==r){root=r;tab='plan';shell()}selectedWeek=selectedWeek||weekStart(trainToday());load()}
+let lastWriteAccess=false;
+function refreshAccess(){
+ const editable=canWrite();
+ if(editable===lastWriteAccess)return;
+ lastWriteAccess=editable;
+ if(!editable)pendingEdits.clear();
+ if(root?.id==='acc-train-root'&&rules){signal('');render()}
+}
+function init(options){getCtx=options.context;lastWriteAccess=canWrite();getClient=options.client;shell();}
+function open(){refreshAccess();const c=getCtx();if(!c.allianceId)return;const r=$('acc-train-root');if(r&&root!==r){root=r;tab='plan';shell()}selectedWeek=selectedWeek||weekStart(trainToday());load()}
 function openRankings(){resetRankingPages();const c=getCtx();if(!c.allianceId)return;const r=$('acc-ranking-root');if(r){root=r;tab='ranking';shell();load()}}
 // Keep select values synchronized after rerenders (including date changes).
 const originalRender=render;render=function(){originalRender();if(tab==='plan')hydratePlan();if(tab==='rules')hydrateRules();if(tab==='archive'){const input=$('acc-train-history-search');if(input)input.addEventListener('input',()=>{archiveLimit=8;updateArchive()})}if(tab==='ranking'){updateDsImportVisibility();const file=$('acc-score-files');if(file)file.addEventListener('change',()=>{const host=$('acc-score-previews');host.replaceChildren();for(const f of [...file.files].slice(0,15)){const figure=document.createElement('figure'),img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt=f.name;img.onload=()=>URL.revokeObjectURL(img.src);const cap=document.createElement('figcaption');cap.textContent=f.name;figure.append(img,cap);host.append(figure)}})}};
-window.ACCTrains={init,open,openRankings,reset(){archiveLimit=8;resetRankingPages();roster=[];allRoster=[];aliasesByPlayer=new Map();rules=null;assignments=[];scores=[];rows=[];selectedWeek=null;pendingEdits.clear();tab='plan';if(root)root.innerHTML='';root=null},test:{weekStart,eligible,parseText,ruleFor}};
+window.ACCTrains={init,open,openRankings,refreshAccess,reset(){archiveLimit=8;resetRankingPages();roster=[];allRoster=[];aliasesByPlayer=new Map();rules=null;assignments=[];scores=[];rows=[];selectedWeek=null;pendingEdits.clear();tab='plan';if(root)root.innerHTML='';root=null},test:{weekStart,eligible,parseText,ruleFor}};
 })();

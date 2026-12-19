@@ -292,6 +292,7 @@ function loadEmblem(){const key=emblemKey();let src=null;try{src=key?localStorag
 function setupEmblem(){const file=$("emblem-file");if(!file)return;file.onchange=()=>{const f=file.files?.[0];if(!f)return;if(!SAFE_EMBLEM_MIMES.has(String(f.type||"").toLowerCase())){alert(t("emblem-format-error"));delete file.dataset.pending;file.value="";return}if(f.size>1024*1024){alert(t("emblem-upload-error"));delete file.dataset.pending;file.value="";return}const reader=new FileReader();reader.onload=()=>{const res=String(reader.result||"");if(!SAFE_EMBLEM_DATA_RE.test(res)){alert(t("emblem-format-error"));delete file.dataset.pending;file.value="";return}file.dataset.pending=res;applyEmblem(res)};reader.readAsDataURL(f)};$("save-emblem").onclick=()=>{const key=emblemKey(),src=file.dataset.pending;if(!key||!src||!SAFE_EMBLEM_DATA_RE.test(src))return;try{localStorage.setItem(key,src);loadEmblem();delete file.dataset.pending;file.value="";alert(t("emblem-save-success"))}catch{alert(t("emblem-storage-error"))}};$("remove-emblem").onclick=()=>{const key=emblemKey();if(key)try{localStorage.removeItem(key)}catch{}delete file.dataset.pending;file.value="";loadEmblem()}}
 
 function updateUserLabel(){
+  window.ACCTrains?.refreshAccess?.();
   const label=$("user-label");
   const myself=membersCache.find(m=>m.user_id===user?.id);
   if(label)label.textContent=(myself?.game_player_name||currentPlayerName||user?.email||"")+" · "+memberRank;

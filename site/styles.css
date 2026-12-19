@@ -2299,9 +2299,6 @@ button.ds-lab-progress-step{cursor:pointer}
 /* ACC v5.76: compact controls, templates and focused history */
 .acc-roster-rank-toolbar{display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap;margin:6px 0 10px}
 .acc-roster-rank-toolbar button{min-height:34px;padding:6px 11px;font-size:.78rem}
-.acc-train-preset-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 16px}
-.acc-train-preset-bar>span{font-size:.8rem;color:var(--muted)}
-.acc-train-preset-bar button{font-size:.8rem;padding:8px 11px}
 .acc-push-history-fold>summary{font-size:16px;font-weight:650;cursor:pointer;list-style-position:inside}
 .acc-push-history-fold>#acc-push-history{margin-top:14px}
 .acc-push-audience #acc-push-player-search{box-sizing:border-box;width:100%;margin:8px 0;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel-raised);color:var(--text)}
@@ -3307,7 +3304,6 @@ button.alliance-chip{
 .acc-action,
 .acc-train-body .acc-train-toolbar .acc-action,
 .acc-train-import > .acc-action,
-.acc-train-preset-bar button,
 .acc-train-edit-archive,
 .acc-home-quick-action,
 .member-rank-select,
@@ -3377,7 +3373,7 @@ button.alliance-chip{
 }
 
 /* 5. Natural compositor-only hover & press micro-interactions */
-:where(.primary,.secondary,.acc-action,.home-tile,.module-card,.choice,.acc-home-quick-action,.acc-train-tabs button,.acc-train-preset-bar button,.side-action,.nav,button.alliance-chip){
+:where(.primary,.secondary,.acc-action,.home-tile,.module-card,.choice,.acc-home-quick-action,.acc-train-tabs button,.side-action,.nav,button.alliance-chip){
   transition:
     transform var(--acc-motion-in) var(--acc-motion-ease),
     background-color var(--acc-motion-in) var(--acc-motion-ease),
@@ -3385,7 +3381,7 @@ button.alliance-chip{
     box-shadow var(--acc-motion-in) var(--acc-motion-ease);
 }
 @media(hover:hover) and (pointer:fine){
-  :where(.primary,.secondary,.acc-action,.acc-home-quick-action,.acc-train-tabs button,.acc-train-preset-bar button):hover:not(:disabled){
+  :where(.primary,.secondary,.acc-action,.acc-home-quick-action,.acc-train-tabs button):hover:not(:disabled){
     transform:translateY(-1px);
   }
   :where(.home-tile,.module-card,.choice):hover:not(:disabled){
@@ -3396,14 +3392,14 @@ button.alliance-chip{
     box-shadow:0 8px 20px rgba(15,23,42,.10);
   }
 }
-:where(.primary,.secondary,.acc-action,.home-tile,.module-card,.choice,.acc-home-quick-action,.acc-train-tabs button,.acc-train-preset-bar button,button.alliance-chip):active:not(:disabled){
+:where(.primary,.secondary,.acc-action,.home-tile,.module-card,.choice,.acc-home-quick-action,.acc-train-tabs button,button.alliance-chip):active:not(:disabled){
   transition-duration:var(--acc-motion-press);
   transform:translateY(1px) scale(.985);
 }
 
 /* 6. Reduced motion: keep everything legible and immediate */
 @media(prefers-reduced-motion:reduce){
-  :where(.primary,.secondary,.acc-action,.home-tile,.module-card,.choice,.acc-home-quick-action,.acc-train-tabs button,.acc-train-preset-bar button,.side-action,.nav,button.alliance-chip){
+  :where(.primary,.secondary,.acc-action,.home-tile,.module-card,.choice,.acc-home-quick-action,.acc-train-tabs button,.side-action,.nav,button.alliance-chip){
     transition:none!important;
     transform:none!important;
   }
