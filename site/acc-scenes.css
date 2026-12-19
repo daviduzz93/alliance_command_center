@@ -316,3 +316,32 @@ body .acc-preview-banner{z-index:1}
 @media(min-width:1000px){
  body:has(#app:not(.hidden)) .acc-preview-banner{margin-left:250px}
 }
+
+/* Home event titles and the optional VS indicator share the first row. */
+#feed :is(#acc-arms-race,#acc-alliance-vs){
+ grid-template-rows:minmax(22px,auto) minmax(24px,auto) auto 10px auto auto;
+ row-gap:6px;
+}
+#feed :is(#acc-arms-race>h3,.acc-vs-header h3){
+ font-size:clamp(.875rem,3.55vw,1.1rem);
+ line-height:1.25;
+ margin:0;
+}
+#feed #acc-arms-race>h3{display:flex;align-items:center;gap:4px;letter-spacing:-.02em}
+#feed .acc-ar-synergy-badge{flex:none;padding:1px 5px;font-size:.6875rem}
+[data-mode=light] #feed .acc-ar-synergy-badge{color:#175a9b}
+@media(max-width:390px){
+ #feed .acc-ar-synergy-badge{padding:1px 3px;font-size:.625rem}
+}
+/* Share row heights when both cards are visible, even with multi-line labels. */
+@supports (grid-template-rows:subgrid){
+ #feed :is(#acc-arms-race,#acc-alliance-vs){
+  grid-row:span 6;
+  grid-template-rows:subgrid;
+ }
+ #feed #acc-arms-race:has(.acc-ar-confirmation){grid-row:span 7}
+}
+@media(max-width:500px){
+ #feed :is(.acc-vs-day-list,.acc-ar-list)>:is(div,li){display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+ #feed :is(.acc-vs-day-list,.acc-ar-list) b{max-width:100%;overflow-wrap:anywhere!important}
+}

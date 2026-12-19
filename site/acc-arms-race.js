@@ -38,13 +38,12 @@ function render(host,opts={}){if(!host)return;const shot=getSnapshot(opts);if(st
  const detailsOpen=host.querySelector('details.acc-ar-details')?.open??false;
  const tipsOpen=host.querySelector('details.acc-ar-tips-toggle')?.open??false;
  const previousSecond=host.querySelector('#acc-ar-swap-b')?.value;const swapOpen=!!host.querySelector('.acc-ar-swap-form:not([hidden])');
- host.replaceChildren();host.append(el('h3',null,t.title));
+ host.replaceChildren();const heading=el('h3',null,t.title);host.append(heading);
  const summary=el('div','acc-ar-summary');const box=(heading,type,extra)=>{const b=el('div','acc-ar-stat');b.append(el('small',null,heading),el('strong',null,t[type]),el('span',null,extra));summary.append(b);};
  box(t.active,active.type,'');host.append(summary);
- const activeName=summary.querySelector('.acc-ar-stat strong');
  const synergyBadge=el('span','acc-ar-synergy-badge');synergyBadge.textContent='✦ VS';synergyBadge.title=t.synergyHelp;
  synergyBadge.setAttribute('aria-label',t.synergyHelp);
- activeName?.append(' ',synergyBadge);
+ heading.append(synergyBadge);
  function updateSynergy(){
   const now=new Date();const phase=lookup(now);
   const confirmed=!!shot.userId&&state.loaded&&!state.loading&&!state.error&&state.key===shot.userId+'|'+phase.serverDate;
