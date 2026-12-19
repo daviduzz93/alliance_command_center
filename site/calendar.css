@@ -1,0 +1,38 @@
+#acc-weekly-calendar .acc-month-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:4px;margin:0 0 8px}
+#acc-weekly-calendar .acc-month-nav h3{margin:0;min-width:0;text-align:center;font-size:clamp(13px,3.8vw,18px)}
+#acc-weekly-calendar .acc-month-nav button{padding:4px;min-width:0;min-height:44px;justify-content:center;margin:0}
+#acc-weekly-calendar .acc-month-nav button:last-child{padding:5px 8px;font-size:13px;color:var(--text);background:var(--accent-soft)}
+#acc-weekly-calendar .acc-month-day{display:grid;justify-items:center;align-content:center;justify-content:center;padding:2px;min-height:46px;color:var(--text);background:var(--bg);gap:2px;min-width:0}
+#acc-weekly-calendar .acc-month-day.is-selected{outline:0;background:var(--orange);color:#171717}
+#acc-weekly-calendar .acc-month-day.is-selected span{color:#171717}
+#acc-weekly-calendar .is-selected .acc-month-indicator{background:#191919;color:white!important}
+#acc-weekly-calendar .acc-month-selected{margin-top:16px}
+#acc-weekly-calendar .acc-month-selected-heading{align-items:center;margin-bottom:12px;gap:5px}
+#acc-weekly-calendar .acc-month-selected-heading h3{font-size:15px;margin:0;text-transform:capitalize}
+#acc-weekly-calendar .acc-month-selected-heading button{padding:7px 10px;min-height:44px;margin:0}
+#acc-weekly-calendar .acc-week-manage-row{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+#acc-weekly-calendar .acc-week-row-main{display:grid;gap:3px}
+#acc-weekly-calendar .acc-week-row-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#acc-weekly-calendar .acc-week-row-actions button{margin:0;justify-content:center;min-height:44px}
+.cal-times{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.cal-times>div{display:grid;gap:4px;padding:8px;border-radius:10px;background:var(--bg)}
+.cal-times b{font-size:14px}
+#acc-weekly-calendar .acc-month-nav button:not(:last-child){width:44px;height:44px;font-size:23px}
+#acc-weekly-calendar .acc-month-nav button:last-child{width:auto;min-width:44px}
+#acc-weekly-calendar .acc-week-row-actions button{width:100%}
+#acc-weekly-calendar button.acc-month-day:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+#acc-weekly-calendar .time-trigger{width:100%;margin:0;text-align:left;justify-content:space-between;font-size:16px;font-weight:500;min-height:46px;padding:0 12px;color:var(--text);background:var(--bg);border:1px solid var(--line)}
+#acc-weekly-calendar .time-trigger:after{content:'◷';font-size:22px}
+#acc-weekly-calendar .cal-clock{box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-width:none;max-height:90dvh;margin:auto;border:1px solid var(--line);border-radius:22px;background:var(--panel);color:var(--text);padding:clamp(12px,4vw,20px);box-shadow:0 20px 60px #0005}
+.cal-clock::backdrop{background:#070b13a6}
+#acc-weekly-calendar .cal-clock h3{margin:0;text-align:center;font-size:18px}
+.cal-clock .clock-columns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.cal-clock .clock-part{display:grid;gap:6px;min-width:0}
+#acc-weekly-calendar .clock-part label{display:block;text-align:center;margin:0;font-size:14px;color:var(--muted)}
+#acc-weekly-calendar .clock-part input{box-sizing:border-box;width:100%;font-size:36px;font-weight:bold;font-variant-numeric:tabular-nums;padding:4px;text-align:center;margin:0;height:68px;border-color:var(--accent-line);background:var(--accent-soft);color:var(--text)}
+#acc-weekly-calendar [aria-invalid=true]{border:2px solid #e65848}
+#acc-weekly-calendar .clock-actions,#acc-weekly-calendar .acc-week-form .acc-week-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+#acc-weekly-calendar .acc-week-form .acc-week-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+#acc-weekly-calendar .cal-clock button,#acc-weekly-calendar .acc-week-form .acc-week-actions button{display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;width:100%;min-width:0;margin:0;padding:6px 2px;font-size:clamp(13px,3.55vw,15px);overflow-wrap:anywhere;white-space:normal}
+#acc-weekly-calendar .clock-part button{font-size:23px}
+#acc-weekly-calendar .acc-week-field[hidden]{display:none!important}
