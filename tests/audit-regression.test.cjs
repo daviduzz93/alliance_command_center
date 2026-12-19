@@ -329,7 +329,7 @@ test('Trains: Train 2 supports independent ranks, R1-R3 sees both departures in 
   const trainSrc = read('acc-trains.js');
   const injected = trainSrc.replace(
     'window.ACCTrains={init,open,openRankings',
-    'window.__fx={suggest,proposals:()=>[...suggestedDraft.values()],ruleFor,renderRules,renderPlan,applyPreset,getRules:()=>rules,setWeek:w=>{selectedWeek=w},setPending:(k,v)=>pendingEdits.set(k,v),getPending:k=>pendingEdits.get(k),saveTrain};window.ACCTrains={init,open,openRankings'
+    'window.__fx={ruleFor,renderRules,renderPlan,applyPreset,getRules:()=>rules,setWeek:w=>{selectedWeek=w},setPending:(k,v)=>pendingEdits.set(k,v),getPending:k=>pendingEdits.get(k),saveTrain};window.ACCTrains={init,open,openRankings'
   );
   let currentCtx = { allianceId: 'ally-1', rank: 'R4', userId: 'u1', lang: 'it' };
   const rootEl = makeEl('div', 'acc-train-root');
@@ -393,11 +393,16 @@ test('Trains: Train 2 supports independent ranks, R1-R3 sees both departures in 
   env.__fx.setPending('2026-12-14-2',{player:'p-r2',criterion:'vs_daily'});
   env.__fx.setPending('2026-12-15-1',{player:''});
   for(let n=0;n<2;n++){
-    await env.__fx.suggest();
+    env.__fx.setWeek('2026-12-21');
+    assert.doesNotMatch(env.__fx.renderPlan(), /Bozza/);
+    env.__fx.setWeek('2026-12-14');
+    const plan = env.__fx.renderPlan();
+    assert.equal((plan.match(/class="trainpair"/g)||[]).length,7);
+    assert.equal((plan.match(/>Bozza</g)||[]).length,3);
+    assert.doesNotMatch(plan, /data-train-action="suggest"|Suggerisci conducenti/);
     assert.equal(env.__fx.getPending('2026-12-14-1').player,'p-r4');
     assert.equal(env.__fx.getPending('2026-12-14-2').player,'p-r2');
     assert.equal(env.__fx.getPending('2026-12-15-1').player,'');
-    assert(!env.__fx.proposals().some(x=>x.date==='2026-12-14'||x.date==='2026-12-15'&&x.slot===1));
     assert.equal(upserts.length,0);
   }
   // Unsaved edit on slot 2 survives saving slot 1

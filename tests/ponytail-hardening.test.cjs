@@ -132,7 +132,7 @@ test('saveTrain handles update conflict (0 rows), legacy null updated_at, insert
 
   const injected = src.replace(
     'window.ACCTrains={init,open,openRankings',
-    'window.__fx={saveTrain,setPending:(k,v)=>pendingEdits.set(k,v),getPending:k=>pendingEdits.get(k),setDraft:(k,v)=>suggestedDraft.set(k,v),getDraft:k=>suggestedDraft.get(k)};window.ACCTrains={init,open,openRankings'
+    'window.__fx={saveTrain,setPending:(k,v)=>pendingEdits.set(k,v),getPending:k=>pendingEdits.get(k)};window.ACCTrains={init,open,openRankings'
   );
 
   async function runScenario({ existingRows, updateReturn, insertReturn, switchAllianceDuringWrite = false }) {
@@ -205,11 +205,10 @@ test('saveTrain handles update conflict (0 rows), legacy null updated_at, insert
     await new Promise(setImmediate);
 
     env.__fx.setPending('2026-12-14-1', { player: 'p-1', criterion: 'rotation' });
-    env.__fx.setDraft('2026-12-14-1', { playerId: 'p-1' });
     const loadsBefore = loads;
     await env.__fx.saveTrain('2026-12-14', 1);
     await new Promise(setImmediate);
-    return { ops, msg: msgEl.textContent, isErr: msgEl.classList.contains('acc-train-error'), pending: env.__fx.getPending('2026-12-14-1'), draft: env.__fx.getDraft('2026-12-14-1'), reloaded: loads > loadsBefore };
+    return { ops, msg: msgEl.textContent, isErr: msgEl.classList.contains('acc-train-error'), pending: env.__fx.getPending('2026-12-14-1'), reloaded: loads > loadsBefore };
   }
 
   // Case A: update returns 0 rows (another R4 modified updated_at) -> conflict + reload + clear pending
@@ -222,7 +221,6 @@ test('saveTrain handles update conflict (0 rows), legacy null updated_at, insert
   assert.equal(a.isErr, true);
   assert.match(a.msg, /altro ufficiale/i);
   assert.equal(a.pending, undefined);
-  assert.equal(a.draft, undefined);
   assert.equal(a.reloaded, true);
 
   // Case B: legacy row with updated_at === null -> uses .is('updated_at', null)

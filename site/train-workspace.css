@@ -1,0 +1,23 @@
+#app #acc-train-root .acc-train-tabs{display:grid;grid-template-columns:1.2fr .77fr 1.16fr;gap:4px}
+#app #acc-train-root .acc-train-tabs button{font-size:clamp(10px,3vw,14px);padding:3px;min-width:0;overflow-wrap:anywhere;justify-content:center}
+#app #acc-train-root .acc-train-toolbar{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+#app #acc-train-root .acc-train-toolbar label{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#app #acc-train-root .acc-train-toolbar button{min-height:44px;margin:0}
+#app #acc-train-root .acc-train-days{display:grid;grid-template-columns:1fr;gap:14px}
+#app #acc-train-root .trainpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#app #acc-train-root .trainpair .pairdate{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;background:var(--bg);padding:9px 12px;border-bottom:1px solid var(--line);font-size:15px}
+#app #acc-train-root .trainpair article{border:none;border-radius:0;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:8px;box-shadow:none}
+#app #acc-train-root .trainpair article+article{border-left:1px solid var(--line)}
+#app #acc-train-root .trainpair article>div:first-child{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px}
+#app #acc-train-root .trainpair .acc-train-slot-badge{font-size:14px;font-weight:bold;color:inherit!important;margin:0}
+.trainpair em{font-size:11px;font-style:normal;color:var(--muted)}
+#app #acc-train-root .trainpair .acc-train-day-main{display:grid;grid-template-columns:100%;gap:5px}
+#app #acc-train-root .trainpair select{min-width:0;width:100%;font-size:13px;padding:4px;min-height:44px}
+#app #acc-train-root .trainpair .acc-train-row-buttons{display:grid;grid-template-columns:1fr;gap:4px;margin-top:auto}
+#app #acc-train-root .trainpair button{width:100%;min-height:44px;font-size:13px;justify-content:center;padding:5px;margin:0}
+@media(min-width:1050px){#app #acc-train-root .acc-train-days{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:365px){#app #acc-train-root .trainpair{grid-template-columns:1fr}#app #acc-train-root .trainpair article+article{border-top:1px solid var(--line)}}
+#app #acc-train-root .trainpair .pairdate{min-height:0;margin:0;padding:9px 10px}
+#app #acc-train-root .acc-train-tabs button{background:var(--bg);color:var(--text);border:1px solid var(--line);filter:none;transform:none}
+#app #acc-train-root .acc-train-tabs button[aria-selected=true]{background:var(--accent-soft);border-color:var(--orange);color:var(--text);font-weight:750}
+#app #acc-train-root .acc-train-tabs button:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
