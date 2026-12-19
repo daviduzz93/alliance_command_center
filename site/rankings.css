@@ -1,0 +1,15 @@
+#acc-ranking-root .score-tools{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:8px;align-items:center}
+#acc-ranking-root .score-tools>*{min-width:0;width:100%;margin:0;height:46px;justify-content:center}
+#acc-ranking-root .score-tools input{font-size:16px}
+#acc-ranking-saved{display:grid;gap:0}
+#acc-ranking-saved .acc-ranking-type{border:0;border-bottom:1px solid var(--line);background:transparent;border-radius:0}
+#acc-ranking-saved .acc-ranking-type>summary{padding:14px 3px;gap:7px;min-height:64px}
+#acc-ranking-saved .acc-ranking-type>summary b{font-size:15px}
+#acc-ranking-saved .acc-ranking-type>summary small,#acc-ranking-saved .acc-ranking-last{font-size:12px}
+#acc-ranking-saved .acc-ranking-type>summary:after,#acc-ranking-import-panel>summary:after{content:'';border:solid var(--orange);border-width:0 2px 2px 0;width:7px;height:7px;transform:rotate(45deg);margin:0 6px 4px;flex-shrink:0}
+#acc-ranking-saved .acc-ranking-type[open]>summary:after,#acc-ranking-import-panel[open]>summary:after{transform:rotate(225deg);margin-top:5px}
+#acc-ranking-import-panel{margin-top:12px;border:1px solid var(--accent-line);background:var(--panel);padding:0}
+#acc-ranking-import-panel>summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:8px 14px;background:var(--accent-soft);cursor:pointer}
+#acc-ranking-import-panel>summary strong{font-size:14px;color:var(--text)}
+#acc-ranking-import-panel .acc-ranking-import-inner{padding:10px}
+#acc-ranking-root summary:focus-visible{outline:2px solid var(--orange);outline-offset:-3px}
