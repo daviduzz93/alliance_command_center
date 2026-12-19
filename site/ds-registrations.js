@@ -114,7 +114,8 @@ function renderMyRegistration(ctx,state){
   for(const side of ['a','b']){
    const b=document.createElement('button');b.type='button';b.className='ds-big-team'+(selected===side?' selected':'');b.setAttribute('aria-pressed',String(selected===side));
    const heading=document.createElement('strong');heading.textContent='TEAM '+side.toUpperCase();
-   const when=document.createElement('small');when.textContent=`${tr('server')}: ${normalizeTime(schedule?.['slot_'+side+'_time']||'00:00')} · ${tr('local')}: ${localTimeOnly(side)}`;b.append(heading,when);b.disabled=!available||busy.has(player?.id)||side===selected;
+   const when=document.createElement('small');when.textContent=`${tr('server')}: ${normalizeTime(schedule?.['slot_'+side+'_time']||'00:00')}
+${tr('local')}: ${localTimeOnly(side)}`;b.append(heading,when);b.disabled=!available||busy.has(player?.id)||side===selected;
    b.onclick=()=>{if(!available||!window.confirm(myT('confirm')))return;store(player,side,b)};bar.append(b);
   }
   const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary ds-cancel-registration';cancel.textContent=myT('cancel');cancel.disabled=!available||selected==='none'||busy.has(player?.id);
@@ -139,12 +140,26 @@ function syncRowButtons(entry,p,ctx,state,valid){
  entry.none.classList.toggle('hidden',selected==='none');
  entry.none.disabled=!editable||isBusy||selected==='none';
 }
+function renderOverview(c,officer){
+ const strip=$('ds-signup-overview');
+ if(!strip)return;
+ strip.hidden=!ready||!schedule||schemaError||!getContext()?.allianceId;
+ if(strip.hidden)return;
+ $('ds-overview-date').textContent=new Intl.DateTimeFormat(getContext().lang||'it',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(friday+'T12:00Z')).toLocaleUpperCase();
+ $('ds-overview-status').textContent=$('ds-window-badge').textContent;
+ for(const side of ['a','b']){
+  const count=$('ds-overview-'+side);
+  count.parentElement.hidden=!officer;
+  count.textContent=officer?String(c[side]):'';
+ }
+}
 function render(){if(!$('ds-player-list')||!friday)return;
  const ctx=getContext(),officer=isOfficer(ctx),state=stateForWeek(),valid=!!schedule;
  $('ds-week-title').textContent=formatDay(friday);
  $('ds-window-badge').textContent=tr(locked?'finalized':state==='future'?'notYet':state==='open'?'open':'closed');
  $('ds-week-hours').textContent='';
  const c=counts(players,answers);
+ renderOverview(c,officer);
  $('ds-count-a').textContent=c.a;$('ds-count-b').textContent=c.b;
  $('ds-counter-label-a').textContent='Team A';$('ds-counter-label-b').textContent='Team B';
  $('ds-summary-title').textContent=`${ctx.lang==='it'?'Disponibili':tr('answered')} · Team A (${c.a}) / Team B (${c.b})`;
@@ -208,7 +223,10 @@ async function fetchAll(){const ctx=getContext(),key=ctx.allianceId,token=++requ
     const nextFingerprint=JSON.stringify([...answers.values()].map(v=>[v.player_id,v.availability,v.updated_at]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
     if(previousLock!==locked||previousFingerprint!==nextFingerprint)document.dispatchEvent(new CustomEvent('acc:ds-registrations-updated',{detail:{allianceId:key,week:selectedFriday,locked}}));
     const newSnapshot=JSON.stringify([locked,players.map(p=>[p.id,p.game_name,p.rank,p.t1_power,p.acc_user_id]),[...answers.values()].map(a=>[a.player_id,a.availability,a.updated_at]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))) ]);
-    if(hadData&&oldSnapshot===newSnapshot)return; // stable UI, no flashing/rebuild
+    if(hadData&&oldSnapshot===newSnapshot){
+     const label=tr(locked?'finalized':stateForWeek()==='future'?'notYet':stateForWeek()==='open'?'open':'closed');
+     if($('ds-window-badge').textContent===label&&$('ds-overview-a')?.parentElement.hidden===!isOfficer(ctx))return;
+    } // stable UI, no flashing/rebuild
   }catch(e){if(token!==request)return;players=[];answers.clear();schedule=null;schemaError=['42P01','PGRST205','PGRST204'].includes(e.code);setMessage(schemaError?tr('noDb'):tr('fail')+dsError(e),true)}render();
 }
 // For existing rows, use the loaded updated_at snapshot as an optimistic lock.
@@ -268,9 +286,9 @@ function stopLive(){if(liveRefreshTimer)clearTimeout(liveRefreshTimer);if(livePo
 function scheduleLiveRefresh(){if(liveRefreshTimer)return;liveRefreshTimer=setTimeout(()=>{liveRefreshTimer=null;if(getContext()?.allianceId&&friday)void fetchAll()},250)}
 function startLive(){stopLive();const client=getClient(),key=getContext()?.allianceId;if(!key)return;
  if(client?.channel){try{liveChannel=client.channel('acc-registration-'+key+'-'+friday).on('postgres_changes',{event:'*',schema:'public',table:'acc_ds_registrations',filter:'alliance_id=eq.'+key},scheduleLiveRefresh).subscribe()}catch(e){console.warn('[DS realtime]',e)}}
- livePollTimer=setInterval(()=>{const reg=$('ds-registration-area'),lab=$('ds-workshop-group');if(((reg&&!reg.classList.contains('hidden'))||(lab&&!lab.classList.contains('hidden')))&&document.visibilityState==='visible')scheduleLiveRefresh()},20000);
+ livePollTimer=setInterval(()=>{const reg=$('ds-registration-area'),lab=$('ds-workshop-group'),menu=$('ds-menu-home');if(((menu?.getClientRects().length)||(reg&&!reg.classList.contains('hidden'))||(lab&&!lab.classList.contains('hidden')))&&document.visibilityState==='visible')scheduleLiveRefresh()},20000);
 }
 function open(){if(!getContext()?.allianceId)return;friday=currentFriday();startLive();fetchAll()}
-function reset(){renderedTeamListsKey=null;renderedPersonalKey=null;renderedRowsKey=null;renderedRows.clear();stopLive();request++;players=[];answers=new Map();busy.clear();ready=false;schemaError=false;locked=false;schedule=null;saveBusy=false;friday=fridayFor(serverParts(nowSource()).slice(0,10));setMessage('');if($('ds-player-list'))$('ds-player-list').replaceChildren()}
+function reset(){if($('ds-signup-overview'))$('ds-signup-overview').hidden=true;renderedTeamListsKey=null;renderedPersonalKey=null;renderedRowsKey=null;renderedRows.clear();stopLive();request++;players=[];answers=new Map();busy.clear();ready=false;schemaError=false;locked=false;schedule=null;saveBusy=false;friday=fridayFor(serverParts(nowSource()).slice(0,10));setMessage('');if($('ds-player-list'))$('ds-player-list').replaceChildren()}
 root.ACCDS={init,open,reset,translate,currentWeek:()=>friday,calendar:{DEFAULT_OFFSET,addDays,weekday,fridayFor,serverParts,windowFor,canEdit,counts,CHOICES,utcOffset,normalizeTime,localSlot}};
 })(typeof window!=='undefined'?window:globalThis);

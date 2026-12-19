@@ -190,6 +190,6 @@ function openDialog(ctx,players,records,onSaved){const overlay=$('div');overlay.
   }finally{saving=false;save.disabled=false;save.textContent=validate(rows)?'Salva punteggi verificati':'Controlla e salva punteggi';}
  };
  render();}
-function mount(section,ctx,players,records,onSaved){if(!section||!ctx||!['R4','R5'].includes(ctx.rank))return;const btn=$('button','Importa punteggi da screenshot · OCR');btn.type='button';btn.className='acc-action acc-action--secondary acc-ds-score-import';btn.onclick=()=>openDialog(ctx,players,records,onSaved);section.append(btn)}
+function mount(section,ctx,players,records,onSaved){if(!section||!ctx||!['R4','R5'].includes(ctx.rank))return;const btn=$('button','Importa punteggi da screenshot');btn.type='button';btn.className='acc-action acc-action--secondary acc-ds-score-import';btn.onclick=()=>openDialog(ctx,players,records,onSaved);section.append(btn)}
 const api={parseText,parsePaste,matchPlayers,rosterIds,loadSavedRoster,validate,mount};root.ACCDSScoresVision=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

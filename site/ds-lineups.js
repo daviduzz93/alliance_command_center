@@ -1100,7 +1100,8 @@ const STRATEGY_ASSIST_WORDS={
 let simpleAssistStrategy=DEFAULT_BUILDING_STRATEGY;
 function assistWord(key){return (STRATEGY_ASSIST_WORDS[(getContext()?.lang||'it').slice(0,2)]||STRATEGY_ASSIST_WORDS.it)[key]}
 function simpleApplyStrategy(side,id){
- const strategy=(root.ACCTactical?.STRATEGIES||[]).find(x=>x.id===id);
+ const model=(root.ACCTactical?.STRATEGIES||[]).find(x=>x.id===id);
+ const strategy=root.ACCDSProposalStrategy?.(model)??model;
  const starters=generated?.result?.events?.[side]?.starters||[];
  if(!strategy||!starters.length||!simpleAllowed()||simpleConfirmed[side])return false;
  const plan=simpleEnsurePlan(side);

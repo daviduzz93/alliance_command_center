@@ -10,7 +10,7 @@ const steps=['registrations','formations','strategies','live','history'];let act
 // alliance context, never from a label, cached DOM state, or an old session.
 const restrictedDS=new Set(['formations','strategies','live']);
 function canManageDS(){const ctx=window.ACCPreviewReadContext?.();return Boolean(ctx?.allianceId&&['R4','R5'].includes(ctx.rank));}
-function allowedDSStep(step){return !restrictedDS.has(step)||canManageDS();}
+function allowedDSStep(step){return step!=='live'&&(!restrictedDS.has(step)||canManageDS());}
 function refreshDSAccess(){
   const officer=canManageDS();
   // Default-deny even during first render, refresh, or alliance switch.
@@ -19,7 +19,7 @@ function refreshDSAccess(){
   if(page)page.dataset.dsAccess=officer?'officer':'member';
   document.querySelectorAll('#ds-menu-home [data-ds-step]').forEach(button=>{
     const restricted=restrictedDS.has(button.dataset.dsStep);
-    const denied=restricted&&!officer;
+    const denied=button.dataset.dsStep==='live'||(restricted&&!officer);
     button.classList.toggle('hidden',denied);
     button.hidden=denied;
     button.setAttribute('aria-hidden',String(denied));
@@ -60,7 +60,14 @@ window.ACCRestoreDSStep=()=>{
  else history.replaceState({accRoute:true,page:'ds',dsStep:active,userId:identity.userId,allianceId:identity.allianceId},'',location.href);
 };
 
-function update(){const liveText={it:'Apri Formazioni e Laboratorio',en:'Open Lineups and Lab',fr:'Ouvrir Formations et atelier',es:'Abrir Formaciones y laboratorio',de:'Aufstellungen und Labor öffnen'};const liveHeading=document.querySelector('[data-acc-ds-live-heading]');if(liveHeading)liveHeading.textContent=({it:'Ordini in battaglia',en:'Battle orders',fr:'Ordres de bataille',es:'Órdenes de batalla',de:'Kampfbefehle'})[(document.documentElement.lang||'it').slice(0,2)]||'Ordini in battaglia';const labKicker=document.getElementById('ds-lab-heading');if(labKicker)labKicker.textContent=({it:'Pianificazione',en:'Planning',fr:'Planification',es:'Planificación',de:'Planung'})[(document.documentElement.lang||'it').slice(0,2)]||'Pianificazione';const liveLabel=document.querySelector('[data-acc-live-label]');if(liveLabel)liveLabel.textContent=liveText[(document.documentElement.lang||'it').slice(0,2)]||liveText.it;refreshDSAccess();if(!allowedDSStep(active))active='menu';const lang=document.documentElement.lang?.slice(0,2)||'it',dictionary=labels[lang]||labels.it;document.querySelectorAll('[data-ds-step]').forEach((button,i)=>{button.classList.toggle('selected',button.dataset.dsStep===active);const heading=button.querySelector('b[data-t]');if(heading)heading.textContent=(names[lang]||names.it)[i];});const home=active==='menu';$('ds-menu-home')?.classList.toggle('hidden',!home);$('ds-screen-heading')?.classList.toggle('hidden',home);if(!home)$('ds-screen-heading').textContent=(names[lang]||names.it)[steps.indexOf(active)];$('ds-flow-description').classList.toggle('hidden',true); /* Descriptions appear on the landing menu and inside the active module. */$('ds-flow-description').textContent=dictionary[active]||'';$('ds-registration-area')?.classList.toggle('hidden',active!=='registrations');$('ds-workshop-group')?.classList.toggle('hidden',active!=='formations');if(active==='formations'){void window.ACCOpenDSLineups?.();void syncSharedStrategies();}$('ds-strategy-library')?.classList.toggle('hidden',active!=='strategies');$('ds-live-independent')?.classList.toggle('hidden',active!=='live');$('ds-flow-info')?.classList.add('hidden');const history=$('ds-history-stats-content');history?.classList.toggle('hidden',active!=='history');if(active==='history'&&!history?.dataset.loaded){history.dataset.loaded='yes';window.ACCDSHistoryView?.open()}else if(active!=='history'){if(history)history.dataset.loaded='';window.ACCDSHistoryView?.clear()}if(active==='strategies'){renderStrategies();syncSharedStrategies();}}
+function update(){const liveText={it:'Apri Formazioni e Laboratorio',en:'Open Lineups and Lab',fr:'Ouvrir Formations et atelier',es:'Abrir Formaciones y laboratorio',de:'Aufstellungen und Labor öffnen'};const liveHeading=document.querySelector('[data-acc-ds-live-heading]');if(liveHeading)liveHeading.textContent=({it:'Ordini in battaglia',en:'Battle orders',fr:'Ordres de bataille',es:'Órdenes de batalla',de:'Kampfbefehle'})[(document.documentElement.lang||'it').slice(0,2)]||'Ordini in battaglia';const labKicker=document.getElementById('ds-lab-heading');if(labKicker)labKicker.textContent=({it:'Pianificazione',en:'Planning',fr:'Planification',es:'Planificación',de:'Planung'})[(document.documentElement.lang||'it').slice(0,2)]||'Pianificazione';const liveLabel=document.querySelector('[data-acc-live-label]');if(liveLabel)liveLabel.textContent=liveText[(document.documentElement.lang||'it').slice(0,2)]||liveText.it;refreshDSAccess();if(!allowedDSStep(active))active='menu';const lang=document.documentElement.lang?.slice(0,2)||'it',dictionary=labels[lang]||labels.it;document.querySelectorAll('[data-ds-step]').forEach((button,i)=>{button.classList.toggle('selected',button.dataset.dsStep===active);const heading=button.querySelector('b[data-t]');if(heading)heading.textContent=(names[lang]||names.it)[i];});const home=active==='menu';
+ const icon=$('ds-section-icon');
+ if(icon){
+  icon.replaceChildren();
+  const svg=!home&&document.querySelector('#ds-menu-home [data-ds-step="'+active+'"] svg');
+  if(svg)icon.append(svg.cloneNode(true));
+ }
+ $('ds-menu-home')?.classList.toggle('hidden',!home);$('ds-screen-heading')?.classList.toggle('hidden',home);if(!home)$('ds-screen-heading').textContent=(names[lang]||names.it)[steps.indexOf(active)];$('ds-flow-description').classList.toggle('hidden',true); /* Descriptions appear on the landing menu and inside the active module. */$('ds-flow-description').textContent=dictionary[active]||'';$('ds-registration-area')?.classList.toggle('hidden',active!=='registrations');$('ds-workshop-group')?.classList.toggle('hidden',active!=='formations');if(active==='formations'){void window.ACCOpenDSLineups?.();void syncSharedStrategies();}$('ds-strategy-library')?.classList.toggle('hidden',active!=='strategies');$('ds-live-independent')?.classList.toggle('hidden',active!=='live');$('ds-flow-info')?.classList.add('hidden');const history=$('ds-history-stats-content');history?.classList.toggle('hidden',active!=='history');if(active==='history'&&!history?.dataset.loaded){history.dataset.loaded='yes';window.ACCDSHistoryView?.open()}else if(active!=='history'){if(history)history.dataset.loaded='';window.ACCDSHistoryView?.clear()}if(active==='strategies'){renderStrategies();syncSharedStrategies();}}
 const titles={balanced:'Equilibrata',hospital_defense:'Difesa ospedali',refinery_pressure:'Pressione raffinerie',attrition:'Logoramento',economic_control:'Controllo economico',delayed_silo:'Assalto ritardato al Silo',anti_silo:'Anti-Silo',mobile_disruption:'Squadra Mobile',science_silo_combo:'TP rapido · Combo Silo + Info'};
 const reasons={balanced:'Distribuisce le forze per non perdere subito strutture chiave; meno specializzata ma adattabile.',hospital_defense:'Presidia gli ospedali per preservare la capacità di recupero e ridurre la pressione sulle squadre.',refinery_pressure:'Concentra truppe sulle raffinerie per controllare gli obiettivi energetici; richiede attenzione alla difesa.',attrition:'Mantiene un presidio stabile mentre si consumano le risorse nemiche; rischia di perdere iniziativa.',economic_control:'Privilegia raffinerie e centri di supporto per creare vantaggio progressivo.',delayed_silo:'Conserva mobilità prima di convergere sul Silo; rischia di arrivare in ritardo.',anti_silo:'Impiega molte unità sul Silo per limitarne il controllo nemico, sacrificando altre aree.',mobile_disruption:'Usa gruppi mobili per disturbare il nemico; dipende da coordinazione e teletrasporti.',science_silo_combo:'Priorità Science Hub per i teletrasporti iniziali, poi pressione Silo + Info Center senza perdere il controllo del resto della mappa.'};
 // Built-in strategy labels are interface copy, unlike player-authored custom strategies.
@@ -141,6 +148,85 @@ const phaseNoteTemplates={
  es:'Prioridades operativas: {buildings}. Total asignado: {count} jugadores.',
  de:'Operative Schwerpunkte: {buildings}. Insgesamt zugewiesen: {count} Spieler.'
 };
+// Personal overrides only affect future assignment proposals, never shared templates.
+const sessionOrders=new Map();
+function priorityKey(st){
+ const ctx=window.ACCPreviewReadContext?.();
+ if(!ctx?.userId||!canManageDS()||!st||st.id.startsWith('custom-'))return null;
+ return 'acc.ds.priority.v1.'+JSON.stringify([ctx.userId,ctx.allianceId,st.id]);
+}
+function readLocalOrder(st){
+ const key=priorityKey(st);
+ if(!key)return null;
+ let a=sessionOrders.get(key);
+ if(a===undefined)try{a=JSON.parse(localStorage.getItem(key))}catch{return null}
+ if(!Array.isArray(a))return null;
+ const keys=wholeStrategyRanking(st);
+ return a.length===keys.length&&new Set(a).size===keys.length&&a.every(k=>keys.includes(k))?a:null;
+}
+window.ACCDSProposalStrategy=st=>{
+ const order=readLocalOrder(st);
+ return order?{...st,descriptions:{...st.descriptions,priority_order:{all:order}}}:st;
+};
+const priorityLabels={
+ it:['Priorità degli edifici','Usa le frecce per riordinare gli edifici. Le modifiche valgono per le prossime proposte su questo dispositivo.','Le T1 più alte hanno la precedenza sugli edifici in cima, se disponibili nella fase.','Sposta su','Sposta giù','Modifica priorità','Salva priorità','Ordine originale ripristinato.','Priorità salvate solo su questo dispositivo.','Modifiche valide solo per questa sessione.','Annulla','Ripristina ordine originale','Premi Salva priorità per confermare il ripristino.'],
+ en:['Building priorities','Use the arrows to reorder buildings for future proposals on this device.','Higher T1 players get priority for buildings at the top when available in this phase.','Move up','Move down','Edit priorities','Save priorities','Original order restored.','Priorities saved on this device only.','Changes apply to this session only.','Cancel','Restore original order','Save priorities to confirm the reset.'],
+ fr:['Priorité des bâtiments','Utilisez les flèches pour modifier les prochaines propositions sur cet appareil.','Les T1 les plus élevés sont affectés en priorité aux premiers bâtiments disponibles.','Monter','Descendre','Modifier les priorités','Enregistrer les priorités','Ordre initial rétabli.','Priorités enregistrées sur cet appareil uniquement.','Modifications limitées à cette session.','Annuler','Rétablir l’ordre initial','Enregistrez les priorités pour confirmer.'],
+ es:['Prioridad de edificios','Usa las flechas para ordenar los edificios para las próximas propuestas en este dispositivo.','Las T1 más altas tienen prioridad en los primeros edificios disponibles.','Subir','Bajar','Editar prioridades','Guardar prioridades','Orden original restaurado.','Prioridades guardadas solo en este dispositivo.','Cambios solo para esta sesión.','Cancelar','Restaurar orden original','Guarda las prioridades para confirmar.'],
+ de:['Gebäudeprioritäten','Ändere mit den Pfeilen die Reihenfolge für zukünftige Vorschläge auf diesem Gerät.','Die stärksten T1 werden zuerst den obersten verfügbaren Gebäuden zugewiesen.','Nach oben','Nach unten','Prioritäten ändern','Prioritäten speichern','Reihenfolge wiederhergestellt.','Prioritäten nur auf diesem Gerät gespeichert.','Änderungen nur für diese Sitzung.','Abbrechen','Reihenfolge zurücksetzen','Zum Bestätigen die Prioritäten speichern.']
+};
+function editPriority(st,area){
+ const key=priorityKey(st);
+ if(!key)return;
+ const t=priorityLabels[document.documentElement.lang.slice(0,2)]||priorityLabels.en;
+ const original=wholeStrategyRanking(st);
+ let order=readLocalOrder(st)||original.slice(),editing=false,reset=false;
+ const notice=document.createElement('p');notice.setAttribute('role','status');notice.className='muted small';
+ function button(parent,text,fn,cls='secondary'){
+  const b=document.createElement('button');b.type='button';b.textContent=text;b.className=cls;b.onclick=fn;parent.append(b);return b
+ }
+ function render(){
+  area.replaceChildren();area.classList.add('ds-order-editor');
+  const label=document.createElement('strong');label.textContent=t[0];area.append(label);
+  const info=document.createElement('p');info.className='small muted';
+  info.textContent=editing?t[1]:t[2];
+  area.append(info);
+  const list=document.createElement('ol');area.append(list);
+  order.forEach((k,i)=>{
+   const li=document.createElement('li'),name=document.createElement('span');
+   name.textContent=strategyBuildingName(k);li.append(name);list.append(li);
+   if(editing)for(const d of [-1,1]){
+    const j=i+d;
+    const b=button(li,d<0?'↑':'↓',()=>{
+     [order[i],order[j]]=[order[j],order[i]];reset=false;notice.textContent='';render();
+     const target=area.querySelectorAll('li')[j];
+     target.querySelectorAll('button')[j===0?1:j===order.length-1?0:d<0?0:1].focus({preventScroll:true});
+     target.scrollIntoView({block:'nearest'});
+    });
+    b.disabled=j<0||j>=order.length;b.setAttribute('aria-label',(d<0?t[3]:t[4])+' '+name.textContent);
+   }
+  });
+  const actions=document.createElement('div');actions.className='ds-order-actions';area.append(actions,notice);
+  if(!editing){
+   button(actions,t[5],()=>{editing=true;notice.textContent='';render();area.scrollIntoView({block:'start'})},'primary');
+   return;
+  }
+  button(actions,t[6],()=>{
+   if(key!==priorityKey(st))return;
+   try{
+    if(reset)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(order));
+    sessionOrders.delete(key);notice.textContent=reset?t[7]:t[8];
+   }catch{sessionOrders.set(key,reset?null:order.slice());notice.textContent=t[9]}
+   editing=false;reset=false;render();
+   window.ACCLineups?.refreshStrategies?.();
+   notice.scrollIntoView({block:'nearest'});
+  },'primary');
+  button(actions,t[10],()=>{editing=false;reset=false;order=readLocalOrder(st)||original.slice();notice.textContent='';render()});
+  button(actions,t[11],()=>{order=original.slice();reset=true;render();notice.textContent=t[12]});
+ }
+ render();
+}
+
 function renderStrategies(){
  if(!canManageDS())return;const el=$('ds-strategy-list');if(!el)return;el.replaceChildren();
  for(const strategy of window.ACCTactical?.STRATEGIES||[]){
@@ -153,6 +239,7 @@ function renderStrategies(){
   const items=document.createElement('ol');items.className='ds-strategy-ranking-list';
   order.forEach(key=>{const li=document.createElement('li');li.textContent=strategyBuildingName(key);items.append(li)});
   section.append(items);card.append(section);
+  if(!strategy.id.startsWith('custom-'))editPriority(strategy,section);
   if(strategy.id?.startsWith('custom-')){
    const actions=document.createElement('div');actions.className='ds-strategy-compact-actions';
    const edit=document.createElement('button');edit.type='button';edit.textContent=strategyText('edit');edit.addEventListener('click',()=>startEditStrategy(strategy));
