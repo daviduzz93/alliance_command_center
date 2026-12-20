@@ -1,0 +1,51 @@
+name: Sync Last War Server Registry
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Validate public server data without updating ACC TEST
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acc-server-registry-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-acc-test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: acc-test
+    timeout-minutes: 10
+    steps:
+      # Use only the reviewed registry parser and its tests from deploy/acc-test.
+      - uses: actions/checkout@v4
+        with:
+          ref: b5abfeaf93cbc8256980139918d5d7b478f5b6c0
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/sync-servers.mjs
+            /tests/sync-servers.test.cjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/sync-servers.test.cjs
+      - name: Validate registry without writing
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        run: node scripts/sync-servers.mjs --dry-run
+      - name: Update ACC TEST server registry
+        if: github.event_name == 'schedule' || !inputs.dry_run
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          [[ "${SUPABASE_URL%/}" == 'https://tehijaphavnemchizzbm.supabase.co' && -n "$SUPABASE_SERVICE_ROLE_KEY" ]] || exit 1
+          node scripts/sync-servers.mjs
