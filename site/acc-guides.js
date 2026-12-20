@@ -13,7 +13,18 @@ const editorialSets={
  spend:['spark','mobilization','energy','ammo','bullseye','passes','monthly','market','packs']
 };
 const S={tab:'seasons',season:null,q:'',profile:null,serverNumber:null,source:'unknown',checkedAt:null,manual:false,requestId:0};
-const guideStatus=()=>({it:'Stagione del server non ancora verificata. Seleziona una stagione per consultarla.',en:'Server season not yet verified. Choose a season to browse.',fr:'Saison du serveur non vérifiée. Choisissez une saison.',es:'Temporada del servidor sin verificar. Selecciona una temporada.',de:'Server-Saison noch nicht bestätigt. Bitte Saison auswählen.'})[lng()];
+function registryNote(){
+ if(S.manual||S.source!=='last-known')return '';
+ const date=new Date(S.checkedAt).toLocaleDateString(lng(),{day:'numeric',month:'short',year:'numeric'});
+ const message={
+  it:'Ultima verifica del server il '+date+'. La stagione potrebbe essere cambiata.',
+  en:'Server last checked on '+date+'. The season may have changed.',
+  fr:'Dernière vérification du serveur le '+date+'. La saison a pu changer.',
+  es:'Última comprobación del servidor el '+date+'. La temporada puede haber cambiado.',
+  de:'Server zuletzt am '+date+' geprüft. Die Saison könnte sich geändert haben.'
+ };
+ return '<p class="g-note" role="status">'+esc(message[lng()])+'</p>';
+}
 async function setContext({serverNumber,client}={}){
  const n=Number(serverNumber),requestId=++S.requestId;
  S.serverNumber=Number.isInteger(n)&&n>0?n:null;S.season=null;S.source='unknown';S.checkedAt=null;S.manual=false;S.profile=null;
@@ -22,12 +33,17 @@ async function setContext({serverNumber,client}={}){
  try{
   const row=await window.ACCServerData.fetchServer(client,S.serverNumber);
   if(requestId!==S.requestId)return;
-  // Trust only verified rows; stale data remains visible as unverified, never auto-selected.
+  // The last recorded season remains useful while registry updates are delayed.
   const season=Number(row?.current_season);
   const checked=Date.parse(row?.verified_at||'');
-  const fresh=Number.isFinite(checked)&&checked<=Date.now()+300000&&(Date.now()-checked)<48*3600*1000;
-  const verified=fresh&&typeof row?.source_url==='string'&&row.source_url.startsWith('https://');
-  if(verified&&Number.isInteger(season)&&season>=1&&season<=7){if(!S.manual){S.season=season;S.source='registry';S.checkedAt=row.verified_at;}}
+  const age=Date.now()-checked;
+  const matches=Number(row?.server_number)===S.serverNumber;
+  const verified=Number.isFinite(checked)&&age>=-300000&&typeof row?.source_url==='string'&&row.source_url.startsWith('https://');
+  if(!S.manual&&matches&&verified&&Number.isInteger(season)&&season>=1&&season<=7){
+   S.season=season;
+   S.source=age<48*3600*1000?'registry':'last-known';
+   S.checkedAt=row.verified_at;
+  }
   render();
  }catch(err){if(requestId===S.requestId){S.source='unknown';render();console.warn('ACC guide season lookup',err?.message||err)}}
 }
@@ -208,7 +224,7 @@ function showList(root){
     html='<h3>'+u[5]+'</h3><div class="g-seasons">'+seasonNames.map((_,i)=>'<button data-season="'+(i+1)+'"><b>S'+(i+1)+'</b><span>'+esc(seasonNamesLocal[i+1][lng()])+'</span><i>›</i></button>').join('')+'</div>';
     list=[];
    }else{
-    html='<button class="g-back" data-season="0">‹ '+u[8]+'</button><h3>S'+S.season+' · '+esc(seasonNamesLocal[S.season][lng()])+'</h3>';
+    html='<button class="g-back" data-season="0">‹ '+u[8]+'</button><h3>S'+S.season+' · '+esc(seasonNamesLocal[S.season][lng()])+'</h3>'+registryNote();
     list=list.filter(g=>g.season===S.season);
    }
   }

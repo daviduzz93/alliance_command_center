@@ -28,3 +28,11 @@
 #page-settings .clocks36{margin-bottom:14px}
 #page-settings .clocks36 b{color:var(--text)}
 #page-settings #save-timezone{width:100%;margin-top:8px}
+
+#page-settings #time36 .zone-actions{display:flex;gap:8px;margin-top:12px}
+#page-settings #time36 .zone-actions :is(#save-timezone,#cancel-zone){margin:0;flex:1;padding:8px;font-size:14px;width:auto;align-self:stretch;height:auto;min-height:44px;display:flex;align-items:center;justify-content:center;line-height:1.25}
+#page-settings #time36 .zone-actions #save-timezone{flex:1.55;background:var(--orange);color:var(--on-accent,#151515)}
+#page-settings #time36 .zone-actions button[hidden]{display:none!important}
+#time36 .clocks36>div{overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:space-between}
+#page-settings #time36 .clocks36>div:last-child{background:var(--accent-soft);color:var(--accent-ink)}
+#page-settings #time36 .settings-card{padding:12px}

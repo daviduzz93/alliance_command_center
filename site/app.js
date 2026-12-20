@@ -240,7 +240,7 @@ async function renderAllianceChoices(list){
   $("alliance-list-section").classList.toggle("hidden",!cards.children.length);
 }
 async function afterAuth(u,{restoreView=false}={}){
- if(window.ACCTimezones){const v=window.ACCTimezones.metadata(u);window.ACCTimezones.populate("account-country","account-timezone",v.country,v.timeZone)}
+ if(window.ACCTimezones){const v=window.ACCTimezones.metadata(u);window.ACCTimezones.populate("account-country","account-timezone",v.country,v.timeZone);$("account-country").dataset.initial=$("account-country").value}
   user=u;
   const list=await getMemberships();
   if(list.length===0){returnToApp=false;$("alliance-cards").replaceChildren();showOnboard();return}
@@ -277,6 +277,7 @@ async function saveAllianceName(e){
   if(name===alliance.name){setMsg("alliance-name-msg",t("alliance-settings-saved"));return}
   button.disabled=true;
   try{
+    if(!confirm(settingsText()[6]+'\n'+alliance.name+' → '+name))return;
     const {data,error}=await sb.rpc("acc_rename_alliance",{p_alliance_id:alliance.id,p_new_name:name});
     if(error)throw error;
     const updated=Array.isArray(data)?data[0]:data;
@@ -294,8 +295,19 @@ function defaultEmblem(){return '<svg viewBox="0 0 24 24" aria-hidden="true"><pa
 const SAFE_EMBLEM_MIMES=new Set(["image/png","image/jpeg","image/webp"]);
 const SAFE_EMBLEM_DATA_RE=/^data:image\/(png|jpe?g|webp);base64,/i;
 function applyEmblem(src){const safe=typeof src==="string"&&SAFE_EMBLEM_DATA_RE.test(src)?src:null;[ $("alliance-emblem"), $("emblem-preview") ].forEach(el=>{if(!el)return;if(safe){const img=document.createElement("img");img.src=safe;img.alt=t("emblemAlt");el.replaceChildren(img)}else el.innerHTML=defaultEmblem()})}
-function loadEmblem(){const key=emblemKey();let src=null;try{src=key?localStorage.getItem(key):null}catch{}applyEmblem(src)}
-function setupEmblem(){const file=$("emblem-file");if(!file)return;file.onchange=()=>{const f=file.files?.[0];if(!f)return;if(!SAFE_EMBLEM_MIMES.has(String(f.type||"").toLowerCase())){alert(t("emblem-format-error"));delete file.dataset.pending;file.value="";return}if(f.size>1024*1024){alert(t("emblem-upload-error"));delete file.dataset.pending;file.value="";return}const reader=new FileReader();reader.onload=()=>{const res=String(reader.result||"");if(!SAFE_EMBLEM_DATA_RE.test(res)){alert(t("emblem-format-error"));delete file.dataset.pending;file.value="";return}file.dataset.pending=res;applyEmblem(res)};reader.readAsDataURL(f)};$("save-emblem").onclick=()=>{const key=emblemKey(),src=file.dataset.pending;if(!key||!src||!SAFE_EMBLEM_DATA_RE.test(src))return;try{localStorage.setItem(key,src);loadEmblem();delete file.dataset.pending;file.value="";alert(t("emblem-save-success"))}catch{alert(t("emblem-storage-error"))}};$("remove-emblem").onclick=()=>{const key=emblemKey();if(key)try{localStorage.removeItem(key)}catch{}delete file.dataset.pending;file.value="";loadEmblem()}}
+function loadEmblem(){
+ const file=$('emblem-file');delete file.dataset.pending;file.value='';
+ $('save-emblem').disabled=true;
+ const key=emblemKey();let src=null;try{src=key?localStorage.getItem(key):null}catch{}applyEmblem(src)}
+function setupEmblem(){const file=$("emblem-file");if(!file)return;
+ $("save-emblem").disabled=true;
+ file.onchange=()=>{
+ const f=file.files?.[0],key=emblemKey();
+ delete file.dataset.pending;$('save-emblem').disabled=true;
+ let saved=null;try{saved=localStorage.getItem(key)}catch{}
+ applyEmblem(saved);
+ if(!f)return;if(!SAFE_EMBLEM_MIMES.has(String(f.type||"").toLowerCase())){alert(t("emblem-format-error"));delete file.dataset.pending;file.value="";return}if(f.size>1024*1024){alert(t("emblem-upload-error"));delete file.dataset.pending;file.value="";return}const reader=new FileReader();reader.onload=()=>{const res=String(reader.result||"");if(!SAFE_EMBLEM_DATA_RE.test(res)){alert(t("emblem-format-error"));delete file.dataset.pending;file.value="";return}if(file.files[0]!==f||emblemKey()!==key)return;file.dataset.pending=res;
+ const img=document.createElement('img');img.src=res;img.alt=t('emblemAlt');$('emblem-preview').replaceChildren(img);$('save-emblem').disabled=false};reader.readAsDataURL(f)};$("save-emblem").onclick=()=>{const key=emblemKey(),src=file.dataset.pending;if(!key||!src||!SAFE_EMBLEM_DATA_RE.test(src))return;try{localStorage.setItem(key,src);loadEmblem();delete file.dataset.pending;file.value="";alert(t("emblem-save-success"))}catch{alert(t("emblem-storage-error"))}};$("remove-emblem").onclick=()=>{if(!confirm(settingsText()[5]))return;const key=emblemKey();if(key)try{localStorage.removeItem(key)}catch{}delete file.dataset.pending;file.value="";loadEmblem()}}
 
 function updateUserLabel(){
   window.ACCTrains?.refreshAccess?.();
@@ -597,7 +609,7 @@ function accRefreshSmartHome(){window.ACCSmartHome?.refresh({sb,userId:user?.id,
 function accRefreshAllianceVS(){window.ACCAllianceVS?.render(document.getElementById('acc-alliance-vs'),{zone:()=>window.ACCTimezones?.metadata(user).timeZone,lang:()=>lang,userId:()=>user?.id})}
 function accRefreshArmsRace(){window.ACCArmsRace?.render(document.getElementById('acc-arms-race'),{zone:()=>window.ACCTimezones?.metadata(user).timeZone,lang:()=>lang,userId:()=>user?.id,sb:()=>sb})}
 
-function showPage(p){if(rankingProfile&&(p!=="rankings"||rankingProfile.userId!==user?.id||rankingProfile.allianceId!==alliance?.id))finishRankingProfile(rankingProfile);if(p==="calendar"&&!alliance)p="home";if(p!==currentPage){accRecordBrowserRoute(p);if(!accRestoringBrowserHistory)window.scrollTo({top:0,behavior:"instant"})}accRememberPage(p);if(p!==currentPage){previousPage=currentPage;currentPage=p}document.querySelectorAll(".page").forEach(e=>e.classList.add("hidden"));const target=$("page-"+p);if(target)target.classList.remove("hidden");document.querySelectorAll(".nav[data-page]").forEach(e=>e.classList.toggle("selected",e.dataset.page===p));$("page-title").textContent=t(p==="invite"?"invite-title":p==="alliances"?"switch":p);const kickerKey=({calendar:"calendar-kicker",home:"home-kicker",invite:"invite-kicker",ds:"ds-kicker",registrations:"reg-kicker",lineups:"lineup-kicker",strategies:"strategy-kicker",history:"history-kicker",members:"members-kicker",rankings:"rankings-kicker",trains:"trains-kicker",notifications:"notifications-kicker",guides:"guides-kicker",settings:"settings-kicker",alliances:"switch-kicker"})[p];$("kicker").textContent=kickerKey?t(kickerKey):t("home-kicker");$("back-page").classList.toggle("hidden",p==="home");accCloseSidebar();if(p==="home"){accRenderHomeWorkspace();accRefreshArmsRace();accRefreshAllianceVS();accRefreshWeeklyEvents();accRefreshShinyTasks();accRefreshSmartHome();}if(p==="calendar")window.ACCWeeklyEvents?.renderCalendar(document.getElementById("acc-weekly-calendar"),accCalendarOpts());if(p==="guides")window.ACCGuides?.setContext?.({serverNumber:alliance?.server_number,client:sb});if(p==="notifications")window.ACCPush?.open();if(p==="settings"){refreshAllianceSettings();refreshAccountEmail().catch(()=>{});}if(p==="trains")window.ACCTrains?.open();if(p==="rankings")window.ACCTrains?.openRankings();if(p==="members"){window.ACCRoster?.open();loadMembers().catch(e=>{console.error("ACC members initialization",e);setMsg("members-msg",localizedDbError(e,"member-load-error"),true);window.ACCRoster?.setAccounts([],{error:true})})}if(p==="ds"){if(previousPage!=="ds"&&currentPage==="ds")window.ACCDSBackToMenu?.();window.ACCRefreshDSAccess?.();window.ACCDS?.open();}}
+function showPage(p){if(currentPage==='settings'&&p!=='settings')clearPasswordFields();if(rankingProfile&&(p!=="rankings"||rankingProfile.userId!==user?.id||rankingProfile.allianceId!==alliance?.id))finishRankingProfile(rankingProfile);if(p==="calendar"&&!alliance)p="home";if(p!==currentPage){accRecordBrowserRoute(p);if(!accRestoringBrowserHistory)window.scrollTo({top:0,behavior:"instant"})}accRememberPage(p);if(p!==currentPage){previousPage=currentPage;currentPage=p}document.querySelectorAll(".page").forEach(e=>e.classList.add("hidden"));const target=$("page-"+p);if(target)target.classList.remove("hidden");document.querySelectorAll(".nav[data-page]").forEach(e=>e.classList.toggle("selected",e.dataset.page===p));$("page-title").textContent=t(p==="invite"?"invite-title":p==="alliances"?"switch":p);const kickerKey=({calendar:"calendar-kicker",home:"home-kicker",invite:"invite-kicker",ds:"ds-kicker",registrations:"reg-kicker",lineups:"lineup-kicker",strategies:"strategy-kicker",history:"history-kicker",members:"members-kicker",rankings:"rankings-kicker",trains:"trains-kicker",notifications:"notifications-kicker",guides:"guides-kicker",settings:"settings-kicker",alliances:"switch-kicker"})[p];$("kicker").textContent=kickerKey?t(kickerKey):t("home-kicker");$("back-page").classList.toggle("hidden",p==="home");accCloseSidebar();if(p==="home"){accRenderHomeWorkspace();accRefreshArmsRace();accRefreshAllianceVS();accRefreshWeeklyEvents();accRefreshShinyTasks();accRefreshSmartHome();}if(p==="calendar")window.ACCWeeklyEvents?.renderCalendar(document.getElementById("acc-weekly-calendar"),accCalendarOpts());if(p==="guides")window.ACCGuides?.setContext?.({serverNumber:alliance?.server_number,client:sb});if(p==="notifications")window.ACCPush?.open();if(p==="settings"){refreshAllianceSettings();refreshAccountEmail().catch(()=>{});}if(p==="trains")window.ACCTrains?.open();if(p==="rankings")window.ACCTrains?.openRankings();if(p==="members"){window.ACCRoster?.open();loadMembers().catch(e=>{console.error("ACC members initialization",e);setMsg("members-msg",localizedDbError(e,"member-load-error"),true);window.ACCRoster?.setAccounts([],{error:true})})}if(p==="ds"){if(previousPage!=="ds"&&currentPage==="ds")window.ACCDSBackToMenu?.();window.ACCRefreshDSAccess?.();window.ACCDS?.open();}}
 async function makeAlliance(e){
   e.preventDefault();
   const name=$("alliance-name").value.trim();
@@ -814,7 +826,10 @@ initLanguageControls();renderOAuthButtons();setupEmblem();$("alliance-rename-for
 if(window.ACCTheme){window.ACCTheme.init();const themeSelect=$("theme-app");if(themeSelect){themeSelect.value=window.ACCTheme.get();themeSelect.onchange=()=>window.ACCTheme.set(themeSelect.value)}}
 $("lang").onchange=e=>setLang(e.target.value);$("lang-app").onchange=e=>setLang(e.target.value);
 if(window.ACCTimezones){const tz=window.ACCTimezones;tz.populate('new-country','new-timezone');tz.populate('account-country','account-timezone');
- $('save-timezone').onclick=async()=>{const country=$('account-country').value,zone=$('account-timezone').value,msg=$('timezone-msg');if(!tz.valid(zone)){msg.textContent=t('timezoneInvalid');return}const btn=$('save-timezone');btn.disabled=true;try{const response=await sb.auth.updateUser({data:{acc_country:country,acc_time_zone:zone}});if(response.error)throw response.error;user=response.data.user;refreshSettingsClocks?.();msg.textContent=t('timezoneSaved');accRefreshArmsRace();accRefreshAllianceVS();window.ACCDS?.translate?.();if(currentPage==='registrations')window.ACCDS?.open?.()}catch(e){msg.textContent=t('timezoneFailed')}finally{btn.disabled=false}};
+ $('save-timezone').onclick=async()=>{const country=$('account-country').value,zone=$('account-timezone').value,msg=$('timezone-msg');if(!tz.valid(zone)){msg.textContent=t('timezoneInvalid');return}const btn=$('save-timezone'),account=user?.id;
+ const controls=[btn,$('cancel-zone'),$('account-country'),$('account-timezone')];
+ controls.forEach(el=>{if(el)el.disabled=true});
+ try{const response=await sb.auth.updateUser({data:{acc_country:country,acc_time_zone:zone}});if(user?.id!==account)return;if(response.error||response.data?.user?.id!==account)throw Error('timezone');user=response.data.user;refreshSettingsClocks?.();msg.textContent=t('timezoneSaved');accRefreshArmsRace();accRefreshAllianceVS();window.ACCDS?.translate?.();if(currentPage==='registrations')window.ACCDS?.open?.()}catch(e){if(user?.id===account)msg.textContent=t('timezoneFailed')}finally{controls.forEach(el=>{if(el)el.disabled=false})}};
 }
 $("account-email-form").onsubmit=async e=>{
   e.preventDefault();
@@ -995,7 +1010,7 @@ function initAccScenes(){
    area.append(row);
   }
   empty.firstChild.textContent=t[16];edit.textContent=t[17];
-  const reset=button(t[13],()=>{state=defaults();save('prefReset')});reset.id='prefReset';area.append(reset);
+  const reset=button(t[13],()=>{if(!confirm(settingsText()[4]))return;state=defaults();save('prefReset')});reset.id='prefReset';area.append(reset);
   status.textContent=persist?(focus?t[14]:''):t[15];
   if(focus)$(focus)?.focus({preventScroll:true});
  }
@@ -1036,6 +1051,18 @@ function initAccScenes(){
  }
 
 }
+
+function clearPasswordFields(){
+ $('account-password-form').reset();
+ $('account-password-msg').textContent='';
+}
+const settingsText=()=>({
+ it:['In uso','Anteprima','Annulla','Salva fuso orario','Ripristinare la barra mobile e le schede della Home?','Rimuovere lo stemma da questo browser?','Salva il nuovo nome per tutta l’alleanza?','Salva stemma'],
+ en:['Active','Preview','Cancel','Save time zone','Reset the mobile bar and Home cards?','Remove this emblem from this browser?','Save the new name for the entire alliance?','Save emblem'],
+ fr:['Actif','Aperçu','Annuler','Enregistrer le fuseau','Réinitialiser la barre mobile et les cartes d’accueil ?','Retirer cet emblème du navigateur ?','Enregistrer le nouveau nom pour toute l’alliance ?','Enregistrer l’emblème'],
+ es:['En uso','Vista previa','Cancelar','Guardar zona horaria','¿Restablecer la barra móvil y las tarjetas de inicio?','¿Quitar el emblema de este navegador?','¿Guardar el nuevo nombre para toda la alianza?','Guardar emblema'],
+ de:['Aktiv','Vorschau','Abbrechen','Zeitzone speichern','Mobile Leiste und Startkarten zurücksetzen?','Wappen aus diesem Browser entfernen?','Neuen Namen für die gesamte Allianz speichern?','Wappen speichern']
+})[lang];
 function initSettingsView(){
  const root=$('page-settings'),find=q=>root.querySelector(q);
  const groupOf=q=>find(q)?.closest('.acc-settings-group');
@@ -1133,6 +1160,15 @@ function initSettingsView(){
  const extra=find('.emblem-settings [data-t*="local"]');if(extra)extra.hidden=true;
  const tz=$('account-timezone'),country=$('account-country');
 
+ security.addEventListener('toggle',()=>{if(!security.open)clearPasswordFields()});
+ const cancel=document.createElement('button'),save=$('save-timezone');
+ cancel.type='button';cancel.className='secondary';cancel.id='cancel-zone';
+ const bar=document.createElement('div');bar.className='zone-actions';save.before(bar);bar.append(cancel,save);
+ cancel.onclick=()=>{
+  const v=ACCTimezones.metadata(user);
+  ACCTimezones.populate('account-country','account-timezone',v.country,v.timeZone);
+  $('timezone-msg').textContent='';updateClocks();tz.focus({preventScroll:true});
+ };
  const format=(z,now)=>new Intl.DateTimeFormat(lang,{timeZone:z,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
  function updateClocks(){
   const w=W(),now=new Date();
@@ -1140,10 +1176,13 @@ function initSettingsView(){
   const valid=z=>window.ACCTimezones?.valid(z);
   const zoneId=valid(saved)?saved:window.ACCTimezones?.device()||'UTC';
   const selected=valid(tz.value)?tz.value:zoneId;
-  header(zone,w.zone,zoneId.replaceAll('_',' ')+' · '+format(zoneId,now));
+  const copy=settingsText(),changed=zoneId!==selected||country.value!==(user?.user_metadata?.acc_country||country.dataset.initial);
+  cancel.hidden=!changed;
+  cancel.textContent=copy[2];save.textContent=copy[3];save.hidden=!changed&&valid(saved)&&!!user?.user_metadata?.acc_country;
+  header(zone,w.zone,(changed?copy[0]+' · ':'')+zoneId.replaceAll('_',' ')+' · '+format(zoneId,now));
   clocks.replaceChildren();
   // Game server time is fixed at UTC-2, independent of local daylight saving.
-  for(const [name,z] of [[w.serverTime,'Etc/GMT+2'],[w.localTime,selected]]){
+  for(const [name,z] of [[w.serverTime,'Etc/GMT+2'],[changed?copy[1]+' · '+selected.split('/').pop().replaceAll('_',' '):w.localTime,selected]]){
    const el=document.createElement('div');el.textContent=name;
    const val=document.createElement('b');val.textContent=format(z,now);el.append(val);clocks.append(el);
   }
@@ -1154,6 +1193,7 @@ function initSettingsView(){
   header(team,w.team,w.server+' #'+(alliance?.server_number??'—')+' · '+w.identity);
   header(security,w.security,w.access);
   hint.textContent=w.emblem;
+  $('save-emblem').textContent=settingsText()[7];
   groups.forEach((g,i)=>{
    const s=g.querySelector('summary');
    if(!s.querySelector('svg'))s.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>');

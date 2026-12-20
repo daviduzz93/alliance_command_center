@@ -95,6 +95,26 @@ test('acc-guides.js auto-selects Season 7, renders sections (paragraphs/bullets/
   assert.match(list.innerHTML, /Polvere d&#39;Oro/);
   assert.match(list.innerHTML, /<ul><li>/);
 
+  const guides = sandbox.window.ACCGuides;
+  const state = guides._test.S;
+  const old = {server_number:3,current_season:7,verified_at:new Date(Date.now()-96*3600000).toISOString(),source_url:'https://example.org'};
+  for(const override of [{server_number:4},{current_season:8},{verified_at:null},{source_url:null},{verified_at:new Date(Date.now()+3600000).toISOString()}]){
+    sandbox.window.ACCServerData.fetchServer=async()=>({...old,...override});
+    await guides.setContext({serverNumber:3,client:{}});
+    assert.equal(state.season,null);
+  }
+  sandbox.window.ACCServerData.fetchServer=async()=>old;
+  await guides.setContext({serverNumber:3,client:{}});
+  assert.equal(state.source,'last-known');
+  assert.match(list.innerHTML,/S7 · Ritorno/);
+  assert.match(list.innerHTML,/Ultima verifica del server/);
+  const pending=guides.setContext({serverNumber:3,client:{}});
+  state.manual=true;
+  state.season=2;
+  await pending;
+  assert.equal(state.season,2);
+  assert.doesNotMatch(list.innerHTML,/Ultima verifica del server/);
+  await guides.setContext({serverNumber:3,client:{}});
   // Search filtering inside sections
   sandbox.window.ACCGuides._test.S.q = 'mummie';
   sandbox.window.ACCGuides.refresh();
