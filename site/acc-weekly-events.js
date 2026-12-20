@@ -65,8 +65,29 @@ function renderToday(host,opts){
  }
 }
 function field(parent,label,tag,kind,val){const w=elements('label','acc-week-field');w.append(elements('span',null,label));const input=document.createElement(tag);if(tag==='input')input.type=kind||'text';if(val!=null)input.value=val;w.append(input);parent.append(w);return input;}
-function clockField(grid,t,opts,initial){
+const clockLabels={
+ it:['Orario evento','Ora server','Ora locale','Tocca l’orario che vuoi modificare.','Orario non disponibile in questa giornata server.','Ora ripetuta. Scegli l’orario server corrispondente.','Scegli prima la data server.','La ripetizione segue l’ora server. L’ora locale può cambiare con l’ora legale.'],
+ en:['Event time','Server time','Local time','Tap the time you want to edit.','Time unavailable on this server day.','Repeated time. Choose the corresponding server time.','Choose the server date first.','Repeats follow server time. Local time may change with daylight saving time.'],
+ fr:['Heure de l’événement','Heure serveur','Heure locale','Touchez l’heure à modifier.','Heure indisponible pour cette date serveur.','Heure répétée. Choisissez l’heure serveur correspondante.','Choisissez d’abord la date serveur.','Les répétitions suivent l’heure serveur. L’heure locale peut varier lors du changement d’heure.'],
+ es:['Hora del evento','Hora del servidor','Hora local','Toca la hora que quieras modificar.','Hora no disponible para esta fecha del servidor.','Hora repetida. Elige la hora del servidor correspondiente.','Elige primero la fecha del servidor.','Las repeticiones siguen la hora del servidor. La hora local puede variar con el cambio de horario.'],
+ de:['Ereigniszeit','Serverzeit','Ortszeit','Tippe auf die Uhrzeit, die du ändern möchtest.','Diese Uhrzeit ist am gewählten Servertag nicht verfügbar.','Doppelte Uhrzeit. Wähle die passende Serverzeit.','Wähle zuerst das Serverdatum.','Wiederholungen folgen der Serverzeit. Die Ortszeit kann sich bei der Zeitumstellung ändern.']
+};
+// A server day starts at 02:00 UTC. A local minute may occur twice or
+// not at all. Build this index only when local editing is requested.
+function serverSlots(day,formatter){
+ const midnight=civil(day)+2*3600000;
+ const index=new Map();
+ for(let i=0;i<1440;i++){
+  const local=formatter.format(midnight+i*60000);
+  const server=String(Math.floor(i/60)).padStart(2,'0')+':'+String(i%60).padStart(2,'0');
+  if(!index.has(local))index.set(local,[]);
+  index.get(local).push(server);
+ }
+ return index;
+}
+function clockField(grid,t,opts,initial,referenceDay){
  const lang=(opts.lang?.()||'it').slice(0,2);
+ const [title,server,localLabel,reminder,unavailable,repeatedTime,chooseDay,repeatHint]=clockLabels[lang]||clockLabels.en;
  const [hh,mm,clear,set,missing]=({
  it:['Ore','Minuti','Cancella','Imposta','Seleziona un orario'],
  en:['Hours','Minutes','Clear','Set','Choose a time'],
@@ -74,11 +95,11 @@ function clockField(grid,t,opts,initial){
  es:['Horas','Minutos','Borrar','Aceptar','Elige la hora'],
  de:['Stunden','Minuten','Löschen','OK','Uhrzeit wählen']
  })[lang]||['Hours','Minutes','Clear','Set','Choose a time'];
- const box=elements('div','acc-week-field'),caption=elements('span',null,t.time);
+ const box=elements('div','acc-week-field dual-clock');
  let selectedTime=initial;
  const button=(label,cls='secondary')=>{const b=elements('button','acc-action acc-action--'+cls,label);b.type='button';return b};
- const trigger=button(initial);trigger.classList.add('time-trigger');trigger.setAttribute('aria-haspopup','dialog');
- const dialog=elements('dialog','cal-clock');dialog.setAttribute('aria-label',t.time);
+
+ const dialog=elements('dialog','cal-clock');dialog.setAttribute('aria-label',title);
  const columns=elements('div','clock-columns');
  const pad=n=>String(n).padStart(2,'0');
  function column(name,limit){
@@ -98,21 +119,91 @@ function clockField(grid,t,opts,initial){
  const actions=elements('div','clock-actions'),erase=button(clear,'ghost'),cancel=button(t.cancel),save=button(set,'primary');
  function validate(){
   for(const [i,limit] of [[hours,24],[mins,60]])i.setAttribute('aria-invalid',String(i.value===''||+i.value>=limit));
-  save.disabled=!!columns.querySelector('[aria-invalid=true]');
+  save.disabled=!!columns.querySelector('[aria-invalid=true]'); preview();
  }
- function apply(value){
-  selectedTime=value;trigger.textContent=value||missing;trigger.setAttribute('aria-label',t.time+' '+trigger.textContent);
-  trigger.setAttribute('aria-invalid',String(!value));if(dialog.open)dialog.close();
+ let zone=opts.zone?.()||'UTC';
+ if(root.ACCTimezones?.valid(zone)===false)zone=root.ACCTimezones.device()||'UTC';
+ const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ const dayFmt=new Intl.DateTimeFormat(lang,{timeZone:zone,day:'numeric',month:'short'});
+ const serverFmt=new Intl.DateTimeFormat(lang,{timeZone:'UTC',day:'numeric',month:'short'});
+ const instant=(day,v)=>new Date(civil(day)+(Number(v.slice(0,2))+2)*3600000+Number(v.slice(3))*60000);
+ const names=[server,localLabel];
+ const baseDate=elements('small','base-date');
+ const hint=elements('small','clock-hint');
+ const problem=elements('div','clock-alert');problem.setAttribute('role','status');
+ const choices=elements('div','clock-choice');
+ const pair=(inside)=>{
+  const group=elements('div','time-pair');
+  names.forEach((name,i)=>{
+   const b=button('');b.className='time-side';
+   if(!inside)b.setAttribute('aria-haspopup','dialog');
+   b.append(elements('small',null,name),elements('strong'),elements('small'));
+   b.onclick=()=>inside?switchSide(i):open(i);
+   group.append(b);
+  });
+  return group;
+ };
+ const formPair=pair(false),modalPair=pair(true);
+ let side=0,draft='',slotIndex,normalHint='';
+
+ function paint(group,v){
+  const hasDay=Number.isFinite(civil(referenceDay)),dt=v&&hasDay?instant(referenceDay,v):null;
+  const serverLabel=hasDay?serverFmt.format(new Date(civil(referenceDay))):'—';
+  [...group.children].forEach((b,i)=>{
+   b.children[1].textContent=(i?(dt?fmt.format(dt):''):v)||'—';
+   b.children[2].textContent=i?(dt?dayFmt.format(dt):'—'):serverLabel;
+   if(group===modalPair)b.setAttribute('aria-pressed',String(i===side));
+  });
+ }
+ function candidates(v){
+  if(!slotIndex)slotIndex=serverSlots(referenceDay,fmt);
+  return slotIndex.get(v)||[];
+ }
+ function preview(){
+  const v=pad(hours.value)+':'+pad(mins.value);
+  const options=save.disabled?[]:side?candidates(v):[v];
+  choices.replaceChildren();problem.textContent='';
+  if(!save.disabled&&!options.length)problem.textContent=unavailable;
+  draft=options.includes(draft)?draft:options.length===1?options[0]:'';
+  if(options.length>1){
+   problem.textContent=repeatedTime;
+   for(const s of options){
+    const b=button(s);b.setAttribute('aria-pressed',String(s===draft));b.onclick=()=>{draft=s;validate();choices.querySelector('[aria-pressed=true]')?.focus()};choices.append(b);
+   }
+  }
+  paint(modalPair,draft);
+  if(!draft)modalPair.children[side].children[1].textContent=hours.value&&mins.value?v:'—';
+  save.disabled=!draft;
+ }
+ function switchSide(i){
+  if(!draft&&dialog.open){if(side===i)return;draft=selectedTime||'00:00'}
+  side=i;
+  const v=side?fmt.format(instant(referenceDay,draft)):draft;
+  [hours.value,mins.value]=v.split(':');validate();
+ }
+ function open(i){
+  draft=selectedTime||'00:00';switchSide(i);dialog.showModal();
+ }
+ function apply(v){
+  selectedTime=v;paint(formPair,v);hint.textContent=v?normalHint:missing;
+  dialog.close();
  }
  erase.onclick=()=>apply('');cancel.onclick=()=>dialog.close();
- save.onclick=()=>{validate();if(!save.disabled)apply(pad(hours.value)+':'+pad(mins.value))};
+ save.onclick=()=>{validate();if(!save.disabled)apply(draft)};
  dialog.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();save.click()}};
- trigger.onclick=()=>{[hours.value,mins.value]=(selectedTime||'00:00').split(':');validate();dialog.showModal()};
- actions.append(erase,cancel,save);dialog.append(elements('h3',null,t.time),columns,actions);
- box.append(caption,trigger,dialog);grid.append(box);apply(initial);
- return {get value(){return selectedTime},focus:()=>trigger.focus()};
+ actions.append(erase,cancel,save);
+ dialog.append(elements('h3',null,title),baseDate,modalPair,problem,choices,columns,actions);
+ box.append(elements('span',null,title),formPair,hint,dialog);grid.append(box);
+ return {get value(){return selectedTime},focus:()=>formPair.firstChild.focus(),refresh(day,repeated){
+  referenceDay=day;slotIndex=null;
+  const valid=Number.isFinite(civil(day));
+  for(const b of formPair.children)b.disabled=!valid;
+  baseDate.textContent='UTC−2 · '+zone;
+  normalHint=!valid?chooseDay:repeated?repeatHint:reminder;
+  hint.textContent=normalHint;
+  paint(formPair,selectedTime);
+ }};
 }
-
 function makeForm(host,opts,record,prefillDay){const t=get(opts),form=elements('form','acc-week-form');const grid=elements('div','acc-week-form-grid');form.append(grid);const name=field(grid,t.name,'input','text',record?.event_type==='custom'?record.title:'');name.maxLength=80;
  const eventType=field(grid,t.type,'select');for(const k of types){const opt=elements('option',null,t[k]);opt.value=k;eventType.append(opt);}if(record?.event_type==='canyon'){const o=elements('option',null,t.canyon);o.value='canyon';eventType.append(o);}
  eventType.value=(record?.event_type&&[...types,'canyon'].includes(record.event_type))?record.event_type:'marshal';
@@ -120,9 +211,16 @@ function makeForm(host,opts,record,prefillDay){const t=get(opts),form=elements('
  function syncName(){const custom=eventType.value==='custom';name.parentElement.hidden=!custom;name.required=custom;name.placeholder=custom?t.name:'';}
  eventType.addEventListener('change',syncName);syncName();
  const weekday=field(grid,t.day,'select');t.weekdays.forEach((day,i)=>{const opt=elements('option',null,day);opt.value=i+1;weekday.append(opt)});weekday.value=String(record?.weekday||(prefillDay?dayIdx(civil(prefillDay))+1:1));
- const time=clockField(grid,t,opts,record?.server_time?.slice(0,5)||'18:00');const duration=field(grid,t.duration,'input','number',record?.duration_minutes??30);duration.min='5';duration.max='1440';duration.required=true;
+ const time=clockField(grid,t,opts,record?.server_time?.slice(0,5)||'18:00',prefillDay||calendarView.selected);const duration=field(grid,t.duration,'input','number',record?.duration_minutes??30);duration.min='5';duration.max='1440';duration.required=true;
  const recurrence=field(grid,t.repeat,'select');for(const [key,text] of [['weekly',t.weekly],['once',t.once],['interval',t.interval]]){const o=elements('option',null,text);o.value=key;recurrence.append(o);}recurrence.value=record?.recurrence||(prefillDay?'once':'weekly');const start=field(grid,t.date,'input','date',record?.start_date||prefillDay||'');const every=field(grid,t.every,'input','number',record?.interval_days??7);every.min='1';every.max='365';const end=field(grid,t.end,'input','date',record?.end_date||'');const notes=field(form,t.notes,'textarea',null,record?.notes||'');notes.maxLength=500;notes.rows=2;
- function update(){weekday.parentElement.hidden=recurrence.value!=='weekly';start.parentElement.hidden=recurrence.value==='weekly';every.parentElement.hidden=recurrence.value!=='interval';end.parentElement.hidden=recurrence.value==='once';start.required=recurrence.value!=='weekly';}recurrence.onchange=update;update();const actions=elements('div','acc-week-actions');const save=elements('button','acc-action acc-action--primary',t.save);save.type='submit';const cancel=elements('button','acc-action acc-action--secondary',t.cancel);cancel.type='button';actions.append(save,cancel);form.append(actions);const message=elements('p','acc-week-message');form.append(message);cancel.onclick=()=>renderCalendar(host,opts);
+ function update(){weekday.parentElement.hidden=recurrence.value!=='weekly';start.parentElement.hidden=recurrence.value==='weekly';every.parentElement.hidden=recurrence.value!=='interval';end.parentElement.hidden=recurrence.value==='once';start.required=recurrence.value!=='weekly';}function refreshTime(){
+ const day=prefillDay||calendarView.selected;
+ const weekDate=new Date(civil(day)+(Number(weekday.value)-1-dayIdx(civil(day)))*86400000).toISOString().slice(0,10);
+ const sameInterval=recurrence.value==='interval'&&record?.recurrence==='interval'&&record.start_date===start.value&&record.interval_days===Number(every.value);
+ const reference=recurrence.value==='weekly'?weekDate:sameInterval?day:start.value;
+ time.refresh(reference,recurrence.value!=='once');
+ }
+ recurrence.onchange=()=>{update();refreshTime()};weekday.onchange=start.onchange=every.onchange=refreshTime;update();refreshTime();const actions=elements('div','acc-week-actions');const save=elements('button','acc-action acc-action--primary',t.save);save.type='submit';const cancel=elements('button','acc-action acc-action--secondary',t.cancel);cancel.type='button';actions.append(save,cancel);form.append(actions);const message=elements('p','acc-week-message');form.append(message);cancel.onclick=()=>renderCalendar(host,opts);
  form.onsubmit=async e=>{e.preventDefault();if(!canEdit(opts))return;if(!time.value){time.focus();return}const title=eventType.value==='custom'?name.value.trim():canonicalNames[eventType.value];if(!title||title.length<2||title.length>80)return;const dur=Number(duration.value);if(!Number.isInteger(dur)||dur<5||dur>1440)return;const rep=recurrence.value,days=Number(every.value);if(rep==='interval'&&(!Number.isInteger(days)||days<1||days>365))return;if(rep!=='weekly'&&!Number.isFinite(civil(start.value)))return;
  const payload={title,event_type:eventType.value,weekday:rep==='weekly'?Number(weekday.value):null,server_time:time.value,duration_minutes:dur,notes:notes.value.trim(),recurrence:rep,start_date:rep==='weekly'?null:start.value,end_date:rep==='once'?null:end.value||null,interval_days:rep==='interval'?days:null,enabled:true};if(record)payload.id=record.id;else payload.alliance_id=opts.allianceId?.();save.disabled=true;try{const sb=opts.sb?.();const result=record?await sb.from('acc_alliance_weekly_events').update(payload).eq('id',record.id).eq('alliance_id',opts.allianceId?.()).select('id'):await sb.from('acc_alliance_weekly_events').insert(payload).select('id');if(result.error)throw result.error;await refresh(opts);renderCalendar(host,opts);opts.refreshHome?.();}catch(err){message.textContent=t.error;save.disabled=false;console.warn('ACC calendar save failed',err);}};
  host.replaceChildren(elements('h3',null,t.calendar),form);}

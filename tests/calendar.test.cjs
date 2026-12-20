@@ -13,7 +13,7 @@ function element() {
 }
 function calendar() {
   const env = {document: {createElement: element}};
-  vm.runInNewContext(source.replace('root.ACCWeeklyEvents={', 'root.ACCWeeklyEvents={appendTimes,'), env);
+  vm.runInNewContext(source.replace('root.ACCWeeklyEvents={', 'root.ACCWeeklyEvents={serverSlots,appendTimes,'), env);
   return env.ACCWeeklyEvents;
 }
 test('Calendar uses the offset on the event date and labels local day changes', () => {
@@ -40,4 +40,14 @@ test('Switching month moves the selected event date across the year boundary', (
   assert.match(heading(),/1 gennaio 2099/i);
   navigate(0);
   assert.match(heading(),/1 dicembre 2098/i);
+});
+
+test('Local editing respects server dates, skipped and repeated minutes and fractional offsets', () => {
+  const api = calendar();
+  const slots = (day, timeZone = 'Europe/Rome') => api.serverSlots(day,
+    new Intl.DateTimeFormat('en-GB',{timeZone, hour:'2-digit', minute:'2-digit', hourCycle:'h23'}));
+  assert.deepEqual([...slots('2026-12-31').get('00:30')], ['21:30']);
+  assert.equal(slots('2026-03-28').has('02:30'), false);
+  assert.deepEqual([...slots('2026-10-24').get('02:30')], ['22:30','23:30']);
+  assert.deepEqual([...slots('2026-01-01','Asia/Kathmandu').get('07:45')], ['00:00']);
 });
