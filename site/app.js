@@ -814,7 +814,7 @@ initLanguageControls();renderOAuthButtons();setupEmblem();$("alliance-rename-for
 if(window.ACCTheme){window.ACCTheme.init();const themeSelect=$("theme-app");if(themeSelect){themeSelect.value=window.ACCTheme.get();themeSelect.onchange=()=>window.ACCTheme.set(themeSelect.value)}}
 $("lang").onchange=e=>setLang(e.target.value);$("lang-app").onchange=e=>setLang(e.target.value);
 if(window.ACCTimezones){const tz=window.ACCTimezones;tz.populate('new-country','new-timezone');tz.populate('account-country','account-timezone');
- $('save-timezone').onclick=async()=>{const country=$('account-country').value,zone=$('account-timezone').value,msg=$('timezone-msg');if(!tz.valid(zone)){msg.textContent=t('timezoneInvalid');return}const btn=$('save-timezone');btn.disabled=true;try{const response=await sb.auth.updateUser({data:{acc_country:country,acc_time_zone:zone}});if(response.error)throw response.error;user=response.data.user;msg.textContent=t('timezoneSaved');accRefreshArmsRace();accRefreshAllianceVS();window.ACCDS?.translate?.();if(currentPage==='registrations')window.ACCDS?.open?.()}catch(e){msg.textContent=t('timezoneFailed')}finally{btn.disabled=false}};
+ $('save-timezone').onclick=async()=>{const country=$('account-country').value,zone=$('account-timezone').value,msg=$('timezone-msg');if(!tz.valid(zone)){msg.textContent=t('timezoneInvalid');return}const btn=$('save-timezone');btn.disabled=true;try{const response=await sb.auth.updateUser({data:{acc_country:country,acc_time_zone:zone}});if(response.error)throw response.error;user=response.data.user;refreshSettingsClocks?.();msg.textContent=t('timezoneSaved');accRefreshArmsRace();accRefreshAllianceVS();window.ACCDS?.translate?.();if(currentPage==='registrations')window.ACCDS?.open?.()}catch(e){msg.textContent=t('timezoneFailed')}finally{btn.disabled=false}};
 }
 $("account-email-form").onsubmit=async e=>{
   e.preventDefault();
@@ -959,7 +959,9 @@ function initAccScenes(){
   const source=k=>nav.querySelector('[data-page="'+k+'"]');
   const name=k=>source(k).textContent.trim();
   const heading=el('span',null,'acc-settings-group-heading');heading.append(el('strong',t[0]),el('small',t[1]));
+  const icon=summary.querySelector('svg');
   summary.replaceChildren(heading,el('span','⌄','acc-settings-chevron'));
+  if(icon)summary.prepend(icon);
   dock.replaceChildren();
   for(const key of ['home',...state.links]){
    const b=button('',()=>{source(key).click();scrollTo(0,0)});
@@ -1034,12 +1036,150 @@ function initAccScenes(){
  }
 
 }
+function initSettingsView(){
+ const root=$('page-settings'),find=q=>root.querySelector(q);
+ const groupOf=q=>find(q)?.closest('.acc-settings-group');
+ const look=groupOf('#theme-app'),personal=$('personal'),team=groupOf('#alliance-name-edit'),security=groupOf('#account-country');
+ const zone=document.createElement('details');
+ zone.className='acc-settings-group';
+ zone.id='time36';
+ zone.innerHTML='<summary class="acc-settings-group-summary"><span class="acc-settings-group-heading"><strong></strong><small></small></span><span class="acc-settings-chevron">⌄</span></summary><div class="settings-layout"></div>';
+ const card=find('#account-country').closest('.settings-card');
+ zone.lastChild.append(card);
+ const clocks=document.createElement('div');clocks.className='clocks36';
+ card.querySelector('.settings-card-head').replaceWith(clocks);
+ const groups=[personal,look,zone,team,security];
+ find('.acc-settings-groups').append(...groups);
+ const paths=['M3 4h7v7H3z M14 4h7v7h-7z M3 15h18v5H3z','M12 3a9 9 0 1 0 9 9A9 9 0 0 0 12 3z M12 3v18 M12 6l4 4-4 4 4 3','M12 3a9 9 0 1 0 9 9A9 9 0 0 0 12 3z M12 7v5l4 2','M12 2 4 5v6q0 7 8 11 8-4 8-11V5z M9 11l2 2 4-4','M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3'];
+ const copy={
+  "it": {
+    "appearance": "Aspetto",
+    "zone": "Paese e fuso orario",
+    "team": "Alleanza",
+    "security": "Sicurezza account",
+    "access": "Email e password",
+    "serverTime": "Ora server",
+    "localTime": "Ora locale",
+    "emblem": "Lo stemma è visibile solo in questo browser.",
+    "server": "Server",
+    "identity": "Nome e stemma"
+  },
+  "en": {
+    "appearance": "Appearance",
+    "zone": "Country and time zone",
+    "team": "Alliance",
+    "security": "Account security",
+    "access": "Email and password",
+    "serverTime": "Server time",
+    "localTime": "Local time",
+    "emblem": "The emblem is visible in this browser only.",
+    "server": "Server",
+    "identity": "Name and emblem"
+  },
+  "fr": {
+    "appearance": "Apparence",
+    "zone": "Pays et fuseau horaire",
+    "team": "Alliance",
+    "security": "Sécurité du compte",
+    "access": "E-mail et mot de passe",
+    "serverTime": "Heure serveur",
+    "localTime": "Heure locale",
+    "emblem": "Emblème visible dans ce navigateur uniquement.",
+    "server": "Serveur",
+    "identity": "Nom et emblème"
+  },
+  "de": {
+    "appearance": "Darstellung",
+    "zone": "Land und Zeitzone",
+    "team": "Allianz",
+    "security": "Kontosicherheit",
+    "access": "E-Mail und Passwort",
+    "serverTime": "Serverzeit",
+    "localTime": "Ortszeit",
+    "emblem": "Das Wappen ist nur in diesem Browser sichtbar.",
+    "server": "Server",
+    "identity": "Name und Wappen"
+  },
+  "es": {
+    "appearance": "Apariencia",
+    "zone": "País y zona horaria",
+    "team": "Alianza",
+    "security": "Seguridad de la cuenta",
+    "access": "Correo y contraseña",
+    "serverTime": "Hora del servidor",
+    "localTime": "Hora local",
+    "emblem": "El emblema solo aparece en este navegador.",
+    "server": "Servidor",
+    "identity": "Nombre y emblema"
+  }
+};
+ const W=()=>copy[lang]||copy.it;
+ const header=(g,title,note)=>{
+  const h=g.querySelector('summary .acc-settings-group-heading');
+  h.firstElementChild.textContent=title;h.lastElementChild.textContent=note;
+ };
+ groups.forEach((g,i)=>{
+  g.open=false;
+  g.setAttribute('name','preferences36');
+  const summary=g.querySelector('summary');
+  summary.querySelectorAll('[data-t]').forEach(x=>x.removeAttribute('data-t'));
+  summary.onclick=()=>{if(!g.open)requestAnimationFrame(()=>{
+    if(summary.getBoundingClientRect().top<80)summary.scrollIntoView({block:'start'})
+  })};
+ });
+ find('#theme-app').closest('label').hidden=true;
+ root.querySelectorAll('.settings-card-head').forEach(e=>{if(!e.closest('.emblem-settings'))e.hidden=true});
+ const hint=find('.emblem-settings .settings-card-head p');
+ const extra=find('.emblem-settings [data-t*="local"]');if(extra)extra.hidden=true;
+ const tz=$('account-timezone'),country=$('account-country');
+
+ const format=(z,now)=>new Intl.DateTimeFormat(lang,{timeZone:z,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
+ function updateClocks(){
+  const w=W(),now=new Date();
+  const saved=user?.user_metadata?.acc_time_zone;
+  const valid=z=>window.ACCTimezones?.valid(z);
+  const zoneId=valid(saved)?saved:window.ACCTimezones?.device()||'UTC';
+  const selected=valid(tz.value)?tz.value:zoneId;
+  header(zone,w.zone,zoneId.replaceAll('_',' ')+' · '+format(zoneId,now));
+  clocks.replaceChildren();
+  // Game server time is fixed at UTC-2, independent of local daylight saving.
+  for(const [name,z] of [[w.serverTime,'Etc/GMT+2'],[w.localTime,selected]]){
+   const el=document.createElement('div');el.textContent=name;
+   const val=document.createElement('b');val.textContent=format(z,now);el.append(val);clocks.append(el);
+  }
+ }
+ function paint(){
+  const w=W();
+  header(look,w.appearance,$('theme-app').selectedOptions[0].textContent.split(' · ')[0]+' · '+$('mode-app').selectedOptions[0].textContent);
+  header(team,w.team,w.server+' #'+(alliance?.server_number??'—')+' · '+w.identity);
+  header(security,w.security,w.access);
+  hint.textContent=w.emblem;
+  groups.forEach((g,i)=>{
+   const s=g.querySelector('summary');
+   if(!s.querySelector('svg'))s.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>');
+  });
+
+  updateClocks();
+ }
+ for(const field of [country,tz])field.addEventListener('change',()=>{
+  $('timezone-msg').textContent='';
+  updateClocks();
+ });
+ for(const event of ['acc:language-changed','acc:workspace'])document.addEventListener(event,paint);
+ new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-mode']});
+ new MutationObserver(()=>{if(!root.classList.contains('hidden'))paint()}).observe(root,{attributes:true,attributeFilter:['class']});
+ setInterval(()=>{if(!document.hidden&&!root.classList.contains('hidden'))updateClocks()},15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentPage==='settings')updateClocks()});
+ paint();
+ return updateClocks;
+}
+let refreshSettingsClocks;
 async function boot(){
   // Mantieni le schermate di accesso nascoste finché la sessione non è stata verificata.
   showOnly("loading");
   try{const saved=localStorage.getItem("acc_demo_language");if(dict[saved])lang=saved}catch{}
   try{bind();applyLang()}catch(error){console.error("ACC init failed",error);const loc=String(error?.stack||"").match(/app\.js:(\d+):(\d+)/);$("warning").classList.remove("hidden");$("warning").textContent=t("startup-error")+String(error?.name||"UnknownError")+(loc?" · app.js:"+loc[1]:"")+" · "+String(error?.message||"").slice(0,110);return}
-  try{initAccScenes()}catch(error){console.error("ACC scenes",error)}
+  try{initAccScenes();refreshSettingsClocks=initSettingsView()}catch(error){console.error("ACC scenes",error)}
   if(window.ACC_BOOT_WARNINGS?.length){console.warn("ACC optional modules",window.ACC_BOOT_WARNINGS);const note=$("warning");note.classList.remove("hidden");note.textContent=t("bootWarning")+window.ACC_BOOT_WARNINGS.join(", ");}
   if(!missing&&!window.supabase?.createClient&&window.ACCAuthLibrary)await window.ACCAuthLibrary;
   if(missing||!window.supabase?.createClient){$("warning").classList.remove("hidden");$("warning").textContent=t(missing?"config-warning":"supabase-warning");return}
