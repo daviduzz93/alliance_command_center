@@ -3032,7 +3032,7 @@ body{background:var(--bg)}
 
 /* ACC v6.41: compact month calendar and archived profiles action */
 .roster-archive-bottom{display:flex;justify-content:flex-end;margin:8px 0 2px}.roster-archive-bottom button[hidden]{display:none!important}
-.acc-uid-standalone{margin-top:16px}.acc-uid-standalone[hidden]{display:none!important}.acc-uid-standalone .acc-sync-uid{margin:0!important}
+
 .acc-month-nav{display:flex;gap:10px;align-items:center;justify-content:center;margin:12px 0 20px}.acc-month-nav h3{min-width:155px;text-align:center;text-transform:capitalize;margin:0}.acc-month-nav button{min-width:42px}
 .acc-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.acc-month-weekday{text-align:center;font-size:.78rem;color:var(--muted);font-weight:600;padding:8px 0}.acc-month-day{position:relative;min-height:66px;border:1px solid var(--line,#444);border-radius:9px;background:var(--panel-raised,var(--card,#262626));color:var(--text);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:9px;cursor:pointer;gap:2px;font:inherit}.acc-month-day:hover{border-color:var(--orange)}.acc-month-day.is-selected{outline:2px solid var(--orange);background:color-mix(in srgb,var(--orange) 9%,var(--panel-raised,var(--card,#262626)))}.acc-month-day.is-today .acc-month-number{color:var(--orange);font-weight:800}.acc-month-day.is-past{opacity:.72}.acc-month-day.is-selected{opacity:1}.acc-month-number{font-weight:650;font-size:.93rem}.acc-month-indicator{background:var(--orange);color:#171717;border-radius:12px;font-size:.7rem;font-weight:800;min-width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;padding:0 3px}.acc-month-selected{margin-top:24px}.acc-month-selected-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.acc-month-selected-heading h3{text-transform:capitalize}.acc-month-selected .acc-week-manage-row:first-of-type{margin-top:12px}
 @media(max-width:580px){.acc-month-day{min-height:51px;padding:6px}.acc-month-grid{gap:3px}.acc-month-nav{gap:4px;flex-wrap:wrap}.acc-month-nav h3{min-width:135px}.acc-month-number{font-size:.82rem}.acc-month-indicator{font-size:.63rem;min-width:15px;height:15px}.acc-month-selected-heading{align-items:flex-start}}
@@ -3660,3 +3660,55 @@ button.alliance-chip{
 #ds-sync>p,#ds-sync>details{flex-basis:100%;margin:0}
 #ds-sync ul{max-height:18rem;overflow:auto;padding-inline-start:20px}
 #ds-sync li{margin-block:8px;line-height:1.45}
+
+/* Members */
+#roster-area [hidden]{display:none!important}
+#roster-area{margin:0 auto 20px;max-width:980px}
+#roster-area .roster-card{padding:14px;min-width:0;border-radius:17px}
+#roster-area .roster-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#roster-area .roster-toolbar{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin:0}
+#roster-area :is(button,input,select){min-height:44px;margin:0;min-width:0;max-width:100%}
+#roster-area button{justify-content:center;text-align:center;line-height:1.26;white-space:normal;overflow-wrap:anywhere;font-size:13px;font-weight:650;padding:7px}
+#roster-area .roster-toolbar label{margin:0;display:block}
+#roster-search{font-size:16px}
+#roster-count{background:var(--accent-soft);color:var(--accent-ink,var(--orange));border:none;min-height:36px;font-weight:700}
+.roster-tools{display:grid;grid-template-columns:.94fr 1.16fr 1.32fr;gap:6px;margin:10px 0}
+.roster-tools.roster-read{display:flex}
+.roster-tools svg{height:16px;width:16px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}
+#roster-area .roster-tools button{display:flex;align-items:center;gap:5px;width:100%;padding:5px 3px}
+#roster-area .roster-tools button[aria-expanded=true]{background:var(--accent-soft);border-color:var(--orange)}
+#roster-area .roster-panel{background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:12px;margin:10px 0}
+#roster-area .roster-primary-actions,#roster-area .roster-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+#roster-area .roster-filters label:last-child{grid-column:1/-1}
+#roster-area .roster-filters label{min-width:0}
+#roster-area :is(.roster-bottom-export,.roster-archive-bottom){margin:7px 0 0}
+#roster-area :is(.roster-bottom-export,.roster-archive-bottom) button{width:100%}
+#roster-area p:empty{display:none}
+.roster-join{border-block:1px solid var(--line);margin:10px 0}
+.roster-join summary{font-size:14px;font-weight:600;cursor:pointer;padding:12px 0}
+#roster-area .acc-roster-rank-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+#roster-area .acc-roster-rank-toolbar button{min-height:38px;background:none;border:none;color:var(--accent-ink,var(--orange))}
+#roster-area .roster-list{gap:9px;margin:0;padding:0}
+#roster-area .acc-roster-rank-details{margin:0;overflow:hidden;background:var(--panel);border-radius:13px;border:1px solid var(--line);padding:0}
+#roster-area .acc-rank-group{background:var(--bg);margin:0;display:flex;align-items:center;gap:9px;justify-content:flex-start;padding:11px 13px;border:0;min-height:46px;list-style:none}
+#roster-area .acc-rank-group:before{display:none}
+#roster-area .acc-rank-group:after{content:'';margin-left:auto;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+#roster-area details[open] .acc-rank-group:after{transform:rotate(225deg)}
+#roster-area .acc-rank-group strong{color:var(--text);font-size:16px}
+#roster-area .acc-rank-group span{color:var(--muted);font-size:14px}
+#roster-area .acc-rank-players{padding:0;gap:0;display:grid;grid-template-columns:minmax(0,1fr)}
+#roster-list .roster-player{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;background:transparent;padding:12px 9px;border:0;border-top:1px solid var(--line);border-radius:0;margin:0}
+#roster-area .roster-main{display:contents}
+#roster-area .roster-player-heading{grid-column:1;align-self:center;gap:6px;min-width:0;font-size:16px}
+#roster-area .roster-player-heading strong{overflow-wrap:anywhere}
+#roster-area .roster-rank-badge{display:none}
+#roster-area .roster-player-details{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;font-size:13px;gap:4px 12px;color:var(--muted);margin:0}
+#roster-area .roster-player-details span:first-child{color:var(--text);font-weight:650}
+#roster-area .acc-profile-open{grid-column:2;grid-row:1;width:auto;min-width:64px;background:none;color:var(--accent-ink,var(--orange));border:0}
+#roster-area .roster-more{grid-column:3;grid-row:1;width:44px}
+#roster-area .roster-actions{grid-column:1/-1;display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+#roster-area .roster-actions button{flex:1}
+@media(min-width:850px){#roster-area .acc-rank-players{grid-template-columns:repeat(2,minmax(0,1fr))}#roster-list .roster-player:nth-child(even){border-left:1px solid var(--line)}}
+@media(max-width:365px){#roster-area .roster-tools svg{display:none}}
+#roster-area #roster-list .roster-player-details > span{flex:0 1 auto;width:auto;min-width:0}
+#roster-area #roster-list .roster-player-details{flex-direction:row;align-items:baseline;line-height:1.45}#roster-area #roster-list .roster-player-details>span:first-child{flex-basis:100%}

@@ -14,7 +14,10 @@ function node(tag,content,cls){const x=document.createElement(tag);if(cls)x.clas
 async function load(c,sb){const panel=$('acc-join-requests');if(!panel)return;
  context=c;client=sb;const officer=Boolean(c?.allianceId&&['R4','R5'].includes(c.rank)&&sb);
  panel.classList.toggle('hidden',!officer);if(!officer)return;
- const tt=getText();$('acc-join-requests-title').textContent=tt[0];$('acc-join-refresh').textContent=tt[1];
+ const tt=getText();
+ const heading=$('roster-join-heading');
+ heading.textContent=tt[0];
+ $('acc-join-requests-title').textContent=tt[0];$('acc-join-refresh').textContent=tt[1];
  $('acc-join-refresh').onclick=()=>load(context,client);if(loading)return;loading=true;
  try{
  const [requests,roster,rosterPlayers]=await Promise.all([
@@ -23,7 +26,10 @@ async function load(c,sb){const panel=$('acc-join-requests');if(!panel)return;
   sb.from('alliance_members').select('id,game_name,acc_user_id').eq('alliance_id',c.allianceId).is('archived_at',null).is('acc_user_id',null).order('game_name')
  ]);
  if(context?.allianceId!==c.allianceId)return;
- const list=$('acc-join-request-list');list.replaceChildren();if(requests.error){list.append(node('p',requests.error.message,'muted'));return}
+ const list=$('acc-join-request-list');list.replaceChildren();if(requests.error){panel.open=true;list.append(node('p',requests.error.message,'muted'));return}
+ const count=requests.data?.length||0;
+ heading.textContent=tt[0]+' · '+count;
+ panel.open=count>0;
  $('acc-join-summary').textContent=tt[7]+': '+(roster.count??'?')+'/100 · '+(requests.data||[]).length+' '+tt[0].toLowerCase();
  if(!requests.data?.length){list.append(node('p',tt[2],'muted small'));return}
  for(const r of requests.data){const row=node('div',null,'roster-player');const detail=node('div');detail.append(node('strong',r.player_name),node('p',r.reason==='link_existing'?tt[3]:r.reason==='identity_review'?'Identità da verificare prima dell’ingresso':tt[4],'muted small'));row.append(detail);

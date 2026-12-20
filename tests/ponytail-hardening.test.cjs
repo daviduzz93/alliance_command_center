@@ -322,13 +322,14 @@ test('acc-push.js safely escapes null/attributes and validates rank/player audie
 
 test('acc-join-requests.js hides panel for R1-R3, guards alliance switch, and approves/rejects via RPC', async () => {
   const src = fs.readFileSync(path.join(SITE_DIR, 'acc-join-requests.js'), 'utf8');
-  const panel = makeNode('section', 'acc-join-requests');
+  const panel = makeNode('details', 'acc-join-requests');
   const title = makeNode('h3', 'acc-join-requests-title');
   const refresh = makeNode('button', 'acc-join-refresh');
   const summary = makeNode('p', 'acc-join-summary');
   const list = makeNode('div', 'acc-join-request-list');
   const els = new Map([
     ['acc-join-requests', panel],
+    ['roster-join-heading', makeNode('summary', 'roster-join-heading')],
     ['acc-join-requests-title', title],
     ['acc-join-refresh', refresh],
     ['acc-join-summary', summary],
@@ -363,6 +364,10 @@ test('acc-join-requests.js hides panel for R1-R3, guards alliance switch, and ap
   await env.ACCJoinRequests.load({ allianceId: 'a-1', rank: 'R2', lang: 'it' }, makeSb([]));
   assert.equal(panel.classList.contains('hidden'), true);
 
+  await env.ACCJoinRequests.load({ allianceId: 'a-1', rank: 'R5', lang: 'it' }, makeSb([]));
+  assert.equal(panel.open, false);
+  assert.match(els.get('roster-join-heading').textContent, /· 0$/);
+
   // 2. R4 officer: panel visible, renders pending request with Approve & Reject buttons
   await env.ACCJoinRequests.load(
     { allianceId: 'a-1', rank: 'R4', lang: 'it' },
@@ -370,6 +375,8 @@ test('acc-join-requests.js hides panel for R1-R3, guards alliance switch, and ap
   );
   assert.equal(panel.classList.contains('hidden'), false);
   assert.equal(list.children.length, 1);
+  assert.equal(panel.open, true);
+  assert.match(els.get('roster-join-heading').textContent, /· 1$/);
   const buttons = list.children[0].children.filter(c => c.tagName === 'BUTTON');
   assert.equal(buttons.length, 2);
   await buttons[0].onclick();
