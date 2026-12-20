@@ -91,10 +91,14 @@
  #app .scene:after{background:linear-gradient(90deg,#090c12 0%,#090c12dc 32%,transparent 70%)}
  [data-mode=light] #app .scene:after{background:linear-gradient(90deg,#f9fafc 0%,#f9fafce6 31%,transparent 70%)}
 }
+#app .acc-footer-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px}
 @media(max-width:999px){
  html{scroll-padding-bottom:calc(var(--bar-size,70px) + 12px)}
- #app .content{padding-bottom:12px}
- #app .acc-app-footer{margin:0 auto;padding:12px 12px calc(var(--bar-size,70px) + 18px);color:var(--muted)}
+ #app .content{padding-bottom:0}
+ #page-home #feed.acc-home-events-grid{margin-bottom:0}
+ /* Keep the credit and link together while crossing the fixed dock. */
+ #app .acc-footer-row.behind-dock:not(:focus-within){opacity:0;pointer-events:none}
+ #app .acc-app-footer{margin:0 auto;padding:12px 12px calc(var(--bar-size,70px) + 12px);color:var(--muted)}
 }
 #app .subCover.cover1{height:166px;margin-bottom:8px;max-width:none;width:auto;display:flex;grid-column:1/-1}
 #app .cover1 .headline{width:53%}

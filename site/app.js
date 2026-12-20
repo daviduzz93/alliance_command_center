@@ -1020,7 +1020,25 @@ function initAccScenes(){
  document.addEventListener('acc:workspace',activate);
  if(user && alliance)activate();else layout();
  document.addEventListener('acc:language-changed',()=>layout());
- const measureDock=()=>{if(dock.offsetHeight)document.documentElement.style.setProperty('--bar-size',dock.offsetHeight+'px')};
+ const footerRow=document.querySelector('.acc-footer-row');
+ let dockHeight,footerObserver;
+ function measureDock(){
+  const height=Math.ceil(dock.getBoundingClientRect().height);
+  if(height===dockHeight)return;
+  dockHeight=height;
+  footerObserver?.disconnect();
+  footerRow?.classList.remove('behind-dock');
+  if(!height)return;
+  document.documentElement.style.setProperty('--bar-size',height+'px');
+  if(!footerRow||!window.IntersectionObserver)return;
+  // Reserve the measured dock including the safe area. Never hide a row
+  // taller than the available viewport (e.g. zoom or landscape keyboard).
+  footerObserver=new IntersectionObserver(([entry])=>{
+   const bounds=entry.rootBounds,row=entry.boundingClientRect;
+   footerRow.classList.toggle('behind-dock',!!bounds && row.height<bounds.height && row.bottom>bounds.bottom);
+  },{rootMargin:'0px 0px -'+(height+6)+'px 0px',threshold:[0,1]});
+  footerObserver.observe(footerRow);
+ }
  new ResizeObserver(measureDock).observe(dock,{box:'border-box'});measureDock();
  const source=k=>nav.querySelector('[data-page='+k+']');
  for(const banner of document.querySelectorAll('.acc-hero-banner')){
