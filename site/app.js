@@ -174,15 +174,21 @@ const ACC_LAST_KEY="acc_last_alliance_v431", ACC_VIEW_KEY="acc_tab_view_v431";
 const ACC_VALID_PAGES=new Set(["home","calendar","ds","registrations","lineups","strategies","history","members","rankings","trains","notifications","guides","settings","invite"]);
 function accSaved(key,storage){try{return JSON.parse(storage.getItem(key)||"null")}catch{return null}}
 function accRememberAlliance(){if(!user?.id||!alliance?.id)return;try{localStorage.setItem(ACC_LAST_KEY,JSON.stringify({userId:user.id,allianceId:alliance.id}))}catch{}}
-function accRememberPage(page){if(!user?.id||!alliance?.id||!ACC_VALID_PAGES.has(page))return;try{localStorage.setItem(ACC_VIEW_KEY,JSON.stringify({userId:user.id,allianceId:alliance.id,page}))}catch{}}
+function accRememberPage(page){if(!user?.id||!alliance?.id||!ACC_VALID_PAGES.has(page))return;try{sessionStorage.setItem(ACC_VIEW_KEY,JSON.stringify({userId:user.id,allianceId:alliance.id,page}))}catch{}}
 function accClearNavigation(){if(rankingProfile)finishRankingProfile(rankingProfile);try{localStorage.removeItem(ACC_LAST_KEY);localStorage.removeItem(ACC_VIEW_KEY);sessionStorage.removeItem(ACC_VIEW_KEY)}catch{}}
 function accReloadPage(id){
-  // A refresh preserves the authenticated alliance and view even when the browser
-  // reports navigation as "navigate" (common on mobile/PWA and after history changes).
-  const saved=accSaved(ACC_VIEW_KEY,localStorage)||accSaved(ACC_VIEW_KEY,sessionStorage);
-  if(saved?.userId===user?.id&&saved?.allianceId===id&&ACC_VALID_PAGES.has(saved.page))return saved.page;
+  // A new launch can inherit a copy of sessionStorage from another tab.
+  // Restore only the current history entry or an explicit reload of this tab.
+  const navigation=window.performance?.getEntriesByType?.("navigation")?.[0]?.type;
+  if(navigation!=="reload"&&navigation!=="back_forward")return "home";
   const state=history.state;
-  if(state?.accRoute&&state.userId===user?.id&&state.allianceId===id&&ACC_VALID_PAGES.has(state.page))return state.page;
+  if(state?.accRoute){
+    return state.userId===user?.id&&state.allianceId===id&&ACC_VALID_PAGES.has(state.page)?state.page:"home";
+  }
+  if(navigation==="reload"){
+    const saved=accSaved(ACC_VIEW_KEY,sessionStorage);
+    if(saved?.userId===user?.id&&saved.allianceId===id&&ACC_VALID_PAGES.has(saved.page))return saved.page;
+  }
   return "home";
 }
 function showOnboard(){
