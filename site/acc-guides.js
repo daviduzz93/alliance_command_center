@@ -76,8 +76,6 @@ const GUIDE_ICONS={
 };
 const renderIcon=key=>GUIDE_ICONS[key]?guideSvg(GUIDE_ICONS[key]):esc(key);
 const card=(id,label,subtitle,icon,content)=>`<details class="acc-guide-card" data-guide-id="${esc(id)}"><summary><span class="acc-guide-icon${icon?'':' acc-guide-icon-empty'}">${renderIcon(icon)}</span><span class="acc-guide-card-label"><strong>${esc(label)}</strong>${subtitle?`<small>${esc(subtitle)}</small>`:''}</span><span class="acc-guide-arrow">⌄</span></summary><div class="acc-guide-content">${content}</div></details>`;
-const seasonLocaleCache=new Map();
-const seasonKey=(n,lang)=>n+':'+lang;
 const seasonAssetBase=document.currentScript?.src||document.baseURI;
 const seasonNamesLocal={
  3:{it:'Regno Dorato',en:'Golden Kingdom',fr:'Royaume doré',es:'Reino Dorado',de:'Goldenes Königreich'},
@@ -96,53 +94,6 @@ const seasonStatus={
  de:['Leitfaden wird geladen…','Dieser Leitfaden konnte nicht geladen werden.','Erneut versuchen','Diese Woche erledigen']
 };
 function normalizeGuideQuery(str){return String(str||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();}
-function seasonFetch(n,lang){
- const key=seasonKey(n,lang);
- if(seasonLocaleCache.has(key))return seasonLocaleCache.get(key);
- const entry={state:'loading'};
- seasonLocaleCache.set(key,entry);
- const version='lwac-seasons-20261216';
- const controller=typeof AbortController==='function'?new AbortController():null;
- const timer=controller?setTimeout(()=>controller.abort(),9000):null;
- fetch(new URL('guides/s'+n+'-'+lang+'.json?v='+version,seasonAssetBase),controller?{signal:controller.signal}:undefined)
-  .then(r=>{if(!r.ok)throw Error('Season guide '+r.status);return r.json()})
-  .then(data=>{if(!Array.isArray(data)||data.length!==11)throw Error('Invalid season guide');entry.data=data;entry.state='ready'})
-  .catch(()=>{entry.state='error'})
-  .finally(()=>{
-   if(timer!==null)clearTimeout(timer);
-   if(S.tab!=='seasons'||S.season!==n||lng()!==lang)return;
-   const focused=document.activeElement?.id==='acc-guide-search'?document.activeElement:null;
-   const start=focused?.selectionStart,end=focused?.selectionEnd;
-   render();
-   if(focused){const field=document.getElementById('acc-guide-search');field?.focus({preventScroll:true});if(field&&start!=null&&end!=null)field.setSelectionRange(start,end)}
-  });
- return entry;
-}
-function seasons(){
- const n=S.season;
- if(!n||!seasonNamesLocal[n])return '<p class="acc-guide-season-info">'+esc(guideStatus())+'</p>';
- const lang=lng(),st=seasonStatus[lang];
- const out='<div class="acc-guide-season-title"><b>'+esc(T(0))+' '+n+'</b><small>'+esc(seasonNamesLocal[n][lang])+'</small></div>';
- const entry=seasonFetch(n,lang);
- if(entry.state==='loading')return out+'<p class="acc-guide-season-info" role="status">'+esc(st[0])+'</p>';
- if(entry.state==='error')return out+'<p class="acc-guide-season-info" role="status">'+esc(st[1])+' <button type="button" class="secondary" data-season-guide-retry>'+esc(st[2])+'</button></p>';
- const query=normalizeGuideQuery(S.q),terms=query?query.split(/\s+/):[];
- const cards=entry.data.map((x,i)=>{
-  if(terms.length){
-   const words=[x.label,x.title,...(x.quick||[]),...(x.parts||[]).flat()];
-   for(const sec of (x.sections||[])){words.push(sec.title);for(const part of (sec.content||[]))words.push(part.text,part.tip,...(part.bullets||[]));}
-   const hay=normalizeGuideQuery(words.filter(Boolean).join(' '));
-   if(!terms.every(word=>hay.includes(word)))return '';
-  }
-  const content=Array.isArray(x.sections)&&x.sections.length
-   ? x.sections.map(s3Section).join('')
-   : s3Section({title:st[3],content:[{bullets:x.quick||[]}]})+(x.parts||[]).map(([title,body,tip])=>s3Section({title,content:[...(body?[{text:body}]:[]),...(tip?[{tip}]:[])]})).join('');
-  return card('season-'+n+'-'+i,x.label,x.title,i===0?'acc-pre':i===9?'acc-celebrate':i===10?'acc-tips':String(i).padStart(2,'0'),content);
- }).join('');
- return out+(cards||'<p>'+esc(T(19))+'</p>');
-}
-const editorialContentCache=new Map();
-const editorKey=(kind,lang)=>kind+':'+lang;
 const artwork={air:'acc-air',tank:'acc-tank',missile:'acc-missile',mech:'acc-mech',heroes:'acc-heroes',tactics:'acc-tactics',research:'acc-research',equipment:'acc-equipment',vs:'acc-swords',arms:'acc-clock',train:'acc-train',marshal:'acc-marshal',zombie:'acc-zombie',siege:'acc-siege',general:'acc-medal',wanted:'acc-target',glacier:'acc-snow',rampage:'acc-flame',desert:'acc-flag',winter:'acc-snow',canyon:'acc-canyon',capital:'acc-crown',ammo:'acc-grid',bullseye:'acc-target',champion:'acc-celebrate',predator:'acc-air',spark:'acc-spark',mobilization:'acc-flag',energy:'acc-energy',passes:'acc-ticket',monthly:'acc-calendar',market:'acc-bag',packs:'acc-gift'};
 const editorUI={
  it:{loading:'Caricamento guide…',error:'Non riesco a caricare queste guide.',retry:'Riprova',sources:'Fonti',profile:'Come preferisci giocare?',choose:'Scegli un profilo per vedere i consigli adatti. Puoi cambiarlo quando vuoi.',descriptions:['Solo ricompense e risorse gratuite.','Acquisti occasionali con un tetto di spesa.','Acquisti pianificati per obiettivi precisi.'],forProfile:'Per il tuo profilo',groups:['Squadre','Mech','Sviluppo']},
@@ -177,79 +128,143 @@ function validateEditorial(data,kind){
  }
  return true;
 }
-function editorialFetch(kind,lang){
- const key=editorKey(kind,lang);
- if(editorialContentCache.has(key))return editorialContentCache.get(key);
- const entry={state:'loading'};
- editorialContentCache.set(key,entry);
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
- fetch(new URL('guides/editorial/'+(kind==='spend'?'spend-profiles':kind)+'-'+lang+'.json?v='+(kind==='game'?'game-fixes-1':kind==='spend'?'spend-145-20261216':'events-fixes-1'),seasonAssetBase),{signal:controller.signal})
-  .then(r=>{if(!r.ok)throw Error('Editorial guide '+r.status);return r.json();})
+const localUI={
+ it:['Stagioni','Gioco','Eventi','Spesa','Cerca in tutte le guide','Scegli una stagione','Altri risultati','Risultati','Torna alle stagioni','Senza acquisti','Spesa limitata','Spesa alta'],
+ en:['Seasons','Game','Events','Spending','Search all guides','Choose a season','More results','Results','Back to seasons','No purchases','Limited budget','High budget'],
+ fr:['Saisons','Jeu','Événements','Achats','Rechercher dans les guides','Choisir une saison','Plus de résultats','Résultats','Toutes les saisons','Sans achats','Budget limité','Budget élevé'],
+ de:['Saisons','Spiel','Events','Käufe','Alle Guides durchsuchen','Saison wählen','Weitere Ergebnisse','Ergebnisse','Alle Saisons','Keine Käufe','Kleines Budget','Hohes Budget'],
+ es:['Temporadas','Juego','Eventos','Compras','Buscar en todas las guías','Elige una temporada','Más resultados','Resultados','Todas las temporadas','Sin compras','Presupuesto limitado','Presupuesto alto']
+};
+const kinds=['seasons','game','events','spend'];
+const ui=()=>localUI[lng()];
+const cache=new Map();
+const sources=[...kinds.slice(1),1,2,3,4,5,6,7];
+const partial={it:'Alcune guide non sono disponibili. I risultati potrebbero essere incompleti.',en:'Some guides are unavailable. Results may be incomplete.',fr:'Certains guides sont indisponibles. Les résultats peuvent être incomplets.',de:'Einige Guides sind nicht verfügbar. Ergebnisse können unvollständig sein.',es:'Algunas guías no están disponibles. Los resultados pueden estar incompletos.'};
+function requested(){
+ if(normalizeGuideQuery(S.q))return sources;
+ if(S.tab==='seasons')return S.season?[S.season]:[];
+ return [S.tab];
+}
+function load(kind,lang){
+ const key=kind+':'+lang;
+ if(cache.has(key))return cache.get(key);
+ const entry={state:'loading',items:[]};
+ cache.set(key,entry);
+ const season=typeof kind==='number';
+ const file=season?'s'+kind:'editorial/'+(kind==='spend'?'spend-profiles':kind);
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),9000);
+ fetch(new URL('guides/'+file+'-'+lang+'.json?v=guides-32',seasonAssetBase),{signal:controller.signal})
+  .then(r=>{if(!r.ok)throw Error('Guide '+r.status);return r.json()})
   .then(data=>{
-   if(!validateEditorial(data,kind))throw Error('Invalid editorial guide');
-   entry.state='ready';entry.data=data;
+   if(season?(!Array.isArray(data)||data.length!==11):!validateEditorial(data,kind))throw Error('Invalid guide');
+   entry.items=indexGuide(kind,lang,data);
+   entry.state='ready';
   })
-  .catch(()=>{entry.state='error';})
+  .catch(()=>{entry.state='error'})
   .finally(()=>{
    clearTimeout(timer);
-   if(S.tab!==kind||lng()!==lang)return;
-   const focused=document.activeElement?.id==='acc-guide-search'?document.activeElement:null;
-   const start=focused?.selectionStart,end=focused?.selectionEnd,profileFocus=document.activeElement?.dataset.profile;
-   render();
-   if(profileFocus&&profileIds.includes(profileFocus)) document.querySelector('#acc-guides-root [data-profile="'+profileFocus+'"]')?.focus({preventScroll:true});
-   if(focused){const field=document.getElementById('acc-guide-search');field.focus({preventScroll:true});if(start!=null&&end!=null)field.setSelectionRange(start,end);}
+   if(lng()!==lang||!requested().includes(kind))return;
+   const root=document.getElementById('acc-guides-root');
+   if(root)showList(root);
   });
  return entry;
 }
-function findEditorialCard(guide,kind){
- const query=normalizeGuideQuery(S.q);
- if(!query)return true;
- const words=[guide.id,guide.title,editorialAliases[guide.id]];
- if(kind==='spend')words.push(...(guide.profiles[S.profile]||[]));
- else for(const block of guide.sections)for(const part of block.content)words.push(block.title,part.text,part.tip,...(part.bullets||[]));
- return query.split(/\s+/).every(word=>normalizeGuideQuery(words.join(' ')).includes(word));
-}
-
-function editorialProfile(ui){
- const chooser='<div class="acc-guide-profile-heading"><h3>'+esc(ui.profile)+'</h3><p>'+esc(ui.choose)+'</p></div>';
- return chooser+`<div class="acc-guide-profiles" role="group" aria-label="${esc(T(3))}">${profileIds.map((id,i)=>`<button type="button" data-profile="${id}" aria-pressed="${S.profile===id}" class="acc-guide-profile-choice ${S.profile===id?'selected':''}"><span class="acc-guide-profile-choice-text"><strong>${esc(profileNames[i])}</strong><small>${esc(profileCopy[lng()].description[i])}</small></span><span aria-hidden="true" class="acc-guide-profile-chevron">›</span></button>`).join('')}</div>`;
-}
-function editorialLists(kind){
- const lang=lng(),ui=editorUI[lang];
- const chooser=kind==='spend'?editorialProfile(ui):'';
- if(kind==='spend'&&!S.profile)return chooser;
- const entry=editorialFetch(kind,lang);
- if(entry.state==='loading')return chooser+'<p class="acc-guide-group" role="status">'+esc(ui.loading)+'</p>';
- if(entry.state==='error')return chooser+'<div class="acc-guide-group"><p role="status">'+esc(ui.error)+'</p><button class="secondary" type="button" data-editorial-guide-retry>'+esc(ui.retry)+'</button></div>';
- const guides=entry.data.filter(guide=>findEditorialCard(guide,kind));
- if(!guides.length)return chooser+'<p class="acc-guide-group">'+esc(T(19))+'</p>';
- let last=null,out=chooser;
- for(const guide of guides){
-  if(kind==='game'){
-   const group=groupFor(guide.id);
-   if(group!==last){out+='<h3 class="acc-guide-group">'+esc(ui.groups[group])+'</h3>';last=group;}
-  }
-  const sections=kind==='spend'?guide.profiles[S.profile].map((line,i)=>s3Section({title:profileCopy[lang].headings[i],content:[i?{tip:line}:{text:line}]})).join(''):guide.sections.map(s3Section).join('');
-  const subtitle=kind==='spend'?profileNames[profileIds.indexOf(S.profile)]:T(kind==='game'?1:2);
-  out+=card(guide.id,guide.title,subtitle,artwork[guide.id]||'',sections);
+function indexGuide(kind,lang,data){
+ const lib=[];
+ function put(key,title,sub,icon,sections,extra,kind,season,profile){
+  const words=[title,sub,extra,...sections.flatMap(s=>[s.title,...s.content.flatMap(p=>[p.text,p.tip,...(p.bullets||[])])])].filter(Boolean).join(' ');
+  lib.push({key,title,sub,icon,sections,kind,season,profile,head:normalizeGuideQuery([title,sub,extra].join(' ')),text:normalizeGuideQuery(words)});
  }
- return out;
+ if(typeof kind==='number'){
+  const n=kind;
+  data.forEach((g,i)=>put('season-'+n+'-'+i,g.label,g.title,i===0?'acc-pre':i===9?'acc-celebrate':i===10?'acc-tips':String(i).padStart(2,'0'),g.sections,'S'+n+' '+labels[lang][0]+' '+n+' '+seasonNamesLocal[n][lang],'seasons',n));
+ }else{
+  for(const g of data){
+   const aliases=(editorialAliases[g.id]||'')+' '+({train:'treno treni train',arms:'corsa alle armi corsa agli armamenti',desert:'tempesta del deserto'}[g.id]||'');
+   if(kind==='spend')profileIds.forEach((id,i)=>put(kind+'-'+id+'-'+g.id,g.title,localUI[lang][9+i],artwork[g.id],g.profiles[id].map((line,j)=>({title:profileCopy[lang].headings[j],content:[j?{tip:line}:{text:line}]})),aliases+' '+profileNames[i],kind,null,id));
+   else put(g.id,g.title,localUI[lang][kinds.indexOf(kind)],artwork[g.id],g.sections.slice().sort((a,b)=>Number(b.title==="ACC")-Number(a.title==="ACC")),aliases,kind);
+  }
+ }
+ return lib;
 }
-function render(){let root=document.getElementById('acc-guides-root');if(!root)return;const tabs=['seasons','game','events','spend'],tabIcons=['acc-calendar','acc-cap','acc-swords','acc-wallet'];let inner=`<div class="acc-guide-searchbar"><label class="acc-guide-search"><span aria-hidden="true">${renderIcon('acc-search')}</span><input id="acc-guide-search" type="search" autocomplete="off" aria-label="${esc(T(4))}" placeholder="${esc(T(4))}" value="${esc(S.q)}"></label></div><div class="acc-guide-tabs" role="group" aria-label="Guide">${tabs.map((t,i)=>`<button type="button" data-tab="${t}" class="acc-guide-category ${S.tab===t?'selected':''}" aria-pressed="${S.tab===t}"><span class="acc-guide-category-icon" aria-hidden="true">${renderIcon(tabIcons[i])}</span><strong>${esc(T(i))}</strong><span class="acc-guide-category-chevron" aria-hidden="true">›</span></button>`).join('')}</div>`;
- if(S.tab==='seasons')inner+=`<nav class="acc-guide-seasons">${seasonNames.map((_,i)=>`<button type="button" data-season="${i+1}" class="${S.season===i+1?'selected':''}">S${i+1}</button>`).join('')}</nav>`;
- let content=S.tab==='seasons'?seasons():editorialLists(S.tab);inner+=`<div class="acc-guide-list">${content||`<p>${esc(T(19))}</p>`}</div>${S.tab==='seasons'?'':'<p class="acc-guide-disclaimer">'+esc(T(17))+'</p>'}`;root.innerHTML=inner;
-  const editorialRetry=root.querySelector('[data-editorial-guide-retry]');if(editorialRetry)editorialRetry.onclick=()=>{editorialContentCache.delete(editorKey(S.tab,lng()));render()};
-const retry=root.querySelector('[data-season-guide-retry]');if(retry)retry.onclick=()=>{seasonLocaleCache.delete(seasonKey(S.season,lng()));render()};
- root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;S.q='';render()});root.querySelectorAll('[data-season]').forEach(b=>b.onclick=()=>{S.season=Number(b.dataset.season);S.manual=true;render()});root.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{
-  const selected=b.dataset.profile;
-  if(!profileIds.includes(selected)||selected===S.profile)return;
-  const expanded=new Set([...root.querySelectorAll('details[data-guide-id][open]')].map(c=>c.dataset.guideId));
-  S.profile=selected;render();
-  root.querySelectorAll('details[data-guide-id]').forEach(c=>{if(expanded.has(c.dataset.guideId))c.open=true;});
-  root.querySelector('[data-profile="'+selected+'"]')?.focus({preventScroll:true});
- });const input=root.querySelector('#acc-guide-search');input.addEventListener('input',()=>{S.q=input.value.toLocaleLowerCase().trim();const pos=input.selectionStart;render();const next=root.querySelector('#acc-guide-search');next.focus();try{next.setSelectionRange(pos,pos)}catch{}});
+function item(g,search=false){
+ const sub=search?(g.season?'S'+g.season+' · '+g.sub:g.sub):g.season?g.sub:'';
+ return card(g.key,g.title,sub,g.icon||'',g.sections.map(s3Section).join(''));
 }
-window.ACCGuides={build:'lwac-seasons-20261216',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
+let limit=10;
+function showList(root){
+ const q=normalizeGuideQuery(S.q),u=ui(),entries=requested().map(k=>load(k,lng())),lib=entries.flatMap(e=>e.items),host=root.querySelector('.g-list');
+ let html='';
+ root.querySelector('.g-tabs').hidden=!!q;
+ if(q){
+  const terms=q.split(/\s+/);
+  const hits=lib.filter(g=>terms.every(t=>g.text.includes(t))).sort((a,b)=>Number(terms.every(t=>b.head.includes(t)))-Number(terms.every(t=>a.head.includes(t))));
+  html='<div class="g-note" role="status">'+esc(hits.length?u[7]+' · '+hits.length:T(19))+'</div>'+hits.slice(0,limit).map(g=>item(g,true)).join('')+(hits.length>limit?'<button class="secondary g-more">'+u[6]+'</button>':'');
+ }else{
+  let list=lib.filter(g=>g.kind===S.tab);
+  if(S.tab==='seasons'){
+   if(!S.season){
+    html='<h3>'+u[5]+'</h3><div class="g-seasons">'+seasonNames.map((_,i)=>'<button data-season="'+(i+1)+'"><b>S'+(i+1)+'</b><span>'+esc(seasonNamesLocal[i+1][lng()])+'</span><i>›</i></button>').join('')+'</div>';
+    list=[];
+   }else{
+    html='<button class="g-back" data-season="0">‹ '+u[8]+'</button><h3>S'+S.season+' · '+esc(seasonNamesLocal[S.season][lng()])+'</h3>';
+    list=list.filter(g=>g.season===S.season);
+   }
+  }
+  if(S.tab==='spend'){
+   html='<h3>'+esc(editorUI[lng()].profile)+'</h3><div class="g-profiles">'+profileIds.map((id,i)=>'<button data-profile="'+id+'" aria-pressed="'+(id===S.profile)+'">'+u[9+i]+'</button>').join('')+'</div>';
+   if(S.profile)html+='<p class="g-note">'+esc(profileCopy[lng()].description[profileIds.indexOf(S.profile)])+'</p>';
+   list=list.filter(g=>g.profile===S.profile);
+  }
+  let previous=-1;
+  for(const g of list){
+   if(g.kind==='game'&&previous!==groupFor(g.key)){previous=groupFor(g.key);html+='<h3>'+esc(editorUI[lng()].groups[previous])+'</h3>'}
+   html+=item(g);
+  }
+  if(S.tab!=='seasons')html+='<small class="g-note">'+esc(T(S.tab==='spend'?18:17))+'</small>';
+ }
+ const [loading,error,retry]=seasonStatus[lng()];
+ if(entries.some(e=>e.state==='loading')){
+  html=(q?'':html)+'<p role="status" class="g-note">'+loading+'</p>';
+ }else if(entries.some(e=>e.state==='error')){
+  if(q&&!lib.length)html='';
+  html='<p role="status" class="g-note">'+(q?partial[lng()]:error)+'</p><button class="secondary g-retry">'+retry+'</button>'+html;
+ }
+ const open=new Set([...host.querySelectorAll('details[open]')].map(e=>e.dataset.guideId));
+ host.innerHTML=html;
+ host.querySelectorAll('details').forEach(el=>{if(open.has(el.dataset.guideId))el.open=true});
+ root.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(S.tab===b.dataset.tab)));
+}
+function render(){
+ const root=document.getElementById('acc-guides-root');if(!root)return;
+ if(root.querySelector('#acc-guide-search')===document.activeElement&&root.dataset.lang===lng()){
+  showList(root);return;
+ }
+ root.dataset.lang=lng();
+ const u=ui();
+ root.innerHTML='<input id="acc-guide-search" type="search" autocomplete="off" placeholder="'+esc(u[4])+'" aria-label="'+esc(u[4])+'" value="'+esc(S.q)+'"><div class="g-tabs">'+kinds.map((id,i)=>'<button data-tab="'+id+'">'+u[i]+'</button>').join('')+'</div><div class="g-list"></div>';
+ const field=root.querySelector('#acc-guide-search');
+ field.oninput=()=>{S.q=field.value;limit=10;showList(root)};
+ root.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  let focus;
+  if(b.classList.contains('g-retry')){
+   for(const k of requested()){
+    const key=k+':'+lng();
+    if(cache.get(key)?.state==='error')cache.delete(key);
+   }
+  }else if(b.dataset.tab)S.tab=b.dataset.tab;
+  else if(b.dataset.season){const previous=S.season;S.manual=true;S.season=Number(b.dataset.season)||null;focus=S.season?'.g-back':'[data-season="'+previous+'"]'}
+  else if(b.dataset.profile){S.profile=b.dataset.profile;focus='[data-profile="'+S.profile+'"]'}
+  else if(b.classList.contains('g-more')){limit+=10;focus='.g-list details:nth-of-type('+(limit-9)+') summary'}
+  else return;
+  showList(root);
+  if(focus)root.querySelector(focus)?.focus({preventScroll:true});
+ };
+ showList(root);
+}
+window.ACCGuides={build:'guides-32',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
 document.addEventListener('DOMContentLoaded',render);
 document.addEventListener('acc:language-changed',render);
 })();

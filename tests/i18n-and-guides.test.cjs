@@ -18,9 +18,12 @@ function loadI18nDict() {
 
 function loadGuidesRuntime({ lang = 'es', fetchImpl } = {}) {
   const searchInput = { value: '', selectionStart: 0, addEventListener() {}, focus() {}, setSelectionRange() {} };
+  const list = {innerHTML:'', querySelectorAll:()=>[]};
+  const tabs = {};
   const rootEl = {
+    dataset: {},
     innerHTML: '',
-    querySelector: sel => (sel === '#acc-guide-search' ? searchInput : null),
+    querySelector: sel => sel === ".g-list" ? list : sel === ".g-tabs" ? tabs : (sel === '#acc-guide-search' ? searchInput : null),
     querySelectorAll: () => []
   };
   const listeners = {};
@@ -46,7 +49,7 @@ function loadGuidesRuntime({ lang = 'es', fetchImpl } = {}) {
   ctx.window = ctx;
   ctx.globalThis = ctx;
   vm.runInNewContext(fs.readFileSync(path.join(SITE_DIR, 'acc-guides.js'), 'utf8'), ctx);
-  return { ACCGuides: ctx.window.ACCGuides, rootEl, doc };
+  return { ACCGuides: ctx.window.ACCGuides, rootEl, doc, list };
 }
 
 test('app-i18n.js has identical non-empty keysets across all 5 languages and covers index.html data-t', () => {
@@ -135,7 +138,7 @@ test('Editorial guides (game, events, spend-profiles) validate in all 5 language
 test('S1-S6 guide search matches accent-insensitively across multiple words and seasonFetch attaches AbortSignal', async () => {
   let seenSignal = null;
   const s1Es = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'guides', 's1-es.json'), 'utf8'));
-  const { ACCGuides, rootEl } = loadGuidesRuntime({
+  const { ACCGuides, list } = loadGuidesRuntime({
     lang: 'es',
     fetchImpl: (url, opts) => {
       seenSignal = opts?.signal || null;
@@ -150,7 +153,7 @@ test('S1-S6 guide search matches accent-insensitively across multiple words and 
   await new Promise(r => setTimeout(r, 15));
 
   assert.ok(seenSignal && typeof seenSignal.aborted === 'boolean', 'seasonFetch must pass an AbortController signal');
-  assert.match(rootEl.innerHTML, /data-guide-id="season-1-/, 'Accent-stripped multi-word search should match Spanish S1 guide');
+  assert.match(list.innerHTML, /data-guide-id="season-1-/, 'Accent-stripped multi-word search should match Spanish S1 guide');
 });
 
 test('site/ contains no non-runtime files and site/_headers enforces HTTP security headers and CSP', () => {
@@ -248,4 +251,36 @@ test('VS victory condition and Desert Storm section headings in every language',
     const desert=events.find(g=>g.id==='desert').sections;
     assert.notEqual(desert[1].title,desert[2].title);
   }
+});
+
+test('Global search keeps multi-word input and retries only unavailable guides', async () => {
+  let failed = false;
+  const calls = [];
+  const { ACCGuides, list, rootEl } = loadGuidesRuntime({
+    lang: 'it',
+    fetchImpl: async url => {
+      calls.push(url.pathname);
+      if (!failed && url.pathname.endsWith('/events-it.json')) {
+        failed = true;
+        throw Error('offline');
+      }
+      return {ok: true, json: async () => JSON.parse(fs.readFileSync(path.join(SITE_DIR, url.pathname), 'utf8'))};
+    }
+  });
+  ACCGuides.open();
+  const field = rootEl.querySelector('#acc-guide-search');
+  field.value = 'corsa ';
+  field.oninput();
+  assert.equal(ACCGuides._test.S.q, 'corsa ');
+  field.value += 'alle armi';
+  field.oninput();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(list.innerHTML, /g-retry/);
+  assert.equal(calls.length, 10);
+  rootEl.onclick({target:{closest:()=>({dataset:{}, classList:{contains:c=>c==='g-retry'}})}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.length, 11);
+  assert.match(list.innerHTML, /data-guide-id="arms"/);
+  assert.doesNotMatch(list.innerHTML, /g-retry/);
+  assert.equal(ACCGuides._test.S.q, 'corsa alle armi');
 });

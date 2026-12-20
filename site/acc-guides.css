@@ -56,3 +56,26 @@
 .acc-guide-profile-choice-text small{font-weight:450;font-size:.78rem;line-height:1.45;color:var(--muted)}
 .acc-guide-profile-chevron{color:var(--orange);font-size:22px}
 @media(max-width:700px){.acc-guide-profiles{grid-template-columns:1fr}.acc-guide-profiles .acc-guide-profile-choice{min-height:66px;padding:13px 15px}}
+
+#acc-guides-root{margin:0 auto 22px;max-width:900px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+#acc-guide-search{width:100%;margin:0;font:inherit;font-size:16px;min-height:46px}
+.g-tabs,.g-profiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px auto}
+.g-tabs[hidden]{display:none}
+.g-profiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+#acc-guides-root button{min-width:0;min-height:46px;padding:6px 2px;margin:0;text-align:center;justify-content:center;overflow-wrap:anywhere;font-weight:650;font-size:13px;border-radius:10px;background:var(--bg);color:var(--text);border:1px solid transparent}
+#acc-guides-root button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--orange)}
+#acc-guides-root h3{margin:16px 0 6px;font-size:15px}
+#acc-guides-root .g-list{display:block}
+#acc-guides-root .g-seasons button,#acc-guides-root .acc-guide-card>summary{display:flex;width:100%;justify-content:flex-start;align-items:center;text-align:left;gap:10px;padding:10px 0;background:none;min-height:54px;font-size:15px}
+#acc-guides-root .g-seasons button,#acc-guides-root .acc-guide-card{border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+#acc-guides-root .g-seasons button:last-child{border:0}
+.g-seasons b{color:var(--text);background:var(--accent-soft);width:36px;flex-shrink:0;text-align:center;padding:7px 0;border-radius:9px;font-size:13px}
+.g-seasons i{margin-left:auto;font-style:normal;color:var(--orange);font-size:22px;padding-right:6px}
+#acc-guides-root .acc-guide-card[open] .acc-guide-arrow{transform:rotate(180deg)}
+#acc-guides-root .acc-guide-card-label strong{font-size:15px}
+#acc-guides-root .acc-guide-content{padding:10px 2px 16px;overflow-wrap:anywhere}
+#acc-guides-root .acc-guide-section p,#acc-guides-root .acc-guide-section li{font-size:15px;line-height:1.55}
+.g-note{display:block;color:var(--muted);font-size:13px;margin:12px 0;line-height:1.5}
+#acc-guides-root button.g-more,#acc-guides-root button.g-back{width:100%;margin-top:8px}
+#acc-guides-root summary:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
+@media(max-width:370px){.g-tabs{grid-template-columns:repeat(2,1fr)}}

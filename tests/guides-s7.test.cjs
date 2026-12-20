@@ -47,9 +47,12 @@ test('All 35 season guide JSON files (S1-S7 x 5 languages) have 11 valid cards a
 test('acc-guides.js auto-selects Season 7, renders sections (paragraphs/bullets/tips), and searches across them', async () => {
   const src = fs.readFileSync(path.join(SITE_DIR, 'acc-guides.js'), 'utf8');
   const s7It = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'guides', 's7-it.json'), 'utf8'));
+  const list = {innerHTML:'', querySelectorAll:()=>[]};
+  const tabs = {};
   const root = {
+    dataset: {},
     innerHTML: '',
-    querySelector: () => ({ addEventListener() {}, focus() {}, setSelectionRange() {} }),
+    querySelector: sel => sel === ".g-list" ? list : sel === ".g-tabs" ? tabs : ({ addEventListener() {}, focus() {}, setSelectionRange() {} }),
     querySelectorAll: () => [],
   };
   const sandbox = {
@@ -87,14 +90,15 @@ test('acc-guides.js auto-selects Season 7, renders sections (paragraphs/bullets/
 
   assert.equal(sandbox.window.ACCGuides._test.S.season, 7);
   assert.equal(sandbox.window.ACCGuides._test.S.source, 'registry');
-  assert.match(root.innerHTML, /data-season="7"[^>]*>S7<\/button>/);
-  assert.match(root.innerHTML, /Ritorno al Regno Dorato/);
-  assert.match(root.innerHTML, /Polvere d&#39;Oro/);
-  assert.match(root.innerHTML, /<ul><li>/);
+  assert.match(list.innerHTML, /S7 · Ritorno al Regno Dorato/);
+  assert.match(list.innerHTML, /data-season="0"/);
+  assert.match(list.innerHTML, /Polvere d&#39;Oro/);
+  assert.match(list.innerHTML, /<ul><li>/);
 
   // Search filtering inside sections
   sandbox.window.ACCGuides._test.S.q = 'mummie';
   sandbox.window.ACCGuides.refresh();
-  assert.match(root.innerHTML, /Esercito di Mummie/);
-  assert.doesNotMatch(root.innerHTML, /season-7-10/);
+  await new Promise(r => setTimeout(r, 10));
+  assert.match(list.innerHTML, /Esercito di Mummie/);
+  assert.doesNotMatch(list.innerHTML, /season-7-10/);
 });
