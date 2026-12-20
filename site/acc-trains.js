@@ -81,6 +81,40 @@ async function load(){const c=getCtx(),db=getClient();if(!c.allianceId||!db||!ro
  if(id!==getCtx().allianceId)return;
  aliasesByPlayer=new Map();if(!aliasResult.error)for(const a of aliasResult.data||[]){if(!aliasesByPlayer.has(a.roster_id))aliasesByPlayer.set(a.roster_id,[]);aliasesByPlayer.get(a.roster_id).push(a.alias)}allRoster=p.data||[];roster=allRoster.filter(x=>!x.archived_at);rules={...defRules(),...(r.data?.rules||{})};assignments=[...(a.data||[]).map(x=>({...x,departure:1})),...(secondMissing?[]:second.data||[]).map(x=>({...x,departure:2}))].sort((a,b)=>b.train_date.localeCompare(a.train_date)||slotOf(a)-slotOf(b));scores=s.data||[];render();
  }catch(e){signal((e?.message||String(e)),true);console.error('ACC trains load',e)}}
+let ruleDraft=null;
+const rulesKey=()=>JSON.stringify([getCtx().allianceId,getCtx().userId]);
+const ruleInputs=()=>[...root.querySelectorAll('.acc-train-rule input,.acc-train-rule select,[data-cooldown],#acc-train-same-week')];
+function rememberRules(){
+ if(tab==='rules'&&canWrite()){
+  ruleDraft={key:rulesKey(),values:ruleInputs().map(e=>e.type==='checkbox'?e.checked:e.value)};
+ }
+}
+function restoreRules(){
+ if(!canWrite()||ruleDraft?.key!==rulesKey()){ruleDraft=null;return}
+ ruleInputs().forEach((e,i)=>{
+  if(i>=ruleDraft.values.length)return;
+  if(e.type==='checkbox')e.checked=ruleDraft.values[i];else e.value=ruleDraft.values[i];
+ });
+}
+function translate(){
+ if(!root)return;
+ root.querySelectorAll('[data-train-tab]').forEach(b=>b.textContent=L(b.dataset.trainTab));
+ if(root.closest('.page')?.classList.contains('hidden')||(!rules&&tab!=='ranking'))return;
+ // Preserve file selections and unsaved ranking fields during language changes.
+ const inputs=[...root.querySelectorAll('input[id],select[id],textarea[id]')];
+ const expanded=[...root.querySelectorAll('details')].map(e=>e.open);
+ render();
+ for(const input of inputs){
+  const next=$(input.id);
+  if(!next||!root.contains(next))continue;
+  if(input.type==='file'){next.replaceWith(input);if(input.files.length)input.dispatchEvent(new Event('change'))}
+  else if(input.type==='checkbox')next.checked=input.checked;
+  else next.value=input.value;
+ }
+ root.querySelectorAll('details').forEach((e,i)=>{if(i<expanded.length)e.open=expanded[i]});
+ if(tab==='ranking'){drawRows();updateDsImportVisibility();}
+ if(tab==='archive')updateArchive();
+}
 function shell(){root=root||$('acc-train-root');if(!root)return;root.innerHTML=`${root.id==='acc-ranking-root'?'':`<div class="acc-train-tabs" role="tablist">${['plan','archive','rules'].map(k=>`<button type="button" data-train-tab="${k}" role="tab">${esc(L(k))}</button>`).join('')}</div>`}<div id="acc-train-body" class="acc-train-body"></div><p class="muted small" role="status" id="acc-train-message"></p>`;
 if(root.dataset.accTrainsBound==='yes')return;root.dataset.accTrainsBound='yes';
 root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
@@ -105,7 +139,8 @@ root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b
  });
 root.addEventListener('input',e=>{if(e.target.id==='acc-ranking-player-search'){rankingSearch=e.target.value||'';resetRankingPages();const host=$('acc-ranking-saved');if(host)host.innerHTML=renderSavedScores();}});
 root.addEventListener('toggle',e=>{if(e.target.id==='acc-ranking-import-panel')rankingImportOpen=e.target.open;},true);
-root.addEventListener('change',e=>{if(e.target.id==='train-week'&&e.target.value){selectedWeek=weekStart(e.target.value);render();}if(e.target.matches('[data-player],[data-criterion]')){
+root.addEventListener('input',rememberRules);
+root.addEventListener('change',e=>{rememberRules();if(e.target.id==='train-week'&&e.target.value){selectedWeek=weekStart(e.target.value);render();}if(e.target.matches('[data-player],[data-criterion]')){
  const state=e.target.closest('.acc-train-day')?.querySelector('[data-train-state]');
  if(state)state.textContent=L('draft');
 }
@@ -422,7 +457,7 @@ async function saveScores(){
   if(event_type==='ds')window.ACCDSHistoryView?.open?.();
  }catch(e){signal(e.message,true)}finally{busy=false}
 }
-async function saveRules(){if(!canWrite()||busy)return;const next=defRules();for(let i=0;i<7;i++){const dayName=weekday(addDays('2026-11-02',i));next.days[i].method=root.querySelector(`[data-rule-method="${i}"]`)?.value||'manual';next.days[i].secondMethod=root.querySelector(`[data-rule-second-method="${i}"]`)?.value||'';next.days[i].ranks=[...root.querySelectorAll(`[data-rule-rank="${i}"]:checked`)].map(x=>x.value);if(!next.days[i].ranks.length){signal(`${dayName} · ${L('firstFree')}: ${L('rankRequired')}`,true);return}const secondNodes=[...root.querySelectorAll(`[data-rule-second-rank="${i}"]`)];if(secondNodes.length){const r2=secondNodes.filter(x=>x.checked).map(x=>x.value);if(!r2.length){signal(`${dayName} · ${L('secondFree')}: ${L('rankRequired')}`,true);return}next.days[i].secondRanks=r2;}}for(const r of ['R1','R2','R3','R4','R5'])next.cooldowns[r]=Math.max(0,Math.min(365,Number(root.querySelector(`[data-cooldown="${r}"]`)?.value)||0));next.avoidSameWeek=!!$('acc-train-same-week')?.checked;next.skipIneligible=rules.skipIneligible;busy=true;try{const {error}=await getClient().from('acc_train_rule_sets').upsert({alliance_id:getCtx().allianceId,rules:next,updated_by:getCtx().userId,updated_at:new Date().toISOString()},{onConflict:'alliance_id'});if(error)throw error;rules=next;render();signal(L('saved'))}catch(e){signal(e.message,true)}finally{busy=false}}
+async function saveRules(){if(!canWrite()||busy)return;const next=defRules();for(let i=0;i<7;i++){const dayName=weekday(addDays('2026-11-02',i));next.days[i].method=root.querySelector(`[data-rule-method="${i}"]`)?.value||'manual';next.days[i].secondMethod=root.querySelector(`[data-rule-second-method="${i}"]`)?.value||'';next.days[i].ranks=[...root.querySelectorAll(`[data-rule-rank="${i}"]:checked`)].map(x=>x.value);if(!next.days[i].ranks.length){signal(`${dayName} · ${L('firstFree')}: ${L('rankRequired')}`,true);return}const secondNodes=[...root.querySelectorAll(`[data-rule-second-rank="${i}"]`)];if(secondNodes.length){const r2=secondNodes.filter(x=>x.checked).map(x=>x.value);if(!r2.length){signal(`${dayName} · ${L('secondFree')}: ${L('rankRequired')}`,true);return}next.days[i].secondRanks=r2;}}for(const r of ['R1','R2','R3','R4','R5'])next.cooldowns[r]=Math.max(0,Math.min(365,Number(root.querySelector(`[data-cooldown="${r}"]`)?.value)||0));next.avoidSameWeek=!!$('acc-train-same-week')?.checked;next.skipIneligible=rules.skipIneligible;const draft=ruleDraft,key=rulesKey();busy=true;try{const {error}=await getClient().from('acc_train_rule_sets').upsert({alliance_id:getCtx().allianceId,rules:next,updated_by:getCtx().userId,updated_at:new Date().toISOString()},{onConflict:'alliance_id'});if(error)throw error;if(key!==rulesKey())return;if(draft===ruleDraft)ruleDraft=null;rules=next;render();signal(L('saved'))}catch(e){signal(e.message,true)}finally{busy=false}}
 function lastAssigned(playerId,date,slot=1){
  return assignments.filter(a=>a.player_id===playerId&&a.status==='assigned'&&(a.train_date<date||a.train_date===date&&slotOf(a)<slot)).sort((a,b)=>b.train_date.localeCompare(a.train_date)||slotOf(b)-slotOf(a))[0]||null;
 }
@@ -487,7 +522,7 @@ function refreshAccess(){
  const editable=canWrite();
  if(editable===lastWriteAccess)return;
  lastWriteAccess=editable;
- if(!editable){pendingEdits.clear();rankingImportOpen=false;rows=[];}
+ if(!editable){ruleDraft=null;pendingEdits.clear();rankingImportOpen=false;rows=[];}
  if(root?.id==='acc-ranking-root'){signal('');render()}
  if(root?.id==='acc-train-root'&&rules){signal('');render()}
 }
@@ -495,6 +530,6 @@ function init(options){getCtx=options.context;lastWriteAccess=canWrite();getClie
 function open(){refreshAccess();const c=getCtx();if(!c.allianceId)return;const r=$('acc-train-root');if(r&&root!==r){root=r;tab='plan';shell()}selectedWeek=selectedWeek||weekStart(trainToday());load()}
 function openRankings(){refreshAccess();resetRankingPages();const c=getCtx();if(!c.allianceId)return;const r=$('acc-ranking-root');if(r){root=r;tab='ranking';shell();load()}}
 // Keep select values synchronized after rerenders (including date changes).
-const originalRender=render;render=function(){originalRender();if(tab==='plan')hydratePlan();if(tab==='rules')hydrateRules();if(tab==='archive'){const input=$('acc-train-history-search');if(input)input.addEventListener('input',()=>{archiveLimit=8;updateArchive()})}if(tab==='ranking'){updateDsImportVisibility();const file=$('acc-score-files');if(file)file.addEventListener('change',()=>{const host=$('acc-score-previews');host.replaceChildren();for(const f of [...file.files].slice(0,15)){const figure=document.createElement('figure'),img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt=f.name;img.onload=()=>URL.revokeObjectURL(img.src);const cap=document.createElement('figcaption');cap.textContent=f.name;figure.append(img,cap);host.append(figure)}})}};
-window.ACCTrains={init,open,openRankings,refreshAccess,reset(){rankingSearch='';rankingImportOpen=false;archiveLimit=8;resetRankingPages();roster=[];allRoster=[];aliasesByPlayer=new Map();rules=null;assignments=[];scores=[];rows=[];selectedWeek=null;pendingEdits.clear();tab='plan';if(root)root.innerHTML='';root=null},test:{weekStart,eligible,parseText,ruleFor}};
+const originalRender=render;render=function(){originalRender();if(tab==='plan')hydratePlan();if(tab==='rules'){hydrateRules();restoreRules();}if(tab==='archive'){const input=$('acc-train-history-search');if(input)input.addEventListener('input',()=>{archiveLimit=8;updateArchive()})}if(tab==='ranking'){updateDsImportVisibility();const file=$('acc-score-files');if(file)file.addEventListener('change',()=>{const host=$('acc-score-previews');host.replaceChildren();for(const f of [...file.files].slice(0,15)){const figure=document.createElement('figure'),img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt=f.name;img.onload=()=>URL.revokeObjectURL(img.src);const cap=document.createElement('figcaption');cap.textContent=f.name;figure.append(img,cap);host.append(figure)}})}};
+window.ACCTrains={init,open,openRankings,translate,refreshAccess,reset(){ruleDraft=null;rankingSearch='';rankingImportOpen=false;archiveLimit=8;resetRankingPages();roster=[];allRoster=[];aliasesByPlayer=new Map();rules=null;assignments=[];scores=[];rows=[];selectedWeek=null;pendingEdits.clear();tab='plan';if(root)root.innerHTML='';root=null},test:{weekStart,eligible,parseText,ruleFor}};
 })();
