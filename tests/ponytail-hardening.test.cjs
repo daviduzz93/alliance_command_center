@@ -276,7 +276,7 @@ test('acc-push.js safely escapes null/attributes and validates rank/player audie
     navigator: { userAgent: 'Chrome', serviceWorker: {} },
     PushManager: function () {},
     APP_CONFIG: { SUPABASE_URL: 'https://test.supabase.co', SUPABASE_ANON_KEY: 'anon' },
-    confirm: () => true,
+    setTimeout, confirm: () => assert.fail('Unexpected confirmation'),
     fetch: async (url, opts) => {
       fetchCalls.push({ url, body: JSON.parse(opts.body) });
       return { ok: true, status: 200, json: async () => ({ delivered: 2, total: 2, items: [] }) };
@@ -312,6 +312,8 @@ test('acc-push.js safely escapes null/attributes and validates rank/player audie
   checkedRanks = ['R4', 'R5'];
   await env.__pushFx.send();
   const sendCall = fetchCalls.find(c => c.body.action === 'send');
+  await env.__pushFx.send();
+  assert.equal(fetchCalls.filter(c => c.body.action === 'send').length, 1, 'Rapid second tap ignored');
   assert.ok(sendCall);
   assert.match(sendCall.url, /\/functions\/v1\/acc-push-targeted$/);
   assert.deepEqual(sendCall.body.recipientRanks, ['R4', 'R5']);

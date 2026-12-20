@@ -30,10 +30,10 @@
  const canSend=category=>category!=='announcement'||officer();
  const audiences={it:['Destinatari','Tutti','Per rango','Giocatori specifici','Ranghi destinatari','Giocatori con account ACC collegato','Seleziona almeno un destinatario.','Nessun giocatore con account ACC collegato.'],en:['Recipients','Everyone','By rank','Specific players','Recipient ranks','Players with linked ACC accounts','Select at least one recipient.','No players with linked ACC accounts.'],fr:['Destinataires','Tous','Par rang','Joueurs spécifiques','Rangs','Joueurs avec compte ACC lié','Choisissez au moins un destinataire.','Aucun joueur lié.'],es:['Destinatarios','Todos','Por rango','Jugadores específicos','Rangos','Jugadores con cuenta ACC vinculada','Selecciona al menos un destinatario.','No hay jugadores vinculados.'],de:['Empfänger','Alle','Nach Rang','Bestimmte Spieler','Ränge','Spieler mit verknüpftem ACC-Konto','Mindestens einen Empfänger wählen.','Keine verknüpften Spieler.']};
  function message(text,error=false){const el=$('acc-push-status');if(el){el.textContent=text;el.dataset.error=String(error);}}
- const setLoading=value=>{loading=value;document.querySelectorAll('#page-notifications button, #page-notifications textarea').forEach(el=>el.disabled=value)};
  async function api(action,extra={}){
   const ctx=context(),sb=client();if(!sb||!ctx.allianceId)throw new Error('No alliance selected');
   const {data:{session},error}=await sb.auth.getSession();if(error||!session?.access_token)throw new Error('Session expired');
+  if(ctx.allianceId!==context().allianceId||ctx.userId!==context().userId)throw new Error('Session changed');
   const cfg=window.APP_CONFIG||{};
   const url=cfg.SUPABASE_URL||window.ACCPushSupabaseUrl;
   if(!url)throw new Error('Supabase URL unavailable');
@@ -66,38 +66,165 @@
  }
  async function loadReceived(){const alliance=context()?.allianceId;if(!alliance)return;try{const {data:{user},error}=await client().auth.getUser();if(error||!user?.id)return;const userId=user.id;const items=await readReceipts(alliance,userId);if(context()?.allianceId!==alliance||previousUser!==userId)return;received=items;const list=$('acc-push-received');if(list)list.innerHTML=receiptRows(received,'emptyReceived');const count=$('acc-push-received-count');if(count)count.textContent=String(received.length);}catch(e){console.warn('Local push receipts unavailable',e);}}
 
+ const words={
+ "it": [
+  "Attiva",
+  "Disattiva",
+  "Invia notifica",
+  "Sei offline. La bozza resta qui finché la pagina è aperta.",
+  "Scrivi da 2 a 200 caratteri.",
+  "Cerca giocatore",
+  "Selezionati",
+  "Tutta l’alleanza",
+  "Ranghi",
+  "Giocatori",
+  "Nessun risultato"
+ ],
+ "en": [
+  "Enable",
+  "Disable",
+  "Send notification",
+  "Offline. The draft stays while the page is open.",
+  "Enter 2 to 200 characters.",
+  "Find player",
+  "Selected",
+  "Entire alliance",
+  "Ranks",
+  "Players",
+  "No results"
+ ],
+ "fr": [
+  "Activer",
+  "Désactiver",
+  "Envoyer la notification",
+  "Hors ligne. Le brouillon reste tant que la page est ouverte.",
+  "Saisis 2 à 200 caractères.",
+  "Chercher un joueur",
+  "Sélection",
+  "Toute l’alliance",
+  "Rangs",
+  "Joueurs",
+  "Aucun résultat"
+ ],
+ "es": [
+  "Activar",
+  "Desactivar",
+  "Enviar notificación",
+  "Sin conexión. El borrador se mantiene mientras la página esté abierta.",
+  "Escribe de 2 a 200 caracteres.",
+  "Buscar jugador",
+  "Seleccionados",
+  "Toda la alianza",
+  "Rangos",
+  "Jugadores",
+  "Sin resultados"
+ ],
+ "de": [
+  "Aktivieren",
+  "Deaktivieren",
+  "Mitteilung senden",
+  "Offline. Der Entwurf bleibt, solange die Seite offen ist.",
+  "2 bis 200 Zeichen eingeben.",
+  "Spieler suchen",
+  "Ausgewählt",
+  "Ganze Allianz",
+  "Ränge",
+  "Spieler",
+  "Keine Treffer"
+ ]
+};
+ let drafts={},selected={ranks:new Set(),players:new Set()},blockedUntil=0;
+ const offline=()=>navigator.onLine===false;
+ function controls(){
+  document.querySelectorAll('#acc-push-root button,#acc-push-root input,#acc-push-root textarea,#acc-push-root select').forEach(el=>el.disabled=loading);
+  const sendButton=$('acc-push-send');
+  if(sendButton)sendButton.disabled=loading||offline()||Date.now()<blockedUntil;
+  const btn=$('acc-push-subscribe'),status=$('acc-push-device-status');
+  if(!btn||!status)return;
+  const active=deviceState==='active';
+  const unavailable=ios()&&!standalone()?'ios':!supported()?'unavailable':Notification.permission==='denied'?'permission':null;
+  status.textContent=offline()?words[lang()][3]:t(unavailable||({checking:'checking',error:'setup',active:'ready',inactive:'off'})[deviceState]);
+  btn.hidden=!!unavailable||offline();
+  btn.disabled=loading||btn.hidden||deviceState==='checking'||deviceState==='error';
+  btn.textContent=words[lang()][Number(active)];
+  btn.dataset.active=String(active);
+ }
+ const setLoading=value=>{loading=value;controls()};
+ window.addEventListener?.('offline',controls);
+ window.addEventListener?.('online',()=>{controls();if(!$('page-notifications')?.classList.contains('hidden')){updateStatus();loadTargets();loadHistory()}});
  function render(){
   const target=$('acc-push-root');if(!target)return;
-  const d=defs[lang()]||defs.it;
+  const l=lang(),w=words[l],a=audiences[l],d=defs[l];
   if(!canSend(currentCategory))currentCategory='drones';
-  const status=(!supported()?t('unavailable'):(ios()&&!standalone()?t('ios'):(Notification.permission==='denied'?t('permission'):(deviceState==='checking'?t('checking'):deviceState==='active'?t('ready'):t('off')))));
-  const au=audiences[lang()]||audiences.it;
-  target.innerHTML=`<div class="acc-push-shell"><div class="acc-push-device"><div class="acc-push-device-info"><span class="acc-push-icon">${svg('announcement')}</span><div><h3>${esc(t('device'))}</h3><p id="acc-push-device-status" class="muted">${esc(status)}</p></div></div><button type="button" class="acc-action acc-action--primary" id="acc-push-subscribe">${esc(t('enable'))}</button></div><p id="acc-push-status" class="acc-push-status" role="status" aria-live="polite"></p><div class="acc-push-section"><h3>${esc(t('send'))}</h3><div class="acc-push-grid">${Object.entries(d).filter(([key])=>canSend(key)).map(([key,info])=>`<button type="button" class="acc-push-tile ${key===currentCategory?'active':''}" data-push-cat="${key}"><span class="acc-push-icon">${svg(key)}</span><strong>${esc(info[0])}</strong></button>`).join('')}</div><label class="acc-push-label" for="acc-push-message">${esc(t('preview'))}</label><textarea id="acc-push-message" maxlength="200" rows="3">${esc(d[currentCategory][1])}</textarea><div class="acc-push-audience"><label for="acc-push-recipient-mode">${esc(au[0])}</label><select id="acc-push-recipient-mode"><option value="all">${esc(au[1])}</option><option value="ranks">${esc(au[2])}</option><option value="players">${esc(au[3])}</option></select><div id="acc-push-audience-options"></div></div><button type="button" class="acc-action acc-action--primary" id="acc-push-send">${esc(t('action'))}</button></div><details class="acc-push-section acc-push-history-fold"><summary>${esc(t('received'))} <span id="acc-push-received-count" class="acc-push-history-count">${received.length}</span></summary><div id="acc-push-received">${receiptRows(received,'emptyReceived')}</div></details><details class="acc-push-section acc-push-history-fold"><summary>${esc(t('historyToday'))} <span id="acc-push-history-count" class="acc-push-history-count">${todayHistory().length}</span></summary><div id="acc-push-history">${receiptRows(todayHistory(),'empty')}</div></details></div>`;
-  target.querySelectorAll('[data-push-cat]').forEach(btn=>btn.onclick=()=>{currentCategory=btn.dataset.pushCat;target.querySelectorAll('[data-push-cat]').forEach(b=>b.classList.toggle('active',b===btn));$('acc-push-message').value=d[currentCategory][1]});
-  const mode=$('acc-push-recipient-mode');if(mode){mode.value=recipientMode;mode.onchange=()=>{recipientMode=mode.value;renderAudience()};renderAudience()}
+  const body=drafts[currentCategory]??d[currentCategory][1];
+  const fold=(id,key,list,empty)=>`<details class="box33"><summary>${esc(t(key))} <span id="acc-push-${id}-count" class="pill33">${list.length}</span></summary><div id="acc-push-${id}">${receiptRows(list,empty)}</div></details>`;
+  target.innerHTML=`<section class="box33 flex33 device33"><div><h3>${esc(t('device'))}</h3><p class="note33" id="acc-push-device-status"></p></div><button class="secondary" id="acc-push-subscribe"></button></section>
+  <section class="box33 stack33" aria-label="${esc(t('send'))}">
+   <div class="grid33 ${officer()?'':'three'}">${Object.keys(d).filter(canSend).map(k=>`<button data-cat="${k}" aria-pressed="${currentCategory===k}">${svg(k)}${esc(d[k][0])}</button>`).join('')}</div>
+ <div><div class="flex33"><label class="note33" for="acc-push-message">${esc(t('preview'))}</label><span id="counter33" class="note33">${body.length}/200</span></div><textarea rows="2" maxlength="200" id="acc-push-message">${esc(body)}</textarea></div>
+ <div class="flex33 toLine"><label for="acc-push-recipient-mode">${a[0]}</label><select class="wide33" id="acc-push-recipient-mode">${['all','ranks','players'].map((m,i)=>`<option value="${m}" ${m===recipientMode?'selected':''}>${w[7+i]}</option>`).join('')}</select></div>
+  <div id="acc-push-audience-options"></div>
+  <button class="acc-action acc-action--primary" id="acc-push-send">${esc(w[2])}</button>
+  <p id="acc-push-status" role="status" class="feedback33"></p></section>
+  ${fold('received','received',received,'emptyReceived')}${fold('history','historyToday',todayHistory(),'empty')}`;
+  const field=$('acc-push-message');
+  const count=()=>{$('counter33').textContent=field.value.length+'/200';message('')};
+  field.oninput=()=>{drafts[currentCategory]=field.value;count()};
+  const buttons=target.querySelectorAll('[data-cat]');
+  buttons.forEach(btn=>btn.onclick=()=>{
+   currentCategory=btn.dataset.cat;
+   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+   field.value=drafts[currentCategory]??d[currentCategory][1];count();
+  });
+  const mode=$('acc-push-recipient-mode');
+  mode.onchange=()=>{recipientMode=mode.value;renderAudience();message('')};
   $('acc-push-subscribe').onclick=toggle;
   $('acc-push-send').onclick=send;
-  if(deviceState==='checking')$('acc-push-subscribe').disabled=true;
-  else if(deviceState==='active'){$('acc-push-subscribe').dataset.active='true';$('acc-push-subscribe').textContent=t('disable');}
-  if(!supported()||(ios()&&!standalone())||Notification.permission==='denied')$('acc-push-subscribe').disabled=true;
+  renderAudience();controls();
  }
- function renderAudience(){const host=$('acc-push-audience-options');if(!host)return;const au=audiences[lang()]||audiences.it;
-  if(recipientMode==='all'){host.replaceChildren();return}
-  if(recipientMode==='ranks'){host.innerHTML=`<div class="acc-push-targets">${['R1','R2','R3','R4','R5'].map(rank=>`<label><input type="checkbox" data-push-rank="${rank}">${rank}</label>`).join('')}</div>`;return}
-  const active=targets.filter(x=>x.acc_user_id);host.innerHTML=active.length?`<input type="search" id="acc-push-player-search" placeholder="${esc((({it:'Cerca giocatore',en:'Search player',fr:'Rechercher un joueur',es:'Buscar jugador',de:'Spieler suchen'})[lang()]||'Cerca giocatore'))}" aria-label="${esc(au[3])}"><div class="acc-push-targets">${active.map(x=>`<label><input type="checkbox" data-push-user="${esc(x.acc_user_id)}">${esc(x.game_name)} · ${esc(x.rank)}</label>`).join('')}</div>`:`<p class="muted small">${esc(au[7])}</p>`;const search=$('acc-push-player-search');if(search)search.oninput=()=>{const q=search.value.trim().toLocaleLowerCase();host.querySelectorAll('[data-push-user]').forEach(box=>{box.closest('label').hidden=!!q&&!box.closest('label').textContent.toLocaleLowerCase().includes(q)})};
+ function renderAudience(){
+  const host=$('acc-push-audience-options');if(!host)return;
+  const w=words[lang()],set=selected[recipientMode],players=recipientMode==='players';
+  host.hidden=!set;
+  if(!set){host.replaceChildren();return}
+  const active=targets.filter(x=>x.acc_user_id);
+  if(players&&!active.length){host.textContent=audiences[lang()][7];return}
+  const options=players?active.map(x=>`<label><input type="checkbox" data-push-user="${esc(x.acc_user_id)}">${esc(x.game_name)} · ${esc(x.rank)}</label>`):
+    ['R1','R2','R3','R4','R5'].map(rank=>`<label><input type="checkbox" data-push-rank="${rank}">${rank}</label>`);
+  host.innerHTML=`<p class="note33" id="selected33"></p>${players?`<input type="search" id="acc-push-player-search" aria-label="${w[5]}" placeholder="${w[5]}">`:''}
+    <div class="${players?'people33':'check33'}">${options.join('')}<span hidden id="none33">${w[10]}</span></div>`;
+  const count=()=>{$('selected33').textContent=w[6]+' · '+host.querySelectorAll(':checked').length};
+  const boxes=host.querySelectorAll('input[type=checkbox]');
+  boxes.forEach(box=>{
+   const id=box.dataset.pushUser||box.dataset.pushRank;
+   box.checked=set.has(id);
+   box.onchange=()=>{set[box.checked?'add':'delete'](id);count();message('')};
+  });
+  count();
+  const search=$('acc-push-player-search');
+  if(search)search.oninput=()=>{
+   let visible=0;
+   boxes.forEach(box=>{
+    const row=box.closest('label');
+    row.hidden=!row.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+    if(!row.hidden)visible++;
+   });
+   $('none33').hidden=visible>0;
+  };
+  controls();
  }
- async function loadTargets(){try{const ctx=context();if(!ctx?.allianceId)return;const {data,error}=await client().from('alliance_members').select('game_name,rank,acc_user_id,archived_at').eq('alliance_id',ctx.allianceId).is('archived_at',null).order('game_name');if(error)throw error;if(ctx.allianceId!==context()?.allianceId)return;targets=(data||[]);renderAudience()}catch(err){console.warn('Push recipient lookup',err);targets=[];renderAudience()}}
- async function updateStatus(allianceAtStart=context()?.allianceId){
-  if(!supported())return;
-  try{const sub=await subscription();const {subscribed}=await api('status');
-    if(allianceAtStart!==context()?.allianceId)return;
-    const active=!!sub&&subscribed;deviceState=active?'active':'inactive';
-    const element=$('acc-push-device-status'),button=$('acc-push-subscribe');if(!button||!element)return;
-    element.textContent=active?t('ready'):t('off');button.textContent=active?t('disable'):t('enable');button.dataset.active=String(active);button.disabled=loading;
-  }catch(err){if(allianceAtStart!==context()?.allianceId)return;deviceState='error';console.warn('Push state unavailable',err);
-    const el=$('acc-push-device-status'),button=$('acc-push-subscribe');if(el)el.textContent=t('setup');if(button)button.disabled=true;
-  }
+ async function updateStatus(){
+  if(!supported()||offline()||Notification.permission==='denied'||(ios()&&!standalone()))return controls();
+  const seq=openSeq;
+  try{
+   const sub=await subscription();
+   if(seq!==openSeq)return;
+   const {subscribed}=await api('status');
+   if(seq===openSeq)deviceState=sub&&subscribed?'active':'inactive';
+  }catch{if(seq===openSeq)deviceState='error'}
+  controls();
  }
+ async function loadTargets(){const seq=openSeq;try{const ctx=context();if(!ctx?.allianceId)return;const {data,error}=await client().from('alliance_members').select('game_name,rank,acc_user_id,archived_at').eq('alliance_id',ctx.allianceId).is('archived_at',null).order('game_name');if(error)throw error;if(seq!==openSeq||ctx.allianceId!==context()?.allianceId)return;targets=(data||[]);renderAudience()}catch(err){if(seq!==openSeq)return;console.warn('Push recipient lookup',err);targets=[];renderAudience()}}
  async function toggle(){if(loading)return;setLoading(true);try{
    const button=$('acc-push-subscribe');
    if(button?.dataset.active==='true'){
@@ -119,15 +246,44 @@
    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64ToBytes(publicKey)});
    await api('subscribe',{subscription:sub.toJSON()});message(t('saved'));await updateStatus();
  }catch(err){message((err?.message||t('failed')),true)}finally{setLoading(false)}}
- async function send(){if(loading||!canSend(currentCategory))return;const category=currentCategory;const body=$('acc-push-message')?.value?.trim()||'';if(body.length<2||body.length>200)return message('2–200',true);const ranks=[...document.querySelectorAll('[data-push-rank]:checked')].map(n=>n.dataset.pushRank);
- const userIds=[...document.querySelectorAll('[data-push-user]:checked')].map(n=>n.dataset.pushUser);
- if((recipientMode==='ranks'&&!ranks.length)||(recipientMode==='players'&&!userIds.length))return message((audiences[lang()]||audiences.it)[6],true);
- const targetDesc=recipientMode==='all'?((audiences[lang()]||audiences.it)[1]):recipientMode==='ranks'?ranks.join(', '):`${userIds.length} ${((audiences[lang()]||audiences.it)[3])}`;
- if(!confirm(t('confirm')+'\n'+targetDesc))return;setLoading(true);try{const response=await api('send',{category,message:body,recipientMode,recipientRanks:ranks,recipientUserIds:userIds});const accepted=Number(response.delivered||0);
-   const confirmation=accepted>0?t('sent')+accepted+' / '+response.total:t('zeroDelivery');
-   if(accepted>0){currentCategory='drones';recipientMode='all';}
-   await loadHistory();render();message(confirmation,accepted===0)}catch(err){message(t('failed')+String(err?.message||''),true)}finally{setLoading(false)}}
- async function loadHistory(){try{const alliance=context()?.allianceId;const result=await api('history');if(alliance!==context()?.allianceId)return;history=Array.isArray(result.items)?result.items:[];const list=$('acc-push-history');if(list)list.innerHTML=receiptRows(todayHistory(),'empty');const count=$('acc-push-history-count');if(count)count.textContent=String(todayHistory().length)}catch(err){console.warn('Notifications history unavailable',err)}}
- async function open(){const alliance=context()?.allianceId;if(!alliance)return;const seq=++openSeq;let userId=null;try{const {data}=await client().auth.getUser();userId=data?.user?.id||null;}catch{}if(seq!==openSeq)return;if(alliance!==previousAlliance||userId!==previousUser){previousAlliance=alliance;previousUser=userId;history=[];received=[];currentCategory='drones';recipientMode='all';targets=[];deviceState='checking'}render();await Promise.all([updateStatus(alliance),loadHistory(),loadTargets(),loadReceived()]);if(seq!==openSeq)return;}
+ async function send(){
+  if(loading||offline()||Date.now()<blockedUntil||!canSend(currentCategory))return;
+  const category=currentCategory,body=$('acc-push-message')?.value.trim()||'';
+  if(body.length<2||body.length>200)return message(words[lang()][4],true);
+  const ranks=[...document.querySelectorAll('[data-push-rank]:checked')].map(n=>n.dataset.pushRank);
+  const userIds=[...document.querySelectorAll('[data-push-user]:checked')].map(n=>n.dataset.pushUser);
+  if((recipientMode==='ranks'&&!ranks.length)||(recipientMode==='players'&&!userIds.length))return message(audiences[lang()][6],true);
+  const {allianceId,userId}=context();
+  const same=()=>context().allianceId===allianceId&&context().userId===userId;
+  if(previousAlliance&&(previousAlliance!==allianceId||previousUser!==userId))return;
+  blockedUntil=Date.now()+900;
+  setTimeout(controls,910);
+  setLoading(true);message('');
+  try{
+   const response=await api('send',{category,message:body,recipientMode,recipientRanks:ranks,recipientUserIds:userIds});
+   if(!same())return;
+   const accepted=Number(response.delivered||0);
+   if(accepted>0){
+    delete drafts[category];
+    render();
+    message(t('sent')+accepted+' / '+response.total);
+    void loadHistory();
+   }else message(t('zeroDelivery'),true);
+  }catch{if(same())message(t('failed'),true)}
+  finally{setLoading(false)}
+ }
+ async function loadHistory(){const seq=openSeq;try{const alliance=context()?.allianceId;const result=await api('history');if(seq!==openSeq||alliance!==context()?.allianceId)return;history=Array.isArray(result.items)?result.items:[];const list=$('acc-push-history');if(list)list.innerHTML=receiptRows(todayHistory(),'empty');const count=$('acc-push-history-count');if(count)count.textContent=String(todayHistory().length)}catch(err){console.warn('Notifications history unavailable',err)}}
+ async function open(){
+  const {allianceId,userId}=context()||{};
+  ++openSeq;
+  if(allianceId!==previousAlliance||userId!==previousUser){
+   previousAlliance=allianceId;previousUser=userId;
+   history=[];received=[];currentCategory='drones';recipientMode='all';targets=[];deviceState='checking';
+   drafts={};selected={ranks:new Set(),players:new Set()};
+  }
+  if(!allianceId||!userId){$('acc-push-root')?.replaceChildren();return}
+  render();
+  await Promise.all([updateStatus(),loadHistory(),loadTargets(),loadReceived()]);
+ }
  window.ACCPush={init(opts){context=opts.context;client=opts.client;},open,translate(){if(!$('page-notifications')?.classList.contains('hidden'))open();}};
 })();
