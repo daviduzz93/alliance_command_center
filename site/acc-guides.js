@@ -154,7 +154,7 @@ function load(kind,lang){
  const file=season?'s'+kind:'editorial/'+(kind==='spend'?'spend-profiles':kind);
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),9000);
- fetch(new URL('guides/'+file+'-'+lang+'.json?v=guides-32',seasonAssetBase),{signal:controller.signal})
+ fetch(new URL('guides/'+file+'-'+lang+'.json?v=guides-40',seasonAssetBase),{signal:controller.signal})
   .then(r=>{if(!r.ok)throw Error('Guide '+r.status);return r.json()})
   .then(data=>{
    if(season?(!Array.isArray(data)||data.length!==11):!validateEditorial(data,kind))throw Error('Invalid guide');
@@ -264,7 +264,7 @@ function render(){
  };
  showList(root);
 }
-window.ACCGuides={build:'guides-32',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
+window.ACCGuides={build:'guides-40',open:render,refresh:render,setContext,_test:{editorialSets,validateEditorial,S}};
 document.addEventListener('DOMContentLoaded',render);
 document.addEventListener('acc:language-changed',render);
 })();
