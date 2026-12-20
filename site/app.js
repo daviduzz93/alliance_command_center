@@ -1217,7 +1217,7 @@ let refreshSettingsClocks;
 async function boot(){
   // Mantieni le schermate di accesso nascoste finché la sessione non è stata verificata.
   showOnly("loading");
-  try{const saved=localStorage.getItem("acc_demo_language");if(dict[saved])lang=saved}catch{}
+  if(dict[document.documentElement.lang])lang=document.documentElement.lang;
   try{bind();applyLang()}catch(error){console.error("ACC init failed",error);const loc=String(error?.stack||"").match(/app\.js:(\d+):(\d+)/);$("warning").classList.remove("hidden");$("warning").textContent=t("startup-error")+String(error?.name||"UnknownError")+(loc?" · app.js:"+loc[1]:"")+" · "+String(error?.message||"").slice(0,110);return}
   try{initAccScenes();refreshSettingsClocks=initSettingsView()}catch(error){console.error("ACC scenes",error)}
   if(window.ACC_BOOT_WARNINGS?.length){console.warn("ACC optional modules",window.ACC_BOOT_WARNINGS);const note=$("warning");note.classList.remove("hidden");note.textContent=t("bootWarning")+window.ACC_BOOT_WARNINGS.join(", ");}
@@ -1242,7 +1242,7 @@ async function boot(){
   let restoreInProgress=false;
   let restored=false;
   let recoveryShown=false;
-  const loadingStrings={it:"Caricamento ACC…",en:"Loading ACC…",fr:"Chargement ACC…",es:"Cargando ACC…",de:"ACC wird geladen…"};
+  const loadingView=document.querySelector("#acc-boot-status .acc-loading");
   const recoveryStrings={
     it:["Impossibile ripristinare la sessione per ora. Controlla la connessione e riprova: non sei stato disconnesso.","Riprova","Accedi con un altro account"],
     en:["Unable to restore your session right now. Check your connection and retry: you have not been logged out.","Retry","Sign in with another account"],
@@ -1269,7 +1269,8 @@ async function boot(){
     restoreInProgress=true;
     recoveryShown=false;
     showOnly("loading");
-    const status=$("acc-boot-status");status.textContent=loadingStrings[lang]||loadingStrings.it;
+    const status=$("acc-boot-status");
+    if(loadingView && !status.contains(loadingView))status.replaceChildren(loadingView);
     try{
       // getSession initializes the SDK and refreshes expired tokens; do not start
       // overlapping getSession calls using Promise.race timeouts.

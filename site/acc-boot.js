@@ -1,5 +1,14 @@
 /* ACC boot loader: loads Supabase client with CDN fallback and attaches logo error fallback without inline JS. */
 (() => {
+  // Set the language before the first paint, even while the auth library loads.
+  const languages = ['it', 'en', 'fr', 'es', 'de'];
+  let saved;
+  try { saved = localStorage.getItem('acc_demo_language'); } catch {}
+  const browser = window.navigator?.language?.split('-')[0].toLowerCase();
+  if (document.documentElement) {
+    document.documentElement.lang = [saved, browser].find(code => languages.includes(code)) || 'it';
+  }
+
   window.ACCAuthLibrary = (async () => {
     const load = (src) => new Promise((resolve) => {
       const script = document.createElement('script');
