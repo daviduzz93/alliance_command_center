@@ -801,7 +801,7 @@ window.ACC_APP_DICT = {
     "ds-card-formations-desc": "Créez les équipes et attribuez les rôles tactiques.",
     "ds-card-history-desc": "Consultez résultats, présences et statistiques.",
     "ds-card-live-desc": "Coordonnez les ordres pendant le combat.",
-    "ds-card-registrations-desc": "Indiquez vos disponibilités pour les équipes A et B.",
+    "ds-card-registrations-desc": "Choisissez l’équipe A ou l’équipe B selon vos disponibilités.",
     "ds-card-strategies-desc": "Consultez et préparez les plans de bataille.",
     "ds-desc": "Inscriptions, formations et stratégie dans un espace opérationnel unique.",
     "ds-hero": "Coordonnez la bataille.",

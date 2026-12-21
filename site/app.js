@@ -175,7 +175,13 @@ const ACC_VALID_PAGES=new Set(["home","calendar","ds","registrations","lineups",
 function accSaved(key,storage){try{return JSON.parse(storage.getItem(key)||"null")}catch{return null}}
 function accRememberAlliance(){if(!user?.id||!alliance?.id)return;try{localStorage.setItem(ACC_LAST_KEY,JSON.stringify({userId:user.id,allianceId:alliance.id}))}catch{}}
 function accRememberPage(page){if(!user?.id||!alliance?.id||!ACC_VALID_PAGES.has(page))return;try{sessionStorage.setItem(ACC_VIEW_KEY,JSON.stringify({userId:user.id,allianceId:alliance.id,page}))}catch{}}
-function accClearNavigation(){if(rankingProfile)finishRankingProfile(rankingProfile);try{localStorage.removeItem(ACC_LAST_KEY);localStorage.removeItem(ACC_VIEW_KEY);sessionStorage.removeItem(ACC_VIEW_KEY)}catch{}}
+// Every selection belongs to one login, even when the same account signs back in.
+let allianceRequest=0;
+function beginAllianceRequest(){
+  const request=++allianceRequest,account=user?.id;
+  return ()=>Boolean(account&&account===user?.id&&request===allianceRequest);
+}
+function accClearNavigation(){allianceRequest++;if(rankingProfile)finishRankingProfile(rankingProfile);try{localStorage.removeItem(ACC_LAST_KEY);localStorage.removeItem(ACC_VIEW_KEY);sessionStorage.removeItem(ACC_VIEW_KEY)}catch{}}
 function accReloadPage(id){
   // A new launch can inherit a copy of sessionStorage from another tab.
   // Restore only the current history entry or an explicit reload of this tab.
@@ -208,19 +214,34 @@ function showOnboard(){
 }
 function choosePanel(which){$("choices").classList.add("hidden");$("alliance-list-section").classList.add("hidden");$("make-panel").classList.toggle("hidden",which!=="make");$("join-panel").classList.toggle("hidden",which!=="join")}
 async function getMemberships(){const {data,error}=await sb.from("alliance_memberships").select("alliance_id,role,rank,game_player_name").eq("user_id",user.id);if(error)throw error;return data||[]}
-async function enterAlliance(id,r,rank,playerName="",restorePage="home"){const {data,error}=await sb.from("alliances").select("id,name,server_number").eq("id",id).single();if(error)throw error;alliance=data;role=r;memberRank=rank||(r==="owner"?"R5":r==="manager"?"R4":"R1");window.ACCRefreshDSAccess?.();accSyncCalendarAccess();accRefreshWeeklyEvents();membersRequest++;membersCache=[];window.ACCRoster?.reset();window.ACCWeeklyEvents?.resetEditor?.();window.ACCTrains?.reset();window.ACCDS?.reset();window.ACCLineups?.reset();currentPlayerName=playerName||"";inviteCode=null;inviteRequest++;inviteBusy=false;inviteControls();if(window.ACCTheme)window.ACCTheme.setAlliance(data.id);showOnly("app");document.dispatchEvent(new Event("acc:workspace"));$("alliance-label").textContent=data.name;$("server-label").textContent="Server #"+data.server_number;updateUserLabel();loadEmblem();refreshAllianceSettings();accRememberAlliance();
+async function enterAlliance(id,r,rank,playerName="",restorePage="home",active=beginAllianceRequest()){
+  if(!active())return false;
+  let response;
+  try{
+    response=await sb.from("alliances").select("id,name,server_number").eq("id",id).single();
+  }catch(error){
+    if(!active())return false;
+    throw error;
+  }
+  if(!active())return false;
+  const {data,error}=response;
+  if(error)throw error;
+  alliance=data;role=r;memberRank=rank||(r==="owner"?"R5":r==="manager"?"R4":"R1");window.ACCRefreshDSAccess?.();accSyncCalendarAccess();accRefreshWeeklyEvents();membersRequest++;membersCache=[];window.ACCRoster?.reset();window.ACCWeeklyEvents?.resetEditor?.();window.ACCTrains?.reset();window.ACCDS?.reset();window.ACCLineups?.reset();currentPlayerName=playerName||"";inviteCode=null;inviteRequest++;inviteBusy=false;inviteControls();if(window.ACCTheme)window.ACCTheme.setAlliance(data.id);showOnly("app");document.dispatchEvent(new Event("acc:workspace"));$("alliance-label").textContent=data.name;$("server-label").textContent="Server #"+data.server_number;updateUserLabel();loadEmblem();refreshAllianceSettings();accRememberAlliance();
 // During startup restoration, do not overwrite the browser's DS sub-route
 // with the temporary default "home" route.
 const restoringDS=restorePage==="ds";
 if(restoringDS)accRestoringBrowserHistory=true;
 try{showPage(ACC_VALID_PAGES.has(restorePage)?restorePage:"home")}
 finally{if(restoringDS)accRestoringBrowserHistory=false}
-if(restoringDS)window.ACCRestoreDSStep?.();}
-async function renderAllianceChoices(list){
+if(restoringDS)window.ACCRestoreDSStep?.();
+return true;
+}
+async function renderAllianceChoices(list,active){
   const cards=$("alliance-cards");cards.replaceChildren();
   let failed=0;
   for(const membership of list){
     const {data:a,error}=await sb.from("alliances").select("id,name,server_number").eq("id",membership.alliance_id).single();
+    if(!active())return;
     if(error){failed++;continue}
     if(!a)continue;
     const button=document.createElement("button");button.type="button";button.className="choice";
@@ -242,7 +263,9 @@ async function renderAllianceChoices(list){
 async function afterAuth(u,{restoreView=false}={}){
  if(window.ACCTimezones){const v=window.ACCTimezones.metadata(u);window.ACCTimezones.populate("account-country","account-timezone",v.country,v.timeZone);$("account-country").dataset.initial=$("account-country").value}
   user=u;
+  const active=beginAllianceRequest();
   const list=await getMemberships();
+  if(!active())return;
   if(list.length===0){returnToApp=false;$("alliance-cards").replaceChildren();showOnboard();return}
   if(!returnToApp){
     const saved=accSaved(ACC_LAST_KEY,localStorage);
@@ -250,11 +273,12 @@ async function afterAuth(u,{restoreView=false}={}){
     const route=history.state;const routeMatch=route?.accRoute&&route.userId===user.id?list.find(m=>m.alliance_id===route.allianceId):null;
     const target=match||routeMatch||(list.length===1?list[0]:null);
     if(target){
-      try{await enterAlliance(target.alliance_id,target.role,target.rank,target.game_player_name,(restoreView?accReloadPage(target.alliance_id):"home"));return}
+      try{await enterAlliance(target.alliance_id,target.role,target.rank,target.game_player_name,(restoreView?accReloadPage(target.alliance_id):"home"),active);return}
       catch(err){if(err?.code!=="PGRST116")throw err;console.warn("ACC restore failed",err)}
     }
   }
-  await renderAllianceChoices(list);showOnboard();
+  await renderAllianceChoices(list,active);
+  if(active())showOnboard();
 }
 function refreshAllianceSettings(){
   const input=$("alliance-name-edit"),save=$("alliance-name-save"),readonly=$("alliance-name-readonly"),server=$("alliance-server-locked");
@@ -625,10 +649,12 @@ async function makeAlliance(e){
   const b=form?.querySelector('button[type="submit"]')||form?.querySelector("button.primary");
   if(b)b.disabled=true;
   try{
+    const active=beginAllianceRequest();
     const {data,error}=await sb.rpc("acc_create_alliance_with_player_name",{p_name:name,p_server_number:server,p_game_player_name:playerName});
+    if(!active())return;
     if(error){console.error("Errore creazione alleanza:",error);setMsg("make-msg",localizedDbError(error,"operation-error"),true);return}
     if(!data?.alliance_id){console.error("Risposta inattesa dalla creazione alleanza:",data);setMsg("make-msg",t("operation-error"),true);return}
-    await enterAlliance(data.alliance_id,"owner","R5",data.game_player_name);
+    if(!await enterAlliance(data.alliance_id,"owner","R5",data.game_player_name,"home",active))return;
     inviteCode=data.invite_code||null;
     showPage("home");
   }catch(err){
@@ -702,7 +728,9 @@ async function joinAlliance(e){
   if(!selected){setMsg('join-msg',identityText().check,true);return;}
   const existing=identityPreview.matches.find(m=>String(m.id)===selected.value);
   if(selected.value!=='new'&&!existing){resetJoinIdentity();setMsg('join-msg',identityText().error,true);return;}
+  const active=beginAllianceRequest();
   const destination=await previewDestination(code);
+  if(!active())return;
   if(destination?.invalid){resetJoinIdentity();setMsg('join-msg',t('bad-join'),true);return;}
   if(destination?.alliance_name&&destination?.server_number){const tx=inviteDisplayMessages[lang]||inviteDisplayMessages.it;if(!window.confirm(tx.confirm(destination.alliance_name,destination.server_number)))return;}
   const {data,error}=await sb.rpc('acc_join_alliance_identity_checked',{
@@ -710,12 +738,13 @@ async function joinAlliance(e){
    p_existing_roster_id:existing?.id||null,p_create_new:selected.value==='new'
   });
   if(error){console.error('Join identity request failed',error);setMsg('join-msg',localizedDbError(error,'bad-join'),true);return;}
+  if(!active())return;
   if(data?.status==='pending'){
    const msg=data?.reason==='identity_review'?identityText().identity_review:identityText().pending;
    setMsg('join-msg',msg);resetJoinIdentity();return;
   }
   if(!data?.alliance_id||!data?.role){setMsg('join-msg',t('bad-join'),true);return;}
-  await enterAlliance(data.alliance_id,data.role,'R1',data.game_player_name);
+  if(!await enterAlliance(data.alliance_id,data.role,'R1',data.game_player_name,'home',active))return;
   $('invite-code').value='';$('join-player-name').value='';resetJoinIdentity();setMsg('join-msg','');alert(t('joined'));
  }catch(err){console.error('ACC join identity check failed',err);setMsg('join-msg',localizedDbError(err,'operation-error'),true);}
  finally{if(b)b.disabled=false;}
@@ -892,10 +921,15 @@ $("invite-code").addEventListener('input',()=>{
   inviteDebounce=setTimeout(()=>previewDestination(code).catch(console.warn),350);
 });
 $("make-choice").onclick=()=>choosePanel("make");$("join-choice").onclick=()=>choosePanel("join");document.querySelectorAll("[data-back]").forEach(b=>b.onclick=showOnboard);$("make-form").onsubmit=makeAlliance;$("join-form").onsubmit=joinAlliance;$("invite-code").addEventListener("input",resetJoinIdentity);$("join-player-name").addEventListener("input",resetJoinIdentity);
-$("logout").onclick=async()=>{try{const {error}=await sb.auth.signOut();if(error)throw error;accClearNavigation();inviteCode=null;inviteRequest++;inviteBusy=false;user=null;alliance=null;role=null;memberRank="R1";membersRequest++;membersCache=[];window.ACCRoster?.reset();window.ACCWeeklyEvents?.resetEditor?.();window.ACCTrains?.reset();window.ACCDS?.reset();window.ACCLineups?.reset();currentPlayerName="";$("email").value="";$("password").value="";$("new-email").value="";$("new-password").value="";$("invite-code").value="";$("join-player-name").value="";$("make-player-name").value="";$("alliance-cards").replaceChildren();returnToApp=false;showOnly("auth");authTab("login")}catch(err){setMsg("auth-msg",t("operation-error"),true)}};
+$("logout").onclick=async()=>{allianceRequest++;try{const {error}=await sb.auth.signOut();if(error)throw error;accClearNavigation();inviteCode=null;inviteRequest++;inviteBusy=false;user=null;alliance=null;role=null;memberRank="R1";membersRequest++;membersCache=[];window.ACCRoster?.reset();window.ACCWeeklyEvents?.resetEditor?.();window.ACCTrains?.reset();window.ACCDS?.reset();window.ACCLineups?.reset();currentPlayerName="";$("email").value="";$("password").value="";$("new-email").value="";$("new-password").value="";$("invite-code").value="";$("join-player-name").value="";$("make-player-name").value="";$("alliance-cards").replaceChildren();returnToApp=false;showOnly("auth");authTab("login")}catch(err){setMsg("auth-msg",t("operation-error"),true)}};
 $("switch-alliance").onclick=async()=>{
   try{
-    returnToApp=true;const list=await getMemberships();showOnboard();await renderAllianceChoices(list);
+    const active=beginAllianceRequest();
+    returnToApp=true;
+    const list=await getMemberships();
+    if(!active())return;
+    showOnboard();
+    await renderAllianceChoices(list,active);
   }catch(err){setMsg("auth-msg",localizedDbError(err,"operation-error"),true)}
 };
 document.querySelectorAll(".nav[data-page]").forEach(b=>b.onclick=()=>showPage(b.dataset.page));$("alliance-chip").onclick=()=>$("switch-alliance").click();document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>showPage(b.dataset.go));$("invite-page").onclick=()=>{if(!canManageInvites())return;showPage("invite");refreshInvite()};
@@ -1368,6 +1402,7 @@ async function boot(){
       // getSession initializes the SDK and refreshes expired tokens; do not start
       // overlapping getSession calls using Promise.race timeouts.
       const response=await sb.auth.getSession();
+      if(verifiedSignOut)return;
       if(response.error)throw response.error;
       if(callbackError){
         clearAuthCallbackUrl();
@@ -1387,7 +1422,7 @@ async function boot(){
         // A confirmed empty session is distinct from a transient network error.
         showOnly("auth");authTab("login");
       }
-    }catch(err){showRecoveryRetry(err)}
+    }catch(err){if(!verifiedSignOut)showRecoveryRetry(err)}
     finally{restoreInProgress=false}
   }
   // Do not call async Supabase methods from this callback: it can run under

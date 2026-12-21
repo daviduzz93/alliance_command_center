@@ -310,7 +310,8 @@ test('Session recovery: transient network failure propagates to retry UI and SIG
     sb: { from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: null, error: { message: 'Failed to fetch' } }) }) }) }) },
     document: { createElement: tag => makeEl(tag) },
   };
-  vm.runInNewContext(renderChoicesMatch[0] + '\n' + afterAuthMatch[0], sandbox);
+  const guard = appSrc.slice(appSrc.indexOf('let allianceRequest='),appSrc.indexOf('function accClearNavigation('));
+  vm.runInNewContext(guard + renderChoicesMatch[0] + '\n' + afterAuthMatch[0], sandbox);
   try {
     await sandbox.afterAuth({ id: 'u1' }, { restoreView: true });
   } catch {
