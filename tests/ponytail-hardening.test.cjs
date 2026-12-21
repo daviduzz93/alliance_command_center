@@ -162,7 +162,7 @@ test('saveTrain handles update conflict (0 rows), legacy null updated_at, insert
         const p = Promise.resolve({ data: payload, error: null });
         const q = {
           select: () => { if (table === 'acc_train_assignments') loads++; return q; },
-          eq: () => q, is: () => q, order: () => q, limit: () => q, maybeSingle: () => p,
+          eq: () => q, is: () => q, order: () => q, limit: () => q, range: () => q, maybeSingle: () => p,
           insert: (row) => ({
             select: async () => {
               ops.push({ op: 'insert', table, row });
@@ -198,6 +198,7 @@ test('saveTrain handles update conflict (0 rows), legacy null updated_at, insert
       },
     };
     env.window = env;
+    vm.runInNewContext(fs.readFileSync(path.join(SITE_DIR, 'acc-history-pages.js'), 'utf8'), env);
     vm.runInNewContext(injected, env);
     env.ACCTrains.init({ context: () => currentCtx, client: () => mockDb });
     env.ACCTrains.open();

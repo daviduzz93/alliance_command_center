@@ -3721,3 +3721,15 @@ button.alliance-chip{
 #acc-ranking-root .score-tools:has(button:only-child){grid-area:1/2;grid-template-columns:46px}
 #acc-ranking-root .acc-ranking-summary:has(.score-tools button:only-child) #acc-ranking-saved{grid-area:1/1}
 #acc-ranking-root .acc-ranking-no-data{margin:0}
+
+/* The auth card switches to white in light mode, independently of the hero. */
+html[data-mode="light"] #auth .auth-card label,
+html[data-mode="light"] #auth .tabs button:not(.selected),
+html[data-mode="light"] #auth .auth-divider,
+html[data-mode="light"] #auth .auth-disclaimer,
+html[data-mode="light"] #auth #forgot-password {color:#465365}
+html[data-mode="light"] #auth .tabs {background:#f0f2f6;border-color:#d6dbe3}
+html[data-mode="light"] #auth .tabs button.selected {color:#7c3400}
+html[data-mode="light"] #auth input,
+html[data-mode="light"] #auth select {background:#f7f9fc;color:#20242b;border-color:#788496;color-scheme:light}
+html[data-mode="light"] #auth :is(input,select):focus {outline:2px solid #954000;outline-offset:2px}

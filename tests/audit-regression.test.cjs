@@ -279,8 +279,8 @@ test('DS History: manual recovery opens despite auto_plan and history editor ski
   const row = makeEl('div');
   viewSand.__fx.mountHistoryEditor(row, autoRecord, players, ctx, 0);
   assert.equal(scripts.length, 0, 'Editor does not load or mount on auto_plan/null-id record');
-  assert.match(viewSrc, /acc_ds_registrations'\)\.select\([^)]+\)\.eq\([^)]+\)\.order\('event_friday',\{ascending:false\}\)\.limit\(2500\)/);
-  assert.match(viewSrc, /acc_ds_rotation_exclusions'\)\.select\([^)]+\)\.eq\([^)]+\)\.order\('event_friday',\{ascending:false\}\)\.limit\(1000\)/);
+  assert.ok(viewSrc.includes("history('acc_ds_registrations','event_friday,player_id,availability',['event_friday', 'player_id']"));
+  assert.ok(viewSrc.includes("history('acc_ds_rotation_exclusions','event_friday,player_id',['event_friday', 'player_id']"));
 });
 
 test('Session recovery: transient network failure propagates to retry UI and SIGNED_OUT clears rank and navigation', async () => {
@@ -357,7 +357,7 @@ test('Trains: Train 2 supports independent ranks, R1-R3 sees both departures in 
           : [];
       const p = Promise.resolve({ data: payload, error: null });
       const q = {
-        select: () => q, eq: () => q, is: () => q, order: () => q, limit: () => q, maybeSingle: () => p,
+        select: () => q, eq: () => q, is: () => q, order: () => q, limit: () => q, range: () => q, maybeSingle: () => p,
         upsert: async (row) => { upserts.push({ table, row }); return { error: null }; },
         insert: (row) => ({ select: async () => { upserts.push({ table, op: 'insert', row }); return { data: [{ train_date: row.train_date }], error: null }; } }),
         update: (row) => {
@@ -375,6 +375,7 @@ test('Trains: Train 2 supports independent ranks, R1-R3 sees both departures in 
     document: { getElementById: id => (id === 'acc-train-root' ? rootEl : null), createElement: tag => makeEl(tag) },
   };
   env.window = env;
+  vm.runInNewContext(read('acc-history-pages.js'), env);
   vm.runInNewContext(injected, env);
   env.ACCTrains.init({ context: () => currentCtx, client: () => mockDb });
   env.ACCTrains.open();

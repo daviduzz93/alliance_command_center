@@ -42,8 +42,16 @@ const dateUtc=s=>new Date(`${s}T12:00:00Z`);
 const iso=d=>d.toISOString().slice(0,10);
 const weekStart=s=>{const d=dateUtc(s),dow=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-dow);return iso(d)};
 const addDays=(date,n)=>{const d=dateUtc(date);d.setUTCDate(d.getUTCDate()+n);return iso(d)};
-const prettyDate=s=>dateUtc(s).toLocaleDateString((getCtx().lang||'it'),{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
-const weekday=s=>dateUtc(s).toLocaleDateString((getCtx().lang||'it'),{weekday:'long',timeZone:'UTC'});
+let formats;
+function dateFormats(){
+ const locale=getCtx().lang||'it';
+ if(formats?.locale!==locale)formats={locale,
+  date:new Intl.DateTimeFormat(locale,{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}),
+  day:new Intl.DateTimeFormat(locale,{weekday:'long',timeZone:'UTC'})};
+ return formats;
+}
+const prettyDate=s=>dateFormats().date.format(dateUtc(s));
+const weekday=s=>dateFormats().day.format(dateUtc(s));
 const canWrite=()=>['R4','R5'].includes(getCtx().rank);
 const firstTable='acc_train_assignments',secondTable='acc_train_second_assignments';
 const trainToday=()=>iso(new Date(Date.now()-2*3600000));
@@ -54,7 +62,6 @@ const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&Number.isFinite(dateUtc(s)
 // Planning always offers both daily trains; archive keeps legacy 1-train weeks clean unless they have Train 2 data or are current/future.
 const planSlots=()=>[1,2];
 const hasSecondInArchive=(date,records=assignments)=>date>=weekStart(trainToday())||records.some(a=>slotOf(a)===2&&weekStart(a.train_date)===weekStart(date));
-const archiveSlots=(date,records=assignments)=>hasSecondInArchive(date,records)?[1,2]:[1];
 const labelSlot=slot=>L(slot===2?'secondFree':'firstFree');
 const tableFor=slot=>slot===2?secondTable:firstTable;
 const ruleFor=(date,slot)=>{
@@ -66,21 +73,31 @@ const playerName=id=>(allRoster.find(p=>p.id===id)||findPlayer(id))?.game_name||
 const methodOptions=()=>['rotation','vs_daily','vs_weekly','donations_weekly','ds','chat','manual'].map(x=>`<option value="${x}">${esc(L(x))}</option>`).join('');
 const optionPlayers=(value='',allowed=null,includeArchived=false)=>`<option value="">${esc(L('choose'))}</option>`+(includeArchived?allRoster:roster).filter(p=>(!p.archived_at||p.id===value)&&(!allowed||allowed.includes(p.rank))).map(p=>`<option value="${p.id}" ${p.id===value?'selected':''}>${esc(p.game_name)} · ${esc(p.rank)}${p.archived_at?' · (arch.)':''}</option>`).join('');
 function signal(msg,error=false){const n=root?.querySelector('#acc-train-message');if(n){n.textContent=msg;n.classList.toggle('acc-train-error',error)}}
-async function load(){const c=getCtx(),db=getClient();if(!c.allianceId||!db||!root)return;const id=c.allianceId;signal('');try{
+let loadId=0;
+async function load(){
+ const c=getCtx(),db=getClient();
+ if(!c.allianceId||!db||!root)return;
+ const id=c.allianceId,request=++loadId,ranking=tab==='ranking';
+ const active=()=>request===loadId&&getCtx().allianceId===id&&getCtx().userId===c.userId;
+ const history=(table,fields,order)=>window.ACCReadHistory(db,id,table,fields,order,active);
+ const trains=table=>ranking?{data:[]}:history(table,'*',['train_date']);
+ signal('');
+ try{
  const [p,r,a,s,aliasResult,second]=await Promise.all([
- db.from('alliance_members').select('id,game_name,rank,archived_at').eq('alliance_id',id),
- db.from('acc_train_rule_sets').select('rules').eq('alliance_id',id).maybeSingle(),
- db.from('acc_train_assignments').select('*').eq('alliance_id',id).order('train_date',{ascending:false}).limit(500),
- db.from('acc_leaderboard_scores').select('*').eq('alliance_id',id).order('event_date',{ascending:false}).limit(1500),
- db.from('acc_roster_aliases').select('roster_id,alias').eq('alliance_id',id).limit(2000),
- tab==='ranking'?Promise.resolve({data:[]}):db.from(secondTable).select('*').eq('alliance_id',id).order('train_date',{ascending:false}).limit(500)
+  db.from('alliance_members').select('id,game_name,rank,archived_at').eq('alliance_id',id),
+  ranking?{data:null}:db.from('acc_train_rule_sets').select('rules').eq('alliance_id',id).maybeSingle(),
+  trains(firstTable),
+  ranking?history('acc_leaderboard_scores','event_type,event_date,slot,player_id,score,leaderboard_rank',['event_date','event_type','slot','player_id']):{data:[]},
+  ranking?history('acc_roster_aliases','roster_id,alias',['roster_id','alias']):{data:[]},
+  trains(secondTable)
  ]);
+ if(!active())return;
  const secondMissing=['42P01','PGRST205'].includes(second.error?.code);
  if(secondMissing)console.warn('ACC second train table not available yet',second.error);
  for(const q of [p,r,a,s,...(secondMissing?[]:[second])])if(q.error)throw q.error;
  if(id!==getCtx().allianceId)return;
  aliasesByPlayer=new Map();if(!aliasResult.error)for(const a of aliasResult.data||[]){if(!aliasesByPlayer.has(a.roster_id))aliasesByPlayer.set(a.roster_id,[]);aliasesByPlayer.get(a.roster_id).push(a.alias)}allRoster=p.data||[];roster=allRoster.filter(x=>!x.archived_at);rules={...defRules(),...(r.data?.rules||{})};assignments=[...(a.data||[]).map(x=>({...x,departure:1})),...(secondMissing?[]:second.data||[]).map(x=>({...x,departure:2}))].sort((a,b)=>b.train_date.localeCompare(a.train_date)||slotOf(a)-slotOf(b));scores=s.data||[];render();
- }catch(e){signal((e?.message||String(e)),true);console.error('ACC trains load',e)}}
+ }catch(e){if(!active())return;signal((e?.message||String(e)),true);console.error('ACC trains load',e)}}
 let ruleDraft=null;
 const rulesKey=()=>JSON.stringify([getCtx().allianceId,getCtx().userId]);
 const ruleInputs=()=>[...root.querySelectorAll('.acc-train-rule input,.acc-train-rule select,[data-cooldown],#acc-train-same-week')];
@@ -190,17 +207,34 @@ function updateArchive(){
  const input=$('acc-train-history-search'),host=$('acc-train-history-list');
  if(input&&host)host.innerHTML=trainWeeks(norm(input.value));
 }
+// Group once per snapshot. Only build search text for weeks actually visited.
+let archiveCache=null;
+function archiveIndex(){
+ const lang=getCtx().lang,week=weekStart(trainToday());
+ if(archiveCache?.source===assignments&&archiveCache.lang===lang&&archiveCache.week===week&&archiveCache.players===allRoster)return archiveCache.weeks;
+ const groups=new Map();
+ for(const entry of assignments){
+  const key=weekStart(entry.train_date);
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(entry);
+ }
+ const weeks=[...groups.keys()].sort().reverse().map(w=>({w,entries:groups.get(w)}));
+ archiveCache={source:assignments,players:allRoster,lang,week,weeks};
+ return weeks;
+}
 function trainWeeks(query=''){
- const weeks=[...new Set(assignments.map(a=>weekStart(a.train_date)))].sort().reverse();
  const shown=[];
- for(const w of weeks){
-  const entries=assignments.filter(a=>weekStart(a.train_date)===w);
-  const scheduled=Array.from({length:7},(_,i)=>addDays(w,i)).flatMap(date=>archiveSlots(date,entries).map(slot=>({date,slot})));
+ for(const item of archiveIndex()){
+  const {w,entries}=item;
+  const second=hasSecondInArchive(w,entries);
   const title=prettyDate(w)+' – '+prettyDate(addDays(w,6));
-  const rows=scheduled.filter(({date,slot})=>{
-   if(!query||norm(title).includes(query))return true;
-   const a=recordAt(date,slot,entries);
-   return norm([weekday(date),prettyDate(date),date,hasSecondInArchive(date,entries)?labelSlot(slot):'',a?playerName(a.player_id):'—',a?L(a.criterion):'',a&&a.status!=='assigned'?L('verifyLegacy'):''].join(' ')).includes(query);
+  if(!item.scheduled)item.scheduled=Array.from({length:7},(_,i)=>addDays(w,i)).flatMap(date=>(second?[1,2]:[1]).map(slot=>({date,slot})));
+  const rows=!query||norm(title).includes(query)?item.scheduled:item.scheduled.filter(row=>{
+   if(row.search===undefined){
+    const {date,slot}=row,a=recordAt(date,slot,entries);
+    row.search=norm([weekday(date),prettyDate(date),date,second?labelSlot(slot):'',a?playerName(a.player_id):'—',a?L(a.criterion):'',a&&a.status!=='assigned'?L('verifyLegacy'):''].join(' '));
+   }
+   return row.search.includes(query);
   });
   if(!rows.length)continue;
   if(shown.length===archiveLimit){
@@ -208,8 +242,8 @@ function trainWeeks(query=''){
    shown.push(`<button type="button" class="secondary" data-train-action="archive-more">${more}</button>`);
    break;
   }
-  shown.push(`<details class="acc-train-week" ${query?'open':''}><summary><strong>${esc(prettyDate(w))} – ${esc(prettyDate(addDays(w,6)))}</strong><span class="muted">${entries.filter(a=>a.player_id&&a.status!=='cancelled').length} / ${scheduled.length}</span></summary><div class="acc-train-week-list">${rows.map(({date,slot})=>{
-   const a=recordAt(date,slot,entries),showSlot=hasSecondInArchive(date,entries);
+  shown.push(`<details class="acc-train-week" ${query?'open':''}><summary><strong>${esc(title)}</strong><span class="muted">${entries.filter(a=>a.player_id&&a.status!=='cancelled').length} / ${item.scheduled.length}</span></summary><div class="acc-train-week-list">${rows.map(({date,slot})=>{
+   const a=recordAt(date,slot,entries),showSlot=second;
    return `<div><span>${esc(weekday(date))} ${esc(prettyDate(date))}${showSlot?' · '+esc(labelSlot(slot)):''}</span><strong>${a?esc(playerName(a.player_id)):'—'}</strong><small>${a?esc(L(a.criterion))+(a.status!=='assigned'?' · '+esc(L('verifyLegacy')):''):'—'}</small>${canWrite()?`<button type="button" class="acc-action acc-action--secondary acc-train-edit-archive" data-train-action="train-edit" data-date="${date}" data-slot="${slot}">${L('editTrain')}</button>`:''}</div>`;
   }).join('')}</div></details>`);
  }
@@ -563,5 +597,5 @@ function open(today=false){if(today===true){tab="plan";selectedWeek=weekStart(tr
 function openRankings(){refreshAccess();resetRankingPages();const c=getCtx();if(!c.allianceId)return;const r=$('acc-ranking-root');if(r){root=r;tab='ranking';shell();load()}}
 // Keep select values synchronized after rerenders (including date changes).
 const originalRender=render;render=function(){originalRender();if(tab==='plan')hydratePlan();if(tab==='rules'){hydrateRules();restoreRules();}if(tab==='archive'){const input=$('acc-train-history-search');if(input)input.addEventListener('input',()=>{archiveLimit=8;updateArchive()})}if(tab==='ranking'){updateDsImportVisibility();const file=$('acc-score-files');if(file)file.addEventListener('change',()=>{const host=$('acc-score-previews');host.replaceChildren();for(const f of [...file.files].slice(0,15)){const figure=document.createElement('figure'),img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt=f.name;img.onload=()=>URL.revokeObjectURL(img.src);const cap=document.createElement('figcaption');cap.textContent=f.name;figure.append(img,cap);host.append(figure)}})}};
-window.ACCTrains={init,open,openRankings,translate,refreshAccess,todayNotice,trainToday,reset(){ruleDraft=null;rankingSearch='';rankingImportOpen=false;archiveLimit=8;resetRankingPages();roster=[];allRoster=[];aliasesByPlayer=new Map();rules=null;assignments=[];scores=[];rows=[];selectedWeek=null;pendingEdits.clear();tab='plan';if(root)root.innerHTML='';root=null},test:{weekStart,eligible,parseText,ruleFor}};
+window.ACCTrains={init,open,openRankings,translate,refreshAccess,todayNotice,trainToday,reset(){loadId++;archiveCache=null;ruleDraft=null;rankingSearch='';rankingImportOpen=false;archiveLimit=8;resetRankingPages();roster=[];allRoster=[];aliasesByPlayer=new Map();rules=null;assignments=[];scores=[];rows=[];selectedWeek=null;pendingEdits.clear();tab='plan';if(root)root.innerHTML='';root=null},test:{weekStart,eligible,parseText,ruleFor}};
 })();

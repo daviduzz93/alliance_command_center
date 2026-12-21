@@ -55,19 +55,25 @@ function renderBattleCompleteness(row,record,lang){
  return count=>{if(count>0)add(w.points,w.available+' ('+count+')');};
 }
 const pointsText={it:'Punteggi DS',en:'DS scores',fr:'Scores DS',es:'Puntos DS',de:'DS-Punkte'};
-function renderScores(row,rec,players,scoreRows,lang){
- const entries=scoreRows.filter(x=>x.event_friday===rec.event_friday&&String(x.slot).toUpperCase()===String(rec.slot).toUpperCase());
+const scoreKey=item=>item.event_friday+'|'+String(item.slot).toUpperCase();
+function renderScores(row,players,entries,lang){
  if(!entries.length)return 0;
- const byId=new Map(players.map(p=>[p.id,p.game_name]));
  const detail=document.createElement('details');detail.className='acc-history-roster acc-history-scores';
  detail.append(el('summary',(pointsText[lang]||pointsText.it)+' ('+entries.length+')'));
- const list=document.createElement('div');list.className='acc-ds-score-grid';
- for(const score of entries.sort((a,b)=>Number(b.score)-Number(a.score))){
-  const r=document.createElement('div');r.className='acc-ds-score-row';
-  r.append(el('span',String(score.rank||'·')),el('strong',byId.get(score.player_id)||score.player_id),el('span',Number(score.score).toLocaleString(lang)));
-  list.append(r);
- }
- detail.append(list);row.append(detail);return entries.length;
+ // Keep counts available without building every historical score row on open.
+ detail.ontoggle=()=>{
+  if(!detail.open)return;
+  detail.ontoggle=null;
+  const byId=new Map(players.map(p=>[p.id,p.game_name]));
+  const list=document.createElement('div');list.className='acc-ds-score-grid';
+  for(const score of entries.sort((a,b)=>Number(b.score)-Number(a.score))){
+   const r=document.createElement('div');r.className='acc-ds-score-row';
+   r.append(el('span',String(score.rank||'·')),el('strong',byId.get(score.player_id)||score.player_id),el('span',Number(score.score).toLocaleString(lang)));
+   list.append(r);
+  }
+  detail.append(list);
+ };
+ row.append(detail);return entries.length;
 }
 const partialStrings={
  it:{title:'Risultati DS da completare',hint:'Sono stati importati punteggi, ma manca la verifica della battaglia. Non vengono conteggiati come partecipazioni o vittorie/sconfitte.',open:'Punteggi importati'},
@@ -89,7 +95,7 @@ function appendPendingScoreBattles(history,records,players,scoreRows,lang){
   const [date,slot]=key.split('|');const row=document.createElement('div');row.className='ds-history-entry ds-history-pending-entry';row.dataset.week=date;
   row.append(el('strong',date+' · Desert Team '+slot),el('span',words.title+' · '+items.length+' '+words.open,'muted small'));
   const desc=el('p',words.hint,'muted small');row.append(desc);
-  renderScores(row,{event_friday:date,slot},players,items,lang);
+  renderScores(row,players,items,lang);
   history.append(row);
  }
  return grouped.size;
@@ -159,9 +165,16 @@ function render(records,players,documentedExclusions=[],pendingLinks=[],token=re
  return {
    history,status,
    showScores(scoreRows){
-     const pointTotals=new Map();
-     for(const item of scoreRows){const value=Number(item.score);if(Number.isFinite(value))pointTotals.set(item.player_id,(pointTotals.get(item.player_id)||0)+value);}
-     for(const {row,record,setScoreCount} of battleRows)setScoreCount(renderScores(row,record,players,scoreRows,lang));
+     const pointTotals=new Map(),byBattle=new Map();
+     for(const item of scoreRows){
+      const value=Number(item.score),key=scoreKey(item);
+      if(Number.isFinite(value))pointTotals.set(item.player_id,(pointTotals.get(item.player_id)||0)+value);
+      if(!byBattle.has(key))byBattle.set(key,[]);
+      byBattle.get(key).push(item);
+     }
+     for(const {row,record,setScoreCount} of battleRows){
+      setScoreCount(renderScores(row,players,byBattle.get(scoreKey(record))||[],lang));
+     }
      for(const [id,points] of playerPoints)if(pointTotals.has(id))points.textContent=' · DS: '+pointTotals.get(id).toLocaleString(lang);
      const pending=document.createDocumentFragment();
      const pendingCount=appendPendingScoreBattles(pending,records,players,scoreRows,lang);
@@ -330,25 +343,26 @@ async function open(){
  activeContext=ctx;
  const alive=()=>{const current=root.ACCPreviewReadContext?.();return token===requested&&current?.allianceId===ctx.allianceId&&current?.userId===ctx.userId&&current?.rank===ctx.rank;};
  const read=query=>Promise.resolve(query).catch(error=>({data:null,error}));
+ const history=(table,fields,order,filter)=>root.ACCReadHistory(ctx.client,ctx.allianceId,table,fields,order,alive,filter);
  const loadScores=()=>Promise.all([
-  read(ctx.client.from('acc_leaderboard_scores').select('event_date,slot,player_id,score,leaderboard_rank').eq('alliance_id',ctx.allianceId).eq('event_type','ds').order('event_date',{ascending:false}).limit(2500)),
-  read(ctx.client.from('acc_ds_player_scores').select('event_friday,slot,player_id,personal_points,leaderboard_rank').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(2500))
+  history('acc_leaderboard_scores','event_date,slot,player_id,score,leaderboard_rank',['event_date', 'slot', 'player_id'],q=>q.eq('event_type','ds')),
+  history('acc_ds_player_scores','event_friday,slot,player_id,personal_points,leaderboard_rank',['event_friday', 'slot', 'player_id'])
  ]);
  // Start both phases together, but don't wait for score tables to paint lineups.
  const scoreRequest=loadScores();
  const [anchors,b,p,m,c,e,plans,registrations,pendingLinks,confirmed,manualExclusions]=await Promise.all([
   Promise.all(['acc_ds_battle_records','acc_ds_manual_history','acc_ds_confirmed_lineups']
    .map(table=>read(ctx.client.from(table).select('event_friday').eq('alliance_id',ctx.allianceId).order('event_friday').limit(1)))),
-  read(ctx.client.from('acc_ds_battle_records').select('id,event_friday,slot,outcome,initial_plan,final_roster').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(100)),
+  history('acc_ds_battle_records','id,event_friday,slot,outcome,initial_plan,final_roster',['event_friday', 'id']),
   read(ctx.client.from('alliance_members').select('id,game_name,archived_at,acc_user_id').eq('alliance_id',ctx.allianceId).order('game_name')),
-  read(ctx.client.from('acc_ds_manual_history').select('id,event_friday,slot,outcome,final_roster,created_at').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(100)),
-  read(ctx.client.from('acc_ds_history_corrections').select('source,source_id,revision,outcome,final_roster').eq('alliance_id',ctx.allianceId).order('revision',{ascending:false}).limit(300)),
-  read(ctx.client.from('acc_ds_rotation_exclusions').select('event_friday,player_id').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(1000)),
-  read(ctx.client.from('acc_ds_battle_plans').select('event_friday,team,plan,revision').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(150)),
-  read(ctx.client.from('acc_ds_registrations').select('event_friday,player_id,availability').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(2500)),
-  read(ctx.client.from('acc_roster_link_requests').select('roster_id,requester_id,status').eq('alliance_id',ctx.allianceId).in('status',['pending','pending_confirmation']).limit(150)),
-  read(ctx.client.from('acc_ds_confirmed_lineups').select('event_friday,team,lineup').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(150)),
-  ['R4','R5'].includes(ctx.rank)?read(ctx.client.from('acc_ds_manual_exclusions').select('event_friday,player_id,team').eq('alliance_id',ctx.allianceId).order('event_friday',{ascending:false}).limit(1000)):Promise.resolve({data:[]})
+  history('acc_ds_manual_history','id,event_friday,slot,outcome,final_roster,created_at',['event_friday', 'id']),
+  history('acc_ds_history_corrections','source,source_id,revision,outcome,final_roster',['revision', 'source', 'source_id']),
+  history('acc_ds_rotation_exclusions','event_friday,player_id',['event_friday', 'player_id']),
+  history('acc_ds_battle_plans','event_friday,team,plan,revision',['event_friday', 'team']),
+  history('acc_ds_registrations','event_friday,player_id,availability',['event_friday', 'player_id']),
+  history('acc_roster_link_requests','roster_id,requester_id,status',['roster_id', 'requester_id'],q=>q.in('status',['pending','pending_confirmation'])),
+  history('acc_ds_confirmed_lineups','event_friday,team,lineup',['event_friday', 'team']),
+  ['R4','R5'].includes(ctx.rank)?history('acc_ds_manual_exclusions','event_friday,player_id,team',['event_friday', 'player_id', 'team']):Promise.resolve({data:[]})
  ]);
  if(!alive())return;
  if(plans.error){box.replaceChildren(el('p',labels[3],'muted small'));return;}
