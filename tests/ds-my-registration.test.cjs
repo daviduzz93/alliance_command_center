@@ -33,7 +33,7 @@ function makeElement(tag = 'div') {
   return el;
 }
 
-function loadDS({ roster = [], regs = [], ctx = {}, onInsert = null } = {}) {
+function loadDS({ now, locked=false, roster = [], regs = [], ctx = {}, onInsert = null } = {}) {
   const ids = [
     'ds-registration-area', 'ds-player-list', 'ds-week-title', 'ds-window-badge', 'ds-week-hours',
     'ds-count-a', 'ds-count-b', 'ds-counter-label-a', 'ds-counter-label-b', 'ds-summary-title',
@@ -53,7 +53,7 @@ function loadDS({ roster = [], regs = [], ctx = {}, onInsert = null } = {}) {
       ? { data: roster, error: null }
       : table === 'acc_ds_registrations'
         ? { data: regs, error: null }
-        : { data: [], error: null };
+        : { data: table==='acc_ds_week_locks' && locked ? [{}] : [], error: null };
     const chain = {
       select: () => chain,
       eq: () => chain,
@@ -70,7 +70,7 @@ function loadDS({ roster = [], regs = [], ctx = {}, onInsert = null } = {}) {
   };
 
   const sandbox = {
-    window: { confirm: () => true },
+    window: { confirm: () => true, ACCTimezones:{valid: zone=>!!zone} },
     document: {
       visibilityState: 'visible',
       activeElement: null,
@@ -99,7 +99,7 @@ function loadDS({ roster = [], regs = [], ctx = {}, onInsert = null } = {}) {
   sandbox.window.ACCDS.init({
     context: () => ({ allianceId: 'all-1', userId: 'u-1', role: 'owner', rank: 'R5', lang: 'it', ...ctx }),
     client: () => client,
-    now: () => new Date('2026-12-16T18:00:00Z') // Wednesday -> open window for Friday 2026-12-18
+    now: now || (() => new Date('2026-12-16T18:00:00Z')) // Wednesday -> open window for Friday 2026-12-18
   });
 
   return { ACCDS: sandbox.window.ACCDS, byId };
@@ -184,3 +184,47 @@ test('DS officer player list updates buttons in place without tearing down sibli
   ACCDS.reset();
 });
 
+
+const linked=[{id:'p-1',game_name:'Demo',rank:'R1',acc_user_id:'u-1'}];
+test('Personal signup uses one consistent message across the server resets',async()=>{
+  let instant='2026-12-14T01:59:59Z';
+  const {ACCDS,byId}=loadDS({roster:linked,ctx:{rank:'R1',role:'viewer'},now:()=>new Date(instant)});
+  ACCDS.open();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  const hint=byId['ds-my-reg-hint'],msg=byId['ds-my-reg-status'],badge=byId['ds-window-badge'];
+  assert.match(badge.textContent,/non ancora aperte/);
+  assert.match(msg.textContent,/lunedì/);
+  assert.equal(hint.hidden,true);
+  instant='2026-12-14T02:00:00Z';
+  ACCDS.refreshClock();
+  assert.equal(hint.hidden,false);
+  assert.equal(msg.textContent,'');
+  assert.equal(byId['ds-my-reg-buttons'].children[0].disabled,false);
+  instant='2026-12-17T02:00:00Z';
+  ACCDS.refreshClock();
+  assert.equal(hint.hidden,true);
+  assert.match(msg.textContent,/chiuse/);
+  assert.equal(byId['ds-my-reg-buttons'].children[0].disabled,true);
+});
+
+test('Definitive formations never show an editable signup hint',async()=>{
+  const {ACCDS,byId}=loadDS({roster:linked,locked:true});
+  ACCDS.open();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(byId['ds-window-badge'].textContent,'Formazioni definitive');
+  assert.equal(byId['ds-my-reg-hint'].hidden,true);
+  assert.equal(byId['ds-my-reg-status'].textContent,'');
+});
+
+test('Team buttons show a localized date only when the day changes, including after changing zone',async()=>{
+  const ctx={timeZone:'Asia/Tokyo'};
+  const {ACCDS,byId}=loadDS({roster:linked,ctx});
+  ACCDS.open();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  const times=()=>byId['ds-my-reg-buttons'].children.slice(0,2).map(b=>b.children[1].textContent);
+  assert.match(times()[0],/20:00$/);
+  assert.match(times()[1],/05:00\nsab.*19.*dic/);
+  ctx.timeZone='Europe/Rome';
+  ACCDS.refreshClock();
+  assert.match(times()[1],/21:00$/);
+});

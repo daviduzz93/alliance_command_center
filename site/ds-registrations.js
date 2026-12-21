@@ -53,7 +53,18 @@ function dsError(error){
 function setMessage(msg,error=false){const el=$('ds-reg-status');if(el){el.textContent=msg;el.classList.toggle('error',error)}}
 function formatDay(f){return new Intl.DateTimeFormat(getContext()?.lang||'it',{weekday:'long',day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(f+'T12:00:00Z'))}
 function slotLabel(code){const tag=code==='a'?'slotA':'slotB',time=schedule?.['slot_'+code+'_time'];return `${tr(tag)}${time?' · '+normalizeTime(time):''}`}
-function localTimeOnly(code){if(!schedule)return '—';const raw=localSlot(friday,normalizeTime(schedule['slot_'+code+'_time']),offsetForWeek(),getContext()?.lang||'it',getContext()?.timeZone);const matched=String(raw).match(/(\d{1,2}[:.]\d{2})/);return matched?matched[1]:raw}
+function localTeamTime(code){
+ if(!schedule)return '—';
+ const {lang='it',timeZone}=getContext();
+ const zone=timeZone&&root.ACCTimezones?.valid(timeZone)?timeZone:undefined;
+ const time=normalizeTime(schedule['slot_'+code+'_time']);
+ const instant=new Date(Date.parse(friday+'T'+time+':00Z')-offsetForWeek()*60000);
+ const clock=new Intl.DateTimeFormat(lang,{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(instant);
+ const localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(instant);
+ if(localDay===friday)return clock;
+ const date=new Intl.DateTimeFormat(lang,{timeZone:zone,weekday:'short',day:'numeric',month:'short'}).format(instant);
+ return clock+'\n'+date;
+}
 function slotDetail(code){if(!schedule)return tr('missingSchedule');const time=normalizeTime(schedule['slot_'+code+'_time']);return `${time} ${tr('server')} (${utcOffset(offsetForWeek())}) · ${tr('local')}: ${localSlot(friday,time,offsetForWeek(),getContext()?.lang||'it',getContext()?.timeZone)}`}
 function renderSchedule(){const ctx=getContext(),el=$('ds-schedule-editor');if(!el)return;
   $('ds-schedule-heading').textContent=tr('configTitle');$('ds-schedule-hint').textContent=tr('configHint');
@@ -88,11 +99,11 @@ function renderTeamLists(ctx){
   }
 }
 const personalCopy={
- it:{title:'La mia iscrizione',tip:'Scegli Team A o Team B. Puoi cambiare o annullare fino al reset del giovedì (ora server).',unlinked:'Account non collegato a un giocatore attivo nell’elenco Membri. Collega il profilo per usare l’iscrizione rapida.',unlinkedOfficer:'Come R4/R5 puoi comunque iscrivere i membri dalla lista qui sotto.',unlinkedBadge:'Non collegato',closed:'Iscrizioni chiuse: scadenza al reset del giovedì.',not:'Non iscritto',cancel:'Annulla iscrizione',save:'Iscriviti',change:'Passa a',none:'Nessuna registrazione',confirm:'Confermi la modifica della tua iscrizione?'},
- en:{title:'My registration',tip:'Choose Team A or Team B. You can switch or cancel until Thursday server reset.',unlinked:'Your ACC account is not linked to an active player in Members. Link your profile to use quick registration.',unlinkedOfficer:'As R4/R5, you can still register alliance members from the list below.',unlinkedBadge:'Not linked',closed:'Registration closed at Thursday server reset.',not:'Not registered',cancel:'Cancel registration',save:'Register for',change:'Switch to',none:'No registration',confirm:'Confirm registration change?'},
- fr:{title:'Mon inscription',tip:'Choisissez Team A ou B. Modification ou annulation jusqu’au reset de jeudi.',unlinked:'Votre compte ACC n’est relié à aucun joueur actif dans Membres. Reliez votre profil pour l’inscription rapide.',unlinkedOfficer:'En tant que R4/R5, vous pouvez tout de même inscrire les membres dans la liste ci-dessous.',unlinkedBadge:'Non relié',closed:'Inscriptions closes au reset de jeudi.',not:'Non inscrit',cancel:'Annuler',save:'S’inscrire à',change:'Passer à',none:'Aucune inscription',confirm:'Confirmer la modification ?'},
- es:{title:'Mi inscripción',tip:'Elige Team A o B. Puedes cambiar o cancelar hasta el reinicio del jueves.',unlinked:'Tu cuenta ACC no está vinculada a ningún jugador activo en Miembros. Vincula tu perfil para usar el registro rápido.',unlinkedOfficer:'Como R4/R5, igualmente puedes inscribir a los miembros en la lista de abajo.',unlinkedBadge:'Sin vincular',closed:'Inscripción cerrada al reinicio del jueves.',not:'Sin inscripción',cancel:'Cancelar',save:'Inscribirse en',change:'Cambiar a',none:'Sin inscripción',confirm:'¿Confirmar el cambio?'},
- de:{title:'Meine Anmeldung',tip:'Wähle Team A oder B. Wechsel oder Stornierung bis Donnerstag zum Server-Reset.',unlinked:'Dein ACC-Konto ist keinem aktiven Spieler unter Mitglieder zugeordnet. Verknüpfe dein Profil für die Schnellanmeldung.',unlinkedOfficer:'Als R4/R5 kannst du Mitglieder trotzdem in der Liste unten anmelden.',unlinkedBadge:'Nicht verknüpft',closed:'Anmeldung ab Donnerstag-Reset geschlossen.',not:'Nicht angemeldet',cancel:'Abmelden',save:'Anmelden für',change:'Wechseln zu',none:'Keine Anmeldung',confirm:'Änderung bestätigen?'}
+ it:{opening:'Le iscrizioni aprono lunedì alle 00:00 (ora server).',title:'La mia iscrizione',tip:'Scegli Team A o Team B. Puoi cambiare o annullare fino al reset del giovedì (ora server).',unlinked:'Account non collegato a un giocatore attivo nell’elenco Membri. Collega il profilo per usare l’iscrizione rapida.',unlinkedOfficer:'Come R4/R5 puoi comunque iscrivere i membri dalla lista qui sotto.',unlinkedBadge:'Non collegato',closed:'Iscrizioni chiuse: scadenza al reset del giovedì.',not:'Non iscritto',cancel:'Annulla iscrizione',save:'Iscriviti',change:'Passa a',none:'Nessuna registrazione',confirm:'Confermi la modifica della tua iscrizione?'},
+ en:{opening:'Registration opens on Monday at 00:00 server time.',title:'My registration',tip:'Choose Team A or Team B. You can switch or cancel until Thursday server reset.',unlinked:'Your ACC account is not linked to an active player in Members. Link your profile to use quick registration.',unlinkedOfficer:'As R4/R5, you can still register alliance members from the list below.',unlinkedBadge:'Not linked',closed:'Registration closed at Thursday server reset.',not:'Not registered',cancel:'Cancel registration',save:'Register for',change:'Switch to',none:'No registration',confirm:'Confirm registration change?'},
+ fr:{opening:'Ouverture des inscriptions lundi à 00 h 00 (heure du serveur).',title:'Mon inscription',tip:'Choisissez Team A ou B. Modification ou annulation jusqu’au reset de jeudi.',unlinked:'Votre compte ACC n’est relié à aucun joueur actif dans Membres. Reliez votre profil pour l’inscription rapide.',unlinkedOfficer:'En tant que R4/R5, vous pouvez tout de même inscrire les membres dans la liste ci-dessous.',unlinkedBadge:'Non relié',closed:'Inscriptions closes au reset de jeudi.',not:'Non inscrit',cancel:'Annuler',save:'S’inscrire à',change:'Passer à',none:'Aucune inscription',confirm:'Confirmer la modification ?'},
+ es:{opening:'Las inscripciones se abren el lunes a las 00:00 (hora del servidor).',title:'Mi inscripción',tip:'Elige Team A o B. Puedes cambiar o cancelar hasta el reinicio del jueves.',unlinked:'Tu cuenta ACC no está vinculada a ningún jugador activo en Miembros. Vincula tu perfil para usar el registro rápido.',unlinkedOfficer:'Como R4/R5, igualmente puedes inscribir a los miembros en la lista de abajo.',unlinkedBadge:'Sin vincular',closed:'Inscripción cerrada al reinicio del jueves.',not:'Sin inscripción',cancel:'Cancelar',save:'Inscribirse en',change:'Cambiar a',none:'Sin inscripción',confirm:'¿Confirmar el cambio?'},
+ de:{opening:'Anmeldung ab Montag um 00:00 Uhr (Serverzeit).',title:'Meine Anmeldung',tip:'Wähle Team A oder B. Wechsel oder Stornierung bis Donnerstag zum Server-Reset.',unlinked:'Dein ACC-Konto ist keinem aktiven Spieler unter Mitglieder zugeordnet. Verknüpfe dein Profil für die Schnellanmeldung.',unlinkedOfficer:'Als R4/R5 kannst du Mitglieder trotzdem in der Liste unten anmelden.',unlinkedBadge:'Nicht verknüpft',closed:'Anmeldung ab Donnerstag-Reset geschlossen.',not:'Nicht angemeldet',cancel:'Abmelden',save:'Anmelden für',change:'Wechseln zu',none:'Keine Anmeldung',confirm:'Änderung bestätigen?'}
 };
 function myT(k){const lang=(getContext()?.lang||'it').slice(0,2);return (personalCopy[lang]||personalCopy.it)[k]}
 let renderedPersonalKey=null;
@@ -103,11 +114,14 @@ function renderMyRegistration(ctx,state){
  const selected=recorded==='a'||recorded==='b'?recorded:'none';
  const officer=isOfficer(ctx);
  // Avoid tearing down and recreating the button row on unchanged realtime polls.
- const personalKey=JSON.stringify([ctx?.lang,ctx?.userId,player?.id,officer,selected,state,ready,schemaError,locked,!!schedule,normalizeTime(schedule?.slot_a_time||'00:00'),normalizeTime(schedule?.slot_b_time||'00:00'),busy.has(player?.id)]);
+ const personalKey=JSON.stringify([friday,ctx?.timeZone,offsetForWeek(),ctx?.lang,ctx?.userId,player?.id,officer,selected,state,ready,schemaError,locked,!!schedule,normalizeTime(schedule?.slot_a_time||'00:00'),normalizeTime(schedule?.slot_b_time||'00:00'),busy.has(player?.id)]);
  if(personalKey===renderedPersonalKey)return;renderedPersonalKey=personalKey;
- $('ds-my-reg-title').textContent=myT('title');$('ds-my-reg-hint').textContent=(ctx?.lang==='it'?'Modificabile fino al reset del giovedì (ora server).':myT('tip'));
+ $('ds-my-reg-title').textContent=myT('title');
  $('ds-my-reg-current').textContent=!player&&ready&&!schemaError?myT('unlinkedBadge'):selected==='none'?myT('not'):'TEAM '+selected.toUpperCase();
  bar.replaceChildren();const available=!!player&&ready&&!schemaError&&!!schedule&&!locked&&state==='open';
+ const hint=$('ds-my-reg-hint');
+ hint.hidden=!available;
+ hint.textContent=available?(ctx.lang==='it'?'Modificabile fino al reset del giovedì (ora server).':myT('tip')):'';
  const showButtons=!!player||!ready||schemaError;
  bar.classList.toggle('hidden',!showButtons);
  if(showButtons){
@@ -115,14 +129,19 @@ function renderMyRegistration(ctx,state){
    const b=document.createElement('button');b.type='button';b.className='ds-big-team'+(selected===side?' selected':'');b.setAttribute('aria-pressed',String(selected===side));
    const heading=document.createElement('strong');heading.textContent='TEAM '+side.toUpperCase();
    const when=document.createElement('small');when.textContent=`${tr('server')}: ${normalizeTime(schedule?.['slot_'+side+'_time']||'00:00')}
-${tr('local')}: ${localTimeOnly(side)}`;b.append(heading,when);b.disabled=!available||busy.has(player?.id)||side===selected;
+${tr('local')}: ${localTeamTime(side)}`;b.append(heading,when);b.disabled=!available||busy.has(player?.id)||side===selected;
    b.onclick=()=>{if(!available||!window.confirm(myT('confirm')))return;store(player,side,b)};bar.append(b);
   }
   const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary ds-cancel-registration';cancel.textContent=myT('cancel');cancel.disabled=!available||selected==='none'||busy.has(player?.id);
   cancel.onclick=()=>{if(!available||!window.confirm(myT('confirm')))return;store(player,'none',cancel)};bar.append(cancel);
  }
  const statusEl=$('ds-my-reg-status');
- const msg=!player&&ready&&!schemaError?(myT('unlinked')+(officer?' '+myT('unlinkedOfficer'):'')):available?'':state!=='open'||locked?myT('closed'):'';
+ let msg='';
+ if(ready&&!schemaError){
+  if(!player)msg=myT('unlinked')+(officer?' '+myT('unlinkedOfficer'):'');
+  else if(!locked&&state==='future')msg=myT('opening');
+  else if(!locked&&state==='closed')msg=myT('closed');
+ }
  statusEl.textContent=msg;
  statusEl.classList.toggle('ds-my-reg-alert',Boolean(msg));
 }
@@ -290,5 +309,11 @@ function startLive(){stopLive();const client=getClient(),key=getContext()?.allia
 }
 function open(){if(!getContext()?.allianceId)return;friday=currentFriday();startLive();fetchAll()}
 function reset(){if($('ds-signup-overview'))$('ds-signup-overview').hidden=true;renderedTeamListsKey=null;renderedPersonalKey=null;renderedRowsKey=null;renderedRows.clear();stopLive();request++;players=[];answers=new Map();busy.clear();ready=false;schemaError=false;locked=false;schedule=null;saveBusy=false;friday=fridayFor(serverParts(nowSource()).slice(0,10));setMessage('');if($('ds-player-list'))$('ds-player-list').replaceChildren()}
-root.ACCDS={init,open,reset,translate,currentWeek:()=>friday,calendar:{DEFAULT_OFFSET,addDays,weekday,fridayFor,serverParts,windowFor,canEdit,counts,CHOICES,utcOffset,normalizeTime,localSlot}};
+// Re-evaluate the controls at reset even if no registrations changed.
+function refreshClock(){
+ if(!friday||!ready||!getContext()?.allianceId)return;
+ if(friday===currentFriday())render();
+ else if($('ds-menu-home')?.getClientRects().length||$('ds-registration-area')?.getClientRects().length)open();
+}
+root.ACCDS={init,open,reset,translate,refreshClock,currentWeek:()=>friday,calendar:{DEFAULT_OFFSET,addDays,weekday,fridayFor,serverParts,windowFor,canEdit,counts,CHOICES,utcOffset,normalizeTime,localSlot}};
 })(typeof window!=='undefined'?window:globalThis);

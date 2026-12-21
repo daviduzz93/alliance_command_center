@@ -119,6 +119,7 @@
 }
 #app #page-ds #ds-menu-home .ds-workflow>[data-ds-step=live]{display:none!important}
 #app #page-ds #ds-menu-home .ds-workflow>[data-ds-step=history]{grid-column:auto!important}
+#ds-my-reg-buttons .ds-big-team{justify-content:flex-start}
 #ds-my-reg-buttons .ds-big-team small{white-space:pre-line;font-variant-numeric:tabular-nums}
 @media(max-width:390px){
  #ds-my-reg-buttons .ds-big-team{padding-inline:6px}

@@ -606,7 +606,8 @@ function accSyncCalendarAccess(){accRenderHomeWorkspace();accRefreshSmartHome();
 function accRefreshWeeklyEvents(){if(!alliance?.id)return;window.ACCWeeklyEvents?.refresh(accCalendarOpts()).catch(err=>console.warn('ACC weekly calendar',err));}
 function accRefreshShinyTasks(){if(alliance?.id)window.ACCShinyTasks?.refresh({sb:()=>sb,allianceId:()=>alliance?.id,server:()=>alliance?.server_number,rank:()=>memberRank,lang:()=>lang}).catch(e=>console.warn("ACC shiny tasks",e));}
 let refreshHomeTrain=()=>{};
-function accRefreshSmartHome(){refreshHomeTrain();window.ACCSmartHome?.refresh({sb,userId:user?.id,allianceId:alliance?.id,rank:memberRank,lang});}
+function refreshHomeDS(){window.ACCSmartHome?.refresh({sb,userId:user?.id,allianceId:alliance?.id,rank:memberRank,lang});}
+function accRefreshSmartHome(){refreshHomeTrain();refreshHomeDS();}
 function accRefreshAllianceVS(){window.ACCAllianceVS?.render(document.getElementById('acc-alliance-vs'),{zone:()=>window.ACCTimezones?.metadata(user).timeZone,lang:()=>lang,userId:()=>user?.id})}
 function accRefreshArmsRace(){window.ACCArmsRace?.render(document.getElementById('acc-arms-race'),{zone:()=>window.ACCTimezones?.metadata(user).timeZone,lang:()=>lang,userId:()=>user?.id,sb:()=>sb})}
 
@@ -966,8 +967,25 @@ function initAccScenes(){
   const stamp=new Intl.DateTimeFormat(lang,{weekday:'short',day:'numeric',month:'short'}).format(new Date())+(navigator.onLine?'':' · OFFLINE');
   document.querySelectorAll('.cover1 .headline small').forEach(node=>node.textContent=stamp);
  }
- for(const e of ['online','offline','pageshow'])window.addEventListener(e,refreshDate);
- document.addEventListener('visibilitychange',refreshDate);
+ for(const e of ['online','offline'])window.addEventListener(e,refreshDate);
+ // One timer for the next server midnight. Re-arm after sleep or bfcache restore.
+ let resetTimer;
+ function syncServerClock(){
+  clearTimeout(resetTimer);
+  if(document.hidden)return;
+  refreshDate();
+  const calendar=window.ACCDS?.calendar;
+  if(!calendar)return;
+  const now=Date.now(),offset=calendar.DEFAULT_OFFSET*60000;
+  const next=Date.parse(calendar.serverParts(now).slice(0,10)+'T00:00:00Z')+86400000-offset;
+  resetTimer=setTimeout(syncServerClock,next-now+50);
+  if($('app').classList.contains('hidden'))return;
+  if(currentPage==='home')refreshHomeDS();
+  if(currentPage==='ds')window.ACCDS.refreshClock();
+ }
+ document.addEventListener('visibilitychange',syncServerClock);
+ window.addEventListener('pageshow',syncServerClock);
+ syncServerClock();
  const ids=['brief','acc-weekly-today','acc-arms-race','acc-alliance-vs','acc-shiny-disclosure'];
  const choices=Array.from(nav.querySelectorAll('[data-page]'),b=>b.dataset.page).filter(x=>x!=='home');
  const defaults=()=>({links:['ds','trains','calendar'],order:ids.slice(),off:[]});

@@ -27,7 +27,6 @@ function advice(ctx){const host=$('acc-smart-advice');if(!host)return;const lang
  const t=topic[language]||topic.en;const r=recommendations[language]||recommendations.en;
  line.textContent=w.match+' · '+(t[phase.type]||phase.type);note.textContent=(r[phase.type]||'')+' '+w.check;host.classList.add('has-synergy');
 }
-function nextFridayServer(){const shifted=new Date(Date.now()-120*60000),isoDay=shifted.getUTCDay();const days=(5-isoDay+7)%7;shifted.setUTCDate(shifted.getUTCDate()+days);return shifted.toISOString().slice(0,10)}
 const tasksWords={
  it:{title:'Prossime azioni',friday:'Desert Storm · venerdì',open:'Iscrizioni aperte',closed:'Iscrizioni chiuse',upcoming:'Apertura lunedì',count:'risposte registrate',draft:'Bozza formazione salvata',noDraft:'Nessuna bozza salvata',draftUnknown:'Stato formazione da verificare',manage:'Apri Gestione DS',join:'Apri iscrizioni DS',calendar:'Consulta il calendario',requests:'Richieste di ingresso',links:'Collegamenti ACC in attesa',none:'Nessuna richiesta in sospeso'},
  en:{title:'Next actions',friday:'Desert Storm · Friday',open:'Signups open',closed:'Signups closed',upcoming:'Opens Monday',count:'responses saved',draft:'Lineup draft saved',noDraft:'No lineup draft saved',draftUnknown:'Lineup status unavailable',manage:'Open DS management',join:'Open DS signups',calendar:'View calendar',requests:'Join requests',links:'Pending ACC links',none:'No pending requests'},
@@ -35,7 +34,12 @@ const tasksWords={
  es:{title:'Próximas acciones',friday:'Desert Storm · viernes',open:'Inscripciones abiertas',closed:'Inscripciones cerradas',upcoming:'Abre el lunes',count:'respuestas guardadas',draft:'Borrador guardado',noDraft:'Sin borrador guardado',draftUnknown:'Estado por verificar',manage:'Abrir gestión DS',join:'Abrir inscripciones',calendar:'Ver calendario',requests:'Solicitudes de ingreso',links:'Vínculos ACC pendientes',none:'Sin solicitudes pendientes'},
  de:{title:'Nächste Schritte',friday:'Desert Storm · Freitag',open:'Anmeldung offen',closed:'Anmeldung geschlossen',upcoming:'Öffnet Montag',count:'Antworten gespeichert',draft:'Aufstellungsentwurf gespeichert',noDraft:'Kein Entwurf gespeichert',draftUnknown:'Aufstellung prüfen',manage:'DS öffnen',join:'DS-Anmeldung öffnen',calendar:'Kalender ansehen',requests:'Beitrittsanfragen',links:'Ausstehende ACC-Verknüpfungen',none:'Keine offenen Anfragen'}
 };
-function serverWeek(){const d=new Date(Date.now()-120*60000);const dow=d.getUTCDay();return {dow,friday:nextFridayServer(),open:dow>=1&&dow<=3};}
+function serverWeek(){
+ const calendar=root.ACCDS.calendar,now=new Date();
+ const day=calendar.serverParts(now).slice(0,10);
+ const friday=calendar.fridayFor(day);
+ return {dow:calendar.weekday(day),open:calendar.windowFor(friday,now)==='open'};
+}
 function taskButton(label,where){const b=make('button',label+'  ›','acc-smart-task');b.type='button';b.addEventListener('click',()=>navigate(where));return b;}
 function nextMove(ctx,week){
  const host=$('acc-next-move');if(!host)return;
@@ -63,7 +67,7 @@ function nextMove(ctx,week){
 }
 function refresh(ctx){
  const host=$('acc-next-move');
- if(!ctx?.allianceId){if(host){host.hidden=true;host.replaceChildren()}return}
+ if(!ctx?.allianceId||!root.ACCDS?.calendar){if(host){host.hidden=true;host.replaceChildren()}return}
  nextMove(ctx,serverWeek());
 }
 function reset(){const host=$('acc-next-move');if(host){host.hidden=true;host.replaceChildren()}}
