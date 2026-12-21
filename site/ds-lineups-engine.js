@@ -7,11 +7,17 @@ function validPower(p){const v=Number(p.t1_power);return Number.isFinite(v)&&v>0
 function compatible(p,e){return p.availability==='both'||p.availability===e}
 // Per-session dynamic tiers: old persistent core/strong tags are *preferences*,
 // never permanent guarantees. No season-specific T1 thresholds.
-const CORE_MAX=3, CORE_FRACTION=.10, STRONG_MAX=8;
+const CORE_MAX=3, CORE_FRACTION=.10;
 const GROUP_TARGETS=Object.freeze({core:3,strong:8,rotation:19});
+// Count eligible applicants in this team only, after deduplication and exclusions.
+function targetsFor(count){
+ if(count<38)return GROUP_TARGETS;
+ const strong=count>=40?4:6;
+ return {core:CORE_MAX,strong,rotation:30-CORE_MAX-strong};
+}
 function dynamicGroups(eligible){
  // The core is determined by leadership/DS merit; among the remaining applicants
- // the strongest eight T1 profiles form Strong. The group names don't depend
+ // the top T1 profiles form Strong. The group names don't depend
  // on whether somebody is selected, so an excluded strong player is still Strong.
  const players=[...eligible];
  const merit=p=>Number.isFinite(Number(p.dsPerformance))?Number(p.dsPerformance):0;
@@ -22,7 +28,7 @@ function dynamicGroups(eligible){
  const byStrong=(a,b)=>Number(b.groupPreference==='strong')-Number(a.groupPreference==='strong') ||
    (validPower(b)||0)-(validPower(a)||0) ||
    merit(b)-merit(a) || Number(b.group==='strong')-Number(a.group==='strong') || String(a.id).localeCompare(String(b.id));
- const strongIds=new Set(players.filter(p=>!coreIds.has(p.id)).sort(byStrong).slice(0,STRONG_MAX).map(p=>p.id));
+ const strongIds=new Set(players.filter(p=>!coreIds.has(p.id)).sort(byStrong).slice(0,targetsFor(players.length).strong).map(p=>p.id));
  return new Map(players.map(p=>[p.id,coreIds.has(p.id)?'core':strongIds.has(p.id)?'strong':validPower(p)===null?'unrated':'rotation']));
 }
 function withDynamicGroups(eligible){const byId=dynamicGroups(eligible);return eligible.map(p=>({...p,group:byId.get(p.id)}));}
@@ -153,14 +159,15 @@ function makeSingleTeam(raw,side,opts={}){
  const starters=[...pinned,...addedStarters],reserves=[...bench,...addedReserves];
  if(standard&&(reserves.some(p=>p.group==='core')&&!coreLockedReserve.length||
    ranked.filter(protectedPlayer).some(p=>!selected.includes(p))))quotaIssues.push('protected-manual-conflict');
- const minimumShortfall=standard?Math.max(0,3*(ranked.length-11)-4*19):0;
+ const targets=targetsFor(ranked.length);
+ const minimumShortfall=standard?Math.max(0,3*(ranked.length-targets.core-targets.strong)-4*targets.rotation):0;
  const assignedIds=new Set([...starters,...reserves].map(p=>p.id));
  const excluded=ranked.filter(p=>!assignedIds.has(p.id)).sort((a,b)=>priority(b,a));
  const composition={core:0,strong:0,rotation:0};
  for(const p of [...starters,...reserves])composition[p.group==='core'?'core':p.group==='strong'?'strong':'rotation']++;
  const warnings=[];
- if(fixedIds.size&&strong.length+fixedStrong.length===8&&promoted.length+pinnedStrong.length!==4)warnings.push('strong-manual-split');
- for(const [group,target] of Object.entries(GROUP_TARGETS))if(composition[group]!==Math.round(target*capacity/30))
+ if(fixedIds.size&&strong.length+fixedStrong.length===targets.strong&&promoted.length+pinnedStrong.length!==targets.strong/2)warnings.push('strong-manual-split');
+ for(const [group,target] of Object.entries(targets))if(composition[group]!==Math.round(target*capacity/30))
   warnings.push('quota-'+group+':'+composition[group]+'/'+Math.round(target*capacity/30));
  const coreLeftOut=excluded.some(p=>p.group==='core');
  if(coreLeftOut)warnings.push('core-not-assigned');
@@ -170,7 +177,7 @@ function makeSingleTeam(raw,side,opts={}){
  const atRiskExcluded=excluded.filter(p=>p.rotationAtRisk||p.activeExclusions>0||p.rotationKnownMisses>0);
  if(atRiskExcluded.length)warnings.push('rotation-at-risk-excluded:'+atRiskExcluded.length);
  return {queueOrder:[...ranked].sort((a,b)=>priority(b,a)),minimumShortfall,starters,reserves,addedStarters,addedReserves,available:ranked.length,excluded,
-  groupComposition:composition,groupTargets:{...GROUP_TARGETS},atRiskExcluded,
+  groupComposition:composition,groupTargets:{...targets},atRiskExcluded,
   guaranteeErrors:[...quotaIssues,...(coreLockedReserve.length?['core-locked-in-reserves']:[])],
   warnings,complete:starters.length===startersLimit&&reserves.length===reservesLimit&&coreLockedReserve.length===0&&quotaIssues.length===0};
 }

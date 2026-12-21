@@ -16,8 +16,8 @@ for(let n=30;n<=40;n++)test(n+' applicants, three fixed cycles without scores',(
   const result=engine.makeSingleTeam(rows,'a');
   assert(result.complete);
   assert.equal(result.starters.filter(p=>p.group==='core').length,3);
-  assert.equal(result.starters.filter(p=>p.group==='strong').length,4);
-  assert.equal(result.reserves.filter(p=>p.group==='strong').length,4);
+  assert.equal(result.starters.filter(p=>p.group==='strong').length,n===40?2:n>=38?3:4);
+  assert.equal(result.reserves.filter(p=>p.group==='strong').length,n===40?2:n>=38?3:4);
   const {starters,reserves,excluded}=result;
   for(const p of [...starters,...reserves]){
    if(i&&p.group==='strong')assert.equal(p.lastDsRole,starters.includes(p)?'reserve':'starter');
@@ -30,7 +30,7 @@ for(let n=30;n<=40;n++)test(n+' applicants, three fixed cycles without scores',(
   if(i%4===3){
    assert.equal(calls.size,n);
    assert(Math.min(...calls.values())>=2);
-   assert.equal([...calls.values()].filter(x=>x<3).length,Math.max(0,3*(n-11)-76));
+   assert.equal([...calls.values()].filter(x=>x<3).length,({37:2,38:3,39:6,40:7})[n]||0);
    calls.clear();
   }
  }
@@ -84,5 +84,17 @@ test('newest correction supersedes the earlier roster for rotation, independent 
  for(const order of [corrections,[...corrections].reverse()]){
   const h=history.derive({players,live,corrections:order,friday:date(1)});
   assert.equal(h.stats.get('p').rotationParticipations,1);
+ }
+});
+test('40-player rule counts unique eligible players for each side independently',()=>{
+ const players=roster(40,'b');
+ const full=engine.makeSingleTeam(players,'b');
+ assert.deepEqual(full.groupComposition,{core:3,strong:4,rotation:23});
+ assert.equal(full.minimumShortfall,7);
+ const partial=engine.makeSingleTeam([...players,players[0],...roster(1)],'b',{excludedIds:['b39']});
+ assert.deepEqual(partial.groupTargets,{core:3,strong:6,rotation:21});
+ const split=engine.makeLineups([...roster(20),...roster(20,'b')]);
+ for(const team of Object.values(split.events)){
+  assert.equal([...team.starters,...team.reserves].filter(p=>p.group==='strong').length,8);
  }
 });

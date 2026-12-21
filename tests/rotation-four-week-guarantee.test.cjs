@@ -19,7 +19,7 @@ for(const date of dates){
             {event_friday:date,team:'b',plan:{starters:r.starters.map(x=>({id:x.id})),reserves:r.reserves.map(x=>({id:x.id}))}});
 }
 const repeats=[...missed].filter(([,n])=>n>1);
-assert.equal(repeats.length,5,'27 rotating applicants need 81 calls but only 76 are available');
+assert.equal(repeats.length,3,'29 rotating applicants need 87 calls but only 84 are available');
 assert(repeats.every(([,n])=>n===2));
 const h=hist.derive({plans,registrations:regs,players,friday:'2026-12-04'});
 assert.equal(h.cycle.position,1);

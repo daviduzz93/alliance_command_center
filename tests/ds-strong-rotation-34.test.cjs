@@ -5,7 +5,7 @@ const players=Array.from({length:38},(_,i)=>({id:'p'+i,game_name:'p'+i,availabil
 // Deterministic top-T1 strong classification, excluding three core slots.
 const groups=e.dynamicGroups(players);
 assert.equal([...groups.values()].filter(x=>x==='core').length,3);
-assert.equal([...groups.values()].filter(x=>x==='strong').length,8);
+assert.equal([...groups.values()].filter(x=>x==='strong').length,6);
 assert.equal(groups.get('p7'),'strong','7th strongest must be classified Strong');
 const initial=e.makeSingleTeam(players,'b');
 assert.equal(initial.starters.length,20);assert.equal(initial.reserves.length,10);

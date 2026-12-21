@@ -23,18 +23,18 @@ function simulation(players){
 
 test('38 regular players, 24 DS, queue continues across six cycle boundaries',()=>{
  const people=roster.slice(0,38),sim=simulation(people);
- const rotation=people.slice(11).map(p=>p.id);
+ const rotation=people.slice(9).map(p=>p.id);
  const counts=new Map(rotation.map(id=>[id,0]));
  for(let i=0;i<24;i++){
   const {miss,team}=sim.preview();
   assert.equal(new Set(sim.preview().queue).size,sim.preview().queue.length);
-  assert.deepEqual(miss,Array.from({length:8},(_,j)=>rotation[(8*i+j)%27]));
+  assert.deepEqual(miss,Array.from({length:8},(_,j)=>rotation[(8*i+j)%rotation.length]));
   assert.deepEqual(miss,sim.preview(people,true).miss);
   for(const id of miss)counts.set(id,counts.get(id)+1);
   sim.confirm(people,team);
  }
- assert.equal(Math.max(...counts.values()),8);
- assert.equal(Math.min(...counts.values()),7);
+ assert.equal(Math.max(...counts.values()),7);
+ assert.equal(Math.min(...counts.values()),6);
 });
 
 test('manual exclusion, absence, protected return, newcomer and temporary Strong promotion',()=>{

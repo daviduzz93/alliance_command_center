@@ -112,3 +112,10 @@ test('DS version check catches remote creation, edits and deletion without mutat
  assert.equal(local.lineups.a,1);
  assert.throws(()=>env.ACCDSSync.diff({...local,plans:{}},[{data:[]},{data:[]}]));
 });
+test('a late preflight reports the newer pending signups instead of a network error',async()=>{
+ const h=setup(),saving=h.fx.save('a');await tick();
+ h.ping();await tick();h.reply(1,newer);await tick();h.reply(0,old);await saving;
+ assert.match(h.status.textContent,/Aggiorna disponibilità/);
+ assert.equal(h.fx.busy(),false);
+ assert.deepEqual(state(h),{...keep,pending:{p1:'b',p2:'a'},error:false});
+});

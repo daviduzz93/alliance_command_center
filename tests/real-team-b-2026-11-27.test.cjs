@@ -8,7 +8,7 @@ const players=rows.map(([name,power,registered,called],i)=>({id:'p'+i,game_name:
 const r=engine.makeSingleTeam(players,'b');
 const selected=[...r.starters,...r.reserves];const names=new Set(selected.map(x=>x.game_name));
 console.log(JSON.stringify({strong:[...players].sort((a,b)=>b.t1_power-a.t1_power).slice(0,12).map(p=>({name:p.game_name,selected:names.has(p.game_name)})),atRiskExcluded:r.atRiskExcluded.map(p=>p.game_name),errors:r.guaranteeErrors,counts:r.groupComposition,starter:r.starters.length,reserve:r.reserves.length},null,2));
-assert.deepEqual(r.groupComposition,{core:3,strong:8,rotation:19});
+assert.deepEqual(r.groupComposition,{core:3,strong:6,rotation:21});
 assert.equal(selected.length,30);
 for(const n of ['Vining','Vigo phoenix wolf','Solid','joleenzy','daviduzz','LouxX'])assert.ok(names.has(n),'unexpected Strong excluded: '+n);
 assert.equal(r.atRiskExcluded.length,0,'documented 3/4 priority must not be ignored');

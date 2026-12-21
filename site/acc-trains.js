@@ -506,14 +506,22 @@ async function saveTrain(date,slot=1){
  }catch(e){if(getCtx().allianceId===c.allianceId)signal(e.message,true)}finally{busy=false}
 }
 async function removeTrain(date,slot=1){
- if(!canWrite()||busy||!validDate(date)||!recordAt(date,slot))return;
+ const old=recordAt(date,slot);
+ if(!canWrite()||busy||!validDate(date)||!old)return;
  const c=getCtx(),key=slotKey(date,slot),departureTag=`${prettyDate(date)} · ${labelSlot(slot)}`;
  if(!confirm(`${departureTag}\n${L('removeConfirm')}`))return;
  busy=true;
  try{
-  const {error}=await getClient().from(tableFor(slot)).delete().eq('alliance_id',c.allianceId).eq('train_date',date);
+  const query=getClient().from(tableFor(slot)).delete().eq('alliance_id',c.allianceId).eq('train_date',date);
+  const versioned=old.updated_at==null?query.is('updated_at',null):query.eq('updated_at',old.updated_at);
+  const {data,error}=await versioned.select('train_date');
   if(error)throw error;
   if(getCtx().allianceId!==c.allianceId)return;
+  if(!data?.length){
+   await load();
+   if(getCtx().allianceId===c.allianceId)signal(`${departureTag} · ${L('conflict')}`,true);
+   return;
+  }
   pendingEdits.delete(key);await load();signal(`${departureTag} · ${L('saved')}`);
  }catch(e){signal(e.message,true)}finally{busy=false}
 }

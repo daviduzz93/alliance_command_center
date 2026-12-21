@@ -390,13 +390,17 @@ function previewExcel(rows){return new Promise(resolve=>{
 async function importExcel(file){
  const c=context();if(!manager(c)||!file||busy||!getClient())return;
  let parsed;try{parsed=await window.ACCRosterXLSX.importRoster(file)}catch(e){status(t('importErr')+': '+errString(e),true);return}
- const byName=new Map(items.map(p=>[norm(p.game_name),p])),seen=new Set(),rows=[],rankCounts={};
+ const byName=new Map(items.map(p=>[norm(p.game_name),p])),occurrences=new Map(),rows=[],rankCounts={};
+ for(const raw of parsed){
+  const key=norm(clean(raw.game_name));
+  occurrences.set(key,(occurrences.get(key)||0)+1);
+ }
  for(const item of items)rankCounts[item.rank]=(rankCounts[item.rank]||0)+1;
  let projectedSize=items.length;
  for(const raw of parsed){
   const name=clean(raw.game_name),key=norm(name),prior=byName.get(key);let error='',next=null;
   try{
-   if(seen.has(key))throw Error(xt('duplicate'));seen.add(key);
+   if(occurrences.get(key)>1)throw Error(xt('duplicate'));
    const rank=clean(raw.rank).toUpperCase()||prior?.rank||'R1';
    const powerParsed=excelPower(raw.t1_power),power=powerParsed===null?(prior?.t1_power??0):powerParsed;
    const squad=excelType(raw.squad_type)||prior?.squad_type||'';

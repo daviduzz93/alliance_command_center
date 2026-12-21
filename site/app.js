@@ -764,12 +764,12 @@ async function refreshAccountEmail(){
 }
 // Keep the planner and its heavy helpers off the login and member routes.
 const lineupAssets = [
-  ["ds-lineups-engine.js?v=ds-queue-v2", "ACCLineupEngine", "makeSingleTeam"],
+  ["ds-lineups-engine.js?v=rotation-52", "ACCLineupEngine", "makeSingleTeam"],
   ["ds-rotation-history.js?v=ds-queue-v2", "ACCDSRotationHistory", "derive"],
   ["ds-plan-image.js", "ACCBattlePlanImage", "draw"],
   ["ds-chat-presets.js", "ACCDSChatPresets", "open"],
   ["ds-sync.js?v=ds-workspace-23","ACCDSSync","start"],
-  ["ds-lineups.js?v=ds-workspace-23", "ACCLineups", "init"]
+  ["ds-lineups.js?v=rotation-52", "ACCLineups", "init"]
 ];
 const lineupAssetRequests=new Map();
 let lineupReady=false,lineupOpenToken=0;
@@ -1291,6 +1291,30 @@ async function boot(){
   try{initAccScenes();refreshSettingsClocks=initSettingsView()}catch(error){console.error("ACC scenes",error)}
   if(window.ACC_BOOT_WARNINGS?.length){console.warn("ACC optional modules",window.ACC_BOOT_WARNINGS);const note=$("warning");note.classList.remove("hidden");note.textContent=t("bootWarning")+window.ACC_BOOT_WARNINGS.join(", ");}
   if(!missing&&!window.supabase?.createClient&&window.ACCAuthLibrary)await window.ACCAuthLibrary;
+  // Resume this same startup after a failed CDN load, without rebinding the UI.
+  while(!missing&&!window.supabase?.createClient&&window.ACCLoadAuthLibrary){
+    const status=$("acc-boot-status"),loading=status.querySelector(".acc-loading");
+    const note=document.createElement("p"),retry=document.createElement("button");
+    note.textContent=t("supabase-warning");
+    retry.type="button";
+    retry.textContent=({it:"Riprova",en:"Retry",de:"Erneut versuchen",fr:"Réessayer",es:"Reintentar"})[lang]||"Retry";
+    status.replaceChildren(note,retry);
+    await new Promise(resolve=>{
+      const resume=()=>{
+        window.removeEventListener("online",resume);
+        retry.removeEventListener("click",resume);
+        resolve();
+      };
+      retry.addEventListener("click",resume);
+      window.addEventListener("online",resume);
+    });
+    status.replaceChildren();
+    if(loading)status.append(loading);
+    if(!window.supabase?.createClient){
+      window.ACCAuthLibrary=window.ACCLoadAuthLibrary();
+      await window.ACCAuthLibrary;
+    }
+  }
   if(missing||!window.supabase?.createClient){$("warning").classList.remove("hidden");$("warning").textContent=t(missing?"config-warning":"supabase-warning");return}
   const hashParams=new URLSearchParams(location.hash.slice(1));
   const queryParams=new URLSearchParams(location.search);

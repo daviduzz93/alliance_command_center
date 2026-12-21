@@ -93,7 +93,10 @@ async function readSignups({report=false}={}){
    .eq('alliance_id',identity.allianceId).eq('event_friday',identity.week);
   const {data,error}=await timedPlannerRead(query);
   if(loadToken!==request||!sameIdentity(identity)||identity.week!==getWeek())return false;
-  if(token!==signupSeq){if(report)setSimpleStatus(signupWords()[5]);return false}
+  if(token!==signupSeq){
+   if(report)setSimpleStatus(signupPending?signupWords()[0]+' '+signupWords()[1]:signupWords()[5]);
+   return false;
+  }
   if(error)throw error;
   const current=signupStates(data);
   const changed=signupChanges(signupReviewed,current).length>0;
@@ -669,11 +672,11 @@ function renderAlgorithmCriteria(host){
  const content=document.createElement('div');content.className='ds-algorithm-content';content.append(textNode('p',aw('hint'),'muted small'));
  const mode=document.createElement('label');mode.append(textNode('span',aw('mode')));const select=document.createElement('select');for(const k of ['balanced','competitive','rotation'])select.add(new Option(aw(k),k));select.value=algorithmSettings.mode;select.onchange=()=>{algorithmSettings.mode=select.value;persistAlgorithmSettings()};mode.append(select);content.append(mode);
  const members=document.createElement('details');members.className='ds-algorithm-groups';members.append(textNode('summary',aw('groups')));const dynamicNote={
- it:'3 Nucleo titolari e 8 Forti sempre convocati. I 19 posti restanti ruotano su 4 DS. L’ultima esclusione resta prioritaria fino alla convocazione.',
- en:'3 Core starters and 8 Strong players always selected. 19 places rotate over 4 DS. Missed calls retain priority until selection.',
- fr:'3 titulaires du Noyau et 8 Forts toujours retenus. 19 places en rotation sur 4 DS. Priorité aux exclus jusqu’au rappel.',
- es:'3 titulares del Núcleo y 8 Fuertes siempre convocados. 19 plazas rotan cada 4 DS. Prioridad hasta la próxima convocatoria.',
- de:'3 Stammspieler im Kern und 8 Starke immer dabei. 19 Plätze rotieren über 4 DS. Ausgesetzte haben bis zur nächsten Berufung Vorrang.'
+ it:'3 del Nucleo sempre titolari. Fino a 37 iscritti per team, 8 Forti e 19 posti in rotazione. Con 38–39 iscritti, 6 Forti e 21 posti in rotazione. Da 40, 4 Forti e 23 posti in rotazione. I Forti sono sempre convocati e si alternano tra titolari e riserve. Chi resta escluso ha priorità fino alla convocazione.',
+ en:'3 Core starters. Up to 37 applicants per team, 8 Strong players and 19 rotating slots. At 38–39, 6 Strong and 21 rotating. At 40 or more, 4 Strong and 23 rotating. Strong players always alternate between starting and reserve roles. Excluded players keep priority until selected.',
+ fr:'3 titulaires du Noyau. Jusqu’à 37 inscrits par équipe, 8 Forts et 19 places en rotation. À 38–39, 6 Forts et 21 places en rotation. À partir de 40, 4 Forts et 23 places en rotation. Les Forts sont toujours retenus et alternent entre titulaires et réservistes. Priorité aux exclus jusqu’au rappel.',
+ es:'3 titulares del Núcleo. Hasta 37 inscritos por equipo, 8 Fuertes y 19 plazas en rotación. Con 38–39, 6 Fuertes y 21 plazas en rotación. Desde 40, 4 Fuertes y 23 plazas en rotación. Los Fuertes siempre están convocados y alternan entre titulares y reservas. Prioridad para los excluidos hasta su convocatoria.',
+ de:'3 Stammspieler im Kern. Bis 37 Anmeldungen pro Team sind 8 Starke gesetzt und 19 Plätze rotieren. Bei 38–39 sind es 6 Starke und 21 wechselnde Plätze, ab 40 sind es 4 und 23. Die Starken wechseln zwischen Startaufstellung und Reserve. Ausgesetzte haben bis zur nächsten Berufung Vorrang.'
  };members.append(textNode('p',dynamicNote[(getContext()?.lang||'it').slice(0,2)]||dynamicNote.it,'muted small'));
  const summaryCounts={core:0,strong:0,rotation:0,unrated:0};
  for(const p of loaded.filter(p=>p.availability===simpleSide||p.availability==='both'))summaryCounts[effectiveT1Group(p)]++;
@@ -1005,7 +1008,7 @@ function simpleRenderTeam(host){
   const selectedCounts={starter:0,reserve:0};for(const role of next.values())if(role in selectedCounts)selectedCounts[role]++;
   let message='Team '+side.toUpperCase()+' · '+selectedCounts.starter+'/20 '+labText('starters')+', '+selectedCounts.reserve+'/10 '+labText('reserves')+'. '+labels.done;
   const comp=suggested.groupComposition;
-  if(comp)message+=' '+['core','strong','rotation'].map((group,i)=>t1GroupName(group)+' '+comp[group]+'/'+[3,8,19][i]).join(' · ')+'.';
+  if(comp)message+=' '+['core','strong','rotation'].map(group=>t1GroupName(group)+' '+comp[group]+'/'+suggested.groupTargets[group]).join(' · ')+'.';
   if(suggested.excluded?.length)message+=' '+labels.out+' · '+suggested.excluded.map(p=>p.game_name||p.id).join(', ')+'.';
   if(suggested.atRiskExcluded?.length)message+=' '+labels.repeat+' · '+suggested.atRiskExcluded.map(p=>p.game_name||p.name||p.id).join(', ')+'.';
   if(warnings.includes('strong-manual-split'))message+=' '+labels.split;

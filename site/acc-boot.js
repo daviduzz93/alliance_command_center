@@ -9,7 +9,7 @@
     document.documentElement.lang = [saved, browser].find(code => languages.includes(code)) || 'it';
   }
 
-  window.ACCAuthLibrary = (async () => {
+  window.ACCLoadAuthLibrary = async () => {
     const load = (src) => new Promise((resolve) => {
       const script = document.createElement('script');
       let timer;
@@ -29,7 +29,8 @@
     });
     return await load('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0')
       || await load('https://unpkg.com/@supabase/supabase-js@2.118.0');
-  })();
+  };
+  window.ACCAuthLibrary = window.ACCLoadAuthLibrary();
 
   function bindAuthLogoFallback() {
     const logo = document.querySelector('img.auth-game-logo');
