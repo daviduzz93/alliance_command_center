@@ -54,3 +54,35 @@ test('French registration card describes a single choice',()=>{
  const dict=fs.readFileSync(require.resolve('../site/app-i18n.js'),'utf8');
  assert.match(dict,/"ds-card-registrations-desc": "Choisissez l’équipe A ou l’équipe B selon vos disponibilités\."/);
 });
+function picker(){
+ const ctx=setup(),messages=[];
+ Object.assign(ctx.env,{
+  alliance:{id:'A'},memberRank:'R2',role:'viewer',returnToApp:true,
+  setMsg:(id,text)=>messages.push([id,text]),
+  localizedDbError:e=>e.message,$:()=>({scrollIntoView(){}})
+ });
+ return {...ctx,messages,choose:()=>ctx.env.selectAllianceChoice({alliance_id:'B',rank:'R4',role:'manager'})};
+}
+test('leaving the picker ignores a late selection or error and preserves the previous rank',async()=>{
+ for(const success of [true,false]){
+  const {env,requests,views,saved,messages,choose}=picker();
+  const pending=choose();
+  env.leaveAlliancePicker();
+  if(success)requests[0].ok('B');else requests[0].reject(new Error('late'));
+  await pending;
+  assert.equal(env.alliance.id,'A');assert.equal(env.memberRank,'R2');
+  assert.deepEqual(views,[]);assert.deepEqual(saved,[]);
+  assert.equal(messages.at(-1)[1],'');
+ }
+});
+test('failed choice reports an inline alert and retry clears it',async()=>{
+ const {env,requests,saved,messages,choose}=picker();
+ const failed=choose();
+ requests[0].reject(new Error('offline'));await failed;
+ assert.deepEqual(messages.at(-1),['alliance-choice-msg','offline']);
+ assert.equal(env.alliance.id,'A');
+ const retry=choose();
+ assert.deepEqual(messages.at(-1),['alliance-choice-msg','']);
+ requests[1].ok('B');await retry;
+ assert.deepEqual(saved,['B']);
+});
