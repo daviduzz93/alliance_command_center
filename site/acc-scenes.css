@@ -43,7 +43,7 @@
  #app .header-right{gap:4px}
 }
 #brief #acc-next-move:not([hidden]),#brief article{display:flex;flex-direction:column;align-items:stretch;gap:7px;margin:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:none}
-#brief #acc-next-move[hidden]+article{grid-column:1/-1}
+#brief #acc-next-move:last-child,#brief #acc-next-move[hidden]+article{grid-column:1/-1}
 #brief .acc-next-move-heading strong,#brief small{font:800 11px/1.4 system-ui;text-transform:uppercase;letter-spacing:1px}
 #brief #acc-next-move h3,#brief article strong{font:700 16px/1.28 system-ui;margin:0}
 #brief p{font:400 14px/1.38 system-ui;margin:0 0 5px;color:var(--muted)}
@@ -80,7 +80,7 @@
 #dock span{max-width:100%}
 @media(max-width:500px){#personal>div{padding:0 10px 12px}}
 #app .cover1{--extend:0px;height:calc(132px + var(--extend));padding-bottom:var(--extend);margin-bottom:calc(-1 * var(--extend));pointer-events:none}
-#page-home:has(#feed>#brief:first-child:not(.userOff)) .cover1{--extend:48px}
+#page-home:has(#feed>#brief:first-child:not(.userOff,[hidden])) .cover1{--extend:48px}
 #app .scene i{top:66%}
 #feed{position:relative}
 #feed #brief{margin-top:0}

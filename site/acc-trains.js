@@ -527,9 +527,33 @@ function refreshAccess(){
  if(root?.id==='acc-train-root'&&rules){signal('');render()}
 }
 function init(options){getCtx=options.context;lastWriteAccess=canWrite();getClient=options.client;shell();}
-function open(){refreshAccess();const c=getCtx();if(!c.allianceId)return;const r=$('acc-train-root');if(r&&root!==r){root=r;tab='plan';shell()}selectedWeek=selectedWeek||weekStart(trainToday());load()}
+// Home reads only the two saved departures for the current server day.
+async function todayNotice(){
+ const {allianceId,userId,rank}=getCtx(),db=getClient(),day=trainToday();
+ if(!db||!userId||!allianceId)return null;
+ const officer=['R4','R5'].includes(rank);
+ const results=await Promise.all([firstTable,secondTable].map(table=>
+  db.from(table).select('player_id,status').eq('alliance_id',allianceId).eq('train_date',day).maybeSingle()
+ ));
+ const mine=[],missing=[];
+ const drivers=results.map(({data,error},i)=>{
+  if(error)return null;
+  if(!data?.player_id||data.status==='cancelled'){
+   if(officer)missing.push(i+1);
+   return null;
+  }
+  return data.status==='assigned'?data.player_id:null;
+ });
+ if(drivers.some(Boolean)){
+  const {data,error}=await db.from('alliance_members').select('id').eq('alliance_id',allianceId)
+   .eq('acc_user_id',userId).is('archived_at',null).maybeSingle();
+  if(!error&&data?.id)drivers.forEach((id,i)=>{if(id===data.id)mine.push(i+1)});
+ }
+ return mine.length||missing.length?{mine,missing}:null;
+}
+function open(today=false){if(today===true){tab="plan";selectedWeek=weekStart(trainToday())}refreshAccess();const c=getCtx();if(!c.allianceId)return;const r=$('acc-train-root');if(r&&root!==r){root=r;tab='plan';shell()}selectedWeek=selectedWeek||weekStart(trainToday());load()}
 function openRankings(){refreshAccess();resetRankingPages();const c=getCtx();if(!c.allianceId)return;const r=$('acc-ranking-root');if(r){root=r;tab='ranking';shell();load()}}
 // Keep select values synchronized after rerenders (including date changes).
 const originalRender=render;render=function(){originalRender();if(tab==='plan')hydratePlan();if(tab==='rules'){hydrateRules();restoreRules();}if(tab==='archive'){const input=$('acc-train-history-search');if(input)input.addEventListener('input',()=>{archiveLimit=8;updateArchive()})}if(tab==='ranking'){updateDsImportVisibility();const file=$('acc-score-files');if(file)file.addEventListener('change',()=>{const host=$('acc-score-previews');host.replaceChildren();for(const f of [...file.files].slice(0,15)){const figure=document.createElement('figure'),img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt=f.name;img.onload=()=>URL.revokeObjectURL(img.src);const cap=document.createElement('figcaption');cap.textContent=f.name;figure.append(img,cap);host.append(figure)}})}};
-window.ACCTrains={init,open,openRankings,translate,refreshAccess,reset(){ruleDraft=null;rankingSearch='';rankingImportOpen=false;archiveLimit=8;resetRankingPages();roster=[];allRoster=[];aliasesByPlayer=new Map();rules=null;assignments=[];scores=[];rows=[];selectedWeek=null;pendingEdits.clear();tab='plan';if(root)root.innerHTML='';root=null},test:{weekStart,eligible,parseText,ruleFor}};
+window.ACCTrains={init,open,openRankings,translate,refreshAccess,todayNotice,trainToday,reset(){ruleDraft=null;rankingSearch='';rankingImportOpen=false;archiveLimit=8;resetRankingPages();roster=[];allRoster=[];aliasesByPlayer=new Map();rules=null;assignments=[];scores=[];rows=[];selectedWeek=null;pendingEdits.clear();tab='plan';if(root)root.innerHTML='';root=null},test:{weekStart,eligible,parseText,ruleFor}};
 })();
