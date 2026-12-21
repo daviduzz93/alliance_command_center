@@ -17,8 +17,11 @@ const recommendations={
  de:{building:'Schließe gültige Gebäude ab.',tech:'Schließe gültige Forschungen ab.',hero:'Nutze gültige Heldenobjekte.',unit:'Schließe gültiges Truppentraining ab.',drone:'Prüfe gültige Drohnenmaterialien.'}
 };
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
-let currentContext=null;let currentToken=0,lastOfficerKey='',lastOfficerAt=0;
-function navigate(which){if(which==='ds'){document.querySelector('.nav[data-page="ds"]')?.click();return}document.querySelector('.nav[data-page="'+which+'"]')?.click()}
+let currentToken=0,displayKey='',lastView='';
+function navigate(which){
+ document.querySelector('.nav[data-page="ds"]')?.click();
+ if(which==='registrations')document.querySelector('#ds-menu-home [data-ds-step="registrations"]')?.click();
+}
 function advice(ctx){const host=$('acc-smart-advice');if(!host)return;const language=words[ctx.lang]?ctx.lang:'en',w=words[language];host.classList.remove('has-synergy');host.replaceChildren();host.append(make('h3',w.now));const line=make('p',w.pending,'acc-smart-main');host.append(line);const note=make('small','','muted');host.append(note);
  const phase=root.ACCArmsRace?.currentPhase?.(new Date(),ctx.userId),vs=root.ACCAllianceVS?.snapshot?.();
  if(!phase||!vs){line.textContent=w.unknown;return}
@@ -38,10 +41,10 @@ function serverWeek(){
  const calendar=root.ACCDS.calendar,now=new Date();
  const day=calendar.serverParts(now).slice(0,10);
  const friday=calendar.fridayFor(day);
- return {dow:calendar.weekday(day),open:calendar.windowFor(friday,now)==='open'};
+ return {day,friday,dow:calendar.weekday(day),open:calendar.windowFor(friday,now)==='open'};
 }
 function taskButton(label,where){const b=make('button',label+'  ›','acc-smart-task');b.type='button';b.addEventListener('click',()=>navigate(where));return b;}
-function nextMove(ctx,week){
+function nextMove(ctx,week,signup){
  const host=$('acc-next-move');if(!host)return;
  const officer=['R4','R5'].includes(ctx.rank||'');
  const translations={
@@ -53,24 +56,51 @@ function nextMove(ctx,week){
  };
  const w=translations[ctx.lang]||translations.it;
  // Only surface a concrete action; a generic calendar tip would duplicate the Home widgets.
- const signupsOpen=week.open;
+ const signupsOpen=week.open&&!signup?.locked;
  const preparation=officer&&(week.dow===4||week.dow===5);
- if(!signupsOpen&&!preparation){host.replaceChildren();host.hidden=true;return}
- const title=signupsOpen?w.open:w.prepare;
- const desc=signupsOpen?(officer?w.openDescOfficer:w.openDescMember):w.prepareDesc;
- host.replaceChildren();
+ const personal=!!signup?.team;
+ if(!personal&&!signupsOpen&&!preparation){host.replaceChildren();host.hidden=true;return}
  const heading=make('div',null,'acc-next-move-heading');
- heading.append(make('span','✦','acc-next-move-icon'),make('strong',w.head));
- host.append(heading,make('h3',title),make('p',desc,'muted'));
- host.append(taskButton(officer?w.goOfficer:w.goMember,'ds'));
+ heading.append(make('span','✦','acc-next-move-icon'),make('strong',personal?signup.heading:w.head));
+ host.replaceChildren(heading);
+ if(personal){
+  const date=new Intl.DateTimeFormat(ctx.lang,{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(week.friday+'T12:00Z'));
+  host.append(make('h3','Desert Storm · '+signup.team),make('strong',date),
+   make('p',signup.server),make('p',signup.local));
+ }
+ if(!personal||officer){
+  if(!personal)host.append(make('h3',signupsOpen?w.open:w.prepare));
+  host.append(make('p',signupsOpen?(officer?w.openDescOfficer:w.openDescMember):w.prepareDesc,'muted'));
+ }
+ host.append(taskButton(officer?w.goOfficer:w.goMember,officer?'ds':'registrations'));
  host.hidden=false;
 }
-function refresh(ctx){
+async function refresh(ctx){
  const host=$('acc-next-move');
- if(!ctx?.allianceId||!root.ACCDS?.calendar){if(host){host.hidden=true;host.replaceChildren()}return}
- nextMove(ctx,serverWeek());
+ if(!host||!ctx?.allianceId||!root.ACCDS?.calendar){reset();return}
+ const week=serverWeek();
+ const key=JSON.stringify([ctx.userId,ctx.allianceId,ctx.rank,ctx.lang,week.day]);
+ if(displayKey!==key){reset();displayKey=key}
+ const token=++currentToken;
+ if(week.dow===0||week.dow===6)return;
+ let signup;
+ try{signup=await root.ACCDS.homeSignup(week.friday)}
+ catch{
+  // Failed reads cannot establish that the member still needs to register.
+  if(token===currentToken)reset();
+  return;
+ }
+ if(token!==currentToken||week.day!==serverWeek().day)return;
+ const view=JSON.stringify([key,signup]);
+ if(lastView===view)return;
+ lastView=view;
+ nextMove(ctx,week,signup);
 }
-function reset(){const host=$('acc-next-move');if(host){host.hidden=true;host.replaceChildren()}}
+function reset(){
+ currentToken++;displayKey='';lastView='';
+ const host=$('acc-next-move');
+ if(host){host.hidden=true;host.replaceChildren()}
+}
 
 root.ACCSmartHome={refresh,reset,labels:words};
 })(window);

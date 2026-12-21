@@ -37,7 +37,7 @@ function cleanVisibleNewlines(root=document.body){
 }
 
 function applyLocalizedAttributes(){document.querySelectorAll("[data-aria-t]").forEach(el=>el.setAttribute("aria-label",t(el.dataset.ariaT)));document.querySelectorAll("[data-placeholder-t]").forEach(el=>el.placeholder=t(el.dataset.placeholderT));}
-function applyLang(){document.documentElement.lang=lang;["lang","lang-app"].forEach(id=>{if($(id))$(id).value=lang});document.querySelectorAll("[data-t]").forEach(e=>{const value=String(t(e.dataset.t)??"");e.textContent=value.replace(/\\n|\\\/n|\/n|[\r\n]+/g," ").replace(/\s{2,}/g," ").trim()});cleanVisibleNewlines();document.querySelectorAll("[data-title-t]").forEach(e=>e.title=t(e.dataset.titleT));refreshLanguageControls();applyLocalizedAttributes();document.querySelectorAll("[data-player-name-placeholder]").forEach(e=>{e.placeholder=t("player-name-placeholder")});if(membersCache.length)renderMembers();if(user)syncAccountSecurityUI(user);for(const module of [window.ACCRoster,window.ACCDS,window.ACCLineups,window.ACCTrains,window.ACCPush]){try{module?.translate?.()}catch(err){console.warn("ACC translation module warning",err)}}document.dispatchEvent(new CustomEvent("acc:language-changed",{detail:{language:lang}}));accRefreshArmsRace();accRefreshAllianceVS();window.ACCShinyTasks?.render(document.getElementById("acc-shiny-tasks"),{sb:()=>sb,allianceId:()=>alliance?.id,server:()=>alliance?.server_number,rank:()=>memberRank,lang:()=>lang});window.ACCWeeklyEvents?.renderToday(document.getElementById("acc-weekly-today"),accCalendarOpts());if(currentPage==='calendar')window.ACCWeeklyEvents?.renderCalendar(document.getElementById('acc-weekly-calendar'),accCalendarOpts());}
+function applyLang(){document.documentElement.lang=lang;["lang","lang-app"].forEach(id=>{if($(id))$(id).value=lang});document.querySelectorAll("[data-t]").forEach(e=>{const value=String(t(e.dataset.t)??"");e.textContent=value.replace(/\\n|\\\/n|\/n|[\r\n]+/g," ").replace(/\s{2,}/g," ").trim()});cleanVisibleNewlines();document.querySelectorAll("[data-title-t]").forEach(e=>e.title=t(e.dataset.titleT));refreshLanguageControls();applyLocalizedAttributes();document.querySelectorAll("[data-player-name-placeholder]").forEach(e=>{e.placeholder=t("player-name-placeholder")});if(membersCache.length)renderMembers();if(user)syncAccountSecurityUI(user);for(const module of [window.ACCRoster,window.ACCJoinRequests,window.ACCDS,window.ACCLineups,window.ACCTrains,window.ACCPush]){try{module?.translate?.()}catch(err){console.warn("ACC translation module warning",err)}}document.dispatchEvent(new CustomEvent("acc:language-changed",{detail:{language:lang}}));accRefreshArmsRace();accRefreshAllianceVS();window.ACCShinyTasks?.render(document.getElementById("acc-shiny-tasks"),{sb:()=>sb,allianceId:()=>alliance?.id,server:()=>alliance?.server_number,rank:()=>memberRank,lang:()=>lang});window.ACCWeeklyEvents?.renderToday(document.getElementById("acc-weekly-today"),accCalendarOpts());if(currentPage==='calendar')window.ACCWeeklyEvents?.renderCalendar(document.getElementById('acc-weekly-calendar'),accCalendarOpts());}
 function setLang(v){
   if(!dict[v])return;
   lang=v;
@@ -820,7 +820,7 @@ window.ACCPreviewReadContext=()=>({client:sb,allianceId:alliance?.id,userId:user
 window.ACC_BOOT_WARNINGS=window.ACC_BOOT_WARNINGS||[];
 try{window.ACCTrains?.init({context:()=>({allianceId:alliance?.id,rank:memberRank,userId:user?.id,lang}),client:()=>sb});}catch(error){console.error('ACC trains initialization',error);window.ACC_BOOT_WARNINGS.push('Treni: '+String(error?.message||error));}
 
-try{window.ACCRoster?.init({context:()=>({allianceId:alliance?.id,rank:memberRank,role,userId:user?.id}),client:()=>sb,refreshAccounts:()=>loadMembers()});}catch(error){console.error("ACC module init Rosa",error);window.ACC_BOOT_WARNINGS.push("Rosa: "+String(error?.name||"Error"));}
+try{window.ACCRoster?.init({context:()=>({allianceId:alliance?.id,rank:memberRank,role,userId:user?.id,lang}),client:()=>sb,refreshAccounts:()=>loadMembers()});}catch(error){console.error("ACC module init Rosa",error);window.ACC_BOOT_WARNINGS.push("Rosa: "+String(error?.name||"Error"));}
 try{
 window.ACCDS?.init({context:()=>({allianceId:alliance?.id,serverNumber:alliance?.server_number,rank:memberRank,role,userId:user?.id,lang,timeZone:window.ACCTimezones?.metadata(user).timeZone}),client:()=>sb});}catch(error){console.error("ACC module init DS",error);window.ACC_BOOT_WARNINGS.push("DS: "+String(error?.name||"Error"));}
 window.addEventListener("focus",()=>{if(currentPage==="invite"&&alliance&&canManageInvites())refreshInvite()});
@@ -959,10 +959,15 @@ function initAccScenes(){
   if(JSON.stringify(next)!==JSON.stringify(notice)){notice=next;paintTrain()}
  };
  paintTrain();refreshDate();
- document.addEventListener('acc:language-changed',()=>{paintTrain();refreshDate()});
+ function updateVisibleDS(){
+  if(!document.hidden&&currentPage==='home'&&!$('app').classList.contains('hidden'))refreshHomeDS();
+ }
+ document.addEventListener('acc:language-changed',()=>{paintTrain();refreshDate();updateVisibleDS()});
+ document.addEventListener('acc:ds-registrations-updated',updateVisibleDS);
+ window.addEventListener('online',updateVisibleDS);
  document.addEventListener('visibilitychange',refreshHomeTrain);
  window.addEventListener('online',refreshHomeTrain);
- setInterval(refreshHomeTrain,60000);
+ setInterval(()=>{refreshHomeTrain();updateVisibleDS()},60000);
  function refreshDate(){
   const stamp=new Intl.DateTimeFormat(lang,{weekday:'short',day:'numeric',month:'short'}).format(new Date())+(navigator.onLine?'':' · OFFLINE');
   document.querySelectorAll('.cover1 .headline small').forEach(node=>node.textContent=stamp);

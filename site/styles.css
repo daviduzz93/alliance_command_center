@@ -3712,3 +3712,12 @@ button.alliance-chip{
 @media(max-width:365px){#roster-area .roster-tools svg{display:none}}
 #roster-area #roster-list .roster-player-details > span{flex:0 1 auto;width:auto;min-width:0}
 #roster-area #roster-list .roster-player-details{flex-direction:row;align-items:baseline;line-height:1.45}#roster-area #roster-list .roster-player-details>span:first-child{flex-basis:100%}
+
+/* Keep the schedule readable even when registration is unavailable. */
+#ds-my-reg-buttons .ds-big-team:not(.selected):disabled{opacity:1;filter:none;background:var(--panel-raised);color:var(--muted);border-style:dashed}
+#ds-my-reg-buttons .ds-big-team:disabled small{opacity:1;color:inherit}
+#page-members .member-leave-card{margin-top:32px;border-top:2px solid var(--line);gap:14px}
+#acc-ranking-root .acc-ranking-summary:has(.score-tools button:only-child){grid-template-columns:minmax(0,1fr) 46px;align-items:center}
+#acc-ranking-root .score-tools:has(button:only-child){grid-area:1/2;grid-template-columns:46px}
+#acc-ranking-root .acc-ranking-summary:has(.score-tools button:only-child) #acc-ranking-saved{grid-area:1/1}
+#acc-ranking-root .acc-ranking-no-data{margin:0}

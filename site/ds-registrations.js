@@ -53,17 +53,38 @@ function dsError(error){
 function setMessage(msg,error=false){const el=$('ds-reg-status');if(el){el.textContent=msg;el.classList.toggle('error',error)}}
 function formatDay(f){return new Intl.DateTimeFormat(getContext()?.lang||'it',{weekday:'long',day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(f+'T12:00:00Z'))}
 function slotLabel(code){const tag=code==='a'?'slotA':'slotB',time=schedule?.['slot_'+code+'_time'];return `${tr(tag)}${time?' · '+normalizeTime(time):''}`}
-function localTeamTime(code){
- if(!schedule)return '—';
+function localTeamTime(code,day=friday,times=schedule){
+ if(!times)return '—';
  const {lang='it',timeZone}=getContext();
  const zone=timeZone&&root.ACCTimezones?.valid(timeZone)?timeZone:undefined;
- const time=normalizeTime(schedule['slot_'+code+'_time']);
- const instant=new Date(Date.parse(friday+'T'+time+':00Z')-offsetForWeek()*60000);
+ const time=normalizeTime(times['slot_'+code+'_time']);
+ const instant=new Date(Date.parse(day+'T'+time+':00Z')-times.server_utc_offset_minutes*60000);
  const clock=new Intl.DateTimeFormat(lang,{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(instant);
  const localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(instant);
- if(localDay===friday)return clock;
+ if(localDay===day)return clock;
  const date=new Intl.DateTimeFormat(lang,{timeZone:zone,weekday:'short',day:'numeric',month:'short'}).format(instant);
  return clock+'\n'+date;
+}
+// Resolve a personal signup independently of the DS editor and its live state.
+async function homeSignup(day){
+ const {allianceId,userId}=getContext(),db=getClient();
+ if(!db||!userId||!allianceId)return null;
+ const member=await db.from('alliance_members').select('id').eq('alliance_id',allianceId)
+  .eq('acc_user_id',userId).is('archived_at',null).maybeSingle();
+ if(member.error)throw member.error;
+ if(!member.data?.id)return null;
+ const [registration,lock]=await Promise.all([
+  db.from('acc_ds_registrations').select('availability').eq('alliance_id',allianceId)
+   .eq('event_friday',day).eq('player_id',member.data.id).maybeSingle(),
+  db.from('acc_ds_week_locks').select('locked_at').eq('alliance_id',allianceId).eq('event_friday',day).maybeSingle()
+ ]);
+ if(registration.error||lock.error)throw registration.error||lock.error;
+ const side=registration.data?.availability;
+ if(side!=='a'&&side!=='b')return {locked:!!lock.data};
+ const server=normalizeTime(FIXED_DS_SCHEDULE['slot_'+side+'_time']);
+ const local=localTeamTime(side,day,FIXED_DS_SCHEDULE).replace('\n',' · ');
+ return {locked:!!lock.data,heading:myT('title'),team:tr(side==='a'?'slotA':'slotB'),
+  server:tr('server')+': '+server,local:tr('local')+': '+local};
 }
 function slotDetail(code){if(!schedule)return tr('missingSchedule');const time=normalizeTime(schedule['slot_'+code+'_time']);return `${time} ${tr('server')} (${utcOffset(offsetForWeek())}) · ${tr('local')}: ${localSlot(friday,time,offsetForWeek(),getContext()?.lang||'it',getContext()?.timeZone)}`}
 function renderSchedule(){const ctx=getContext(),el=$('ds-schedule-editor');if(!el)return;
@@ -315,5 +336,5 @@ function refreshClock(){
  if(friday===currentFriday())render();
  else if($('ds-menu-home')?.getClientRects().length||$('ds-registration-area')?.getClientRects().length)open();
 }
-root.ACCDS={init,open,reset,translate,refreshClock,currentWeek:()=>friday,calendar:{DEFAULT_OFFSET,addDays,weekday,fridayFor,serverParts,windowFor,canEdit,counts,CHOICES,utcOffset,normalizeTime,localSlot}};
+root.ACCDS={init,open,reset,translate,refreshClock,homeSignup,currentWeek:()=>friday,calendar:{DEFAULT_OFFSET,addDays,weekday,fridayFor,serverParts,windowFor,canEdit,counts,CHOICES,utcOffset,normalizeTime,localSlot}};
 })(typeof window!=='undefined'?window:globalThis);
