@@ -910,6 +910,13 @@ const suggestionLabels={
  es:{unavailable:'Comprueba rango R4/R5, fecha e inscripciones.',manual:'Sin inscripciones. Selecciona jugadores manualmente.',recalculate:'¿Recalcular el equipo {team}? Se sustituirá la selección actual. El plan guardado se conserva.',cancel:'Selección sin cambios.',core:'Hay un miembro del Núcleo en reserva. ¿Recalcular toda la propuesta?',conflict:'Revisa las plazas del Núcleo y los Fuertes. Se mantienen tus selecciones manuales.',incomplete:'Propuesta incompleta. Comprueba las inscripciones y las plazas.',same:'La propuesta coincide con tu selección.',done:'Revisa y guarda la formación.',out:'Descansan',repeat:'Exclusiones repetidas',split:'Revisa el reparto de los Fuertes.'},
  de:{unavailable:'Prüfe R4/R5-Rechte, Datum und Anmeldungen.',manual:'Keine Anmeldungen. Wähle die Spieler manuell aus.',recalculate:'Team {team} neu berechnen? Die aktuelle Auswahl wird ersetzt. Der gespeicherte Plan bleibt erhalten.',cancel:'Auswahl unverändert.',core:'Ein Kernmitglied ist in Reserve. Vorschlag neu berechnen?',conflict:'Prüfe die Plätze für Kern und Starke. Deine manuelle Auswahl bleibt erhalten.',incomplete:'Unvollständiger Vorschlag. Prüfe Anmeldungen und freie Plätze.',same:'Der Vorschlag entspricht deiner Auswahl.',done:'Aufstellung prüfen und speichern.',out:'Setzen aus',repeat:'Wiederholt ausgeschlossen',split:'Verteilung der Starken prüfen.'}
 };
+// "complete" means 20 starters and 10 reserves. A smaller pool is valid
+// when every eligible player has a place, including manual selections.
+function canApplySuggestion(result){
+ if(result.guaranteeErrors?.length)return false;
+ const assigned=result.starters.length+result.reserves.length;
+ return assigned>0 && (result.complete || (assigned===result.available && !result.excluded.length));
+}
 function simpleRenderTeam(host){
  labBack(host,'home');labHero(host,1,labText('team'),labText('pick'));renderConfirmationConflict(host,simpleSide);
 
@@ -968,14 +975,11 @@ function simpleRenderTeam(host){
     suggested=root.ACCLineupEngine.makeSingleTeam(algorithmInput(),side,engineOptions());
    }
   }catch(error){console.warn("DS suggestion",error);tell(labels.incomplete);return}
-  if(suggested.guaranteeErrors?.length || suggested.complete===false){
+  if(!canApplySuggestion(suggested)){
    tell(suggested.guaranteeErrors?.length?labels.conflict:labels.incomplete);
    return;
   }
   const warnings=[...(suggested.guaranteeErrors||[]),...(suggested.warnings||[])].join(', ');
-  if(!suggested.starters?.length&&!suggested.reserves?.length){
-   tell(labels.incomplete);return;
-  }
   if(suggested.minimumShortfall||suggested.atRiskExcluded?.length){
    const deficit=suggested.minimumShortfall||0;
    const names=(suggested.atRiskExcluded||[]).map(p=>p.game_name||p.id).join(', ');
