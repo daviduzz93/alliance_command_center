@@ -74,6 +74,9 @@ const methodOptions=()=>['rotation','vs_daily','vs_weekly','donations_weekly','d
 const optionPlayers=(value='',allowed=null,includeArchived=false)=>`<option value="">${esc(L('choose'))}</option>`+(includeArchived?allRoster:roster).filter(p=>(!p.archived_at||p.id===value)&&(!allowed||allowed.includes(p.rank))).map(p=>`<option value="${p.id}" ${p.id===value?'selected':''}>${esc(p.game_name)} · ${esc(p.rank)}${p.archived_at?' · (arch.)':''}</option>`).join('');
 function signal(msg,error=false){const n=root?.querySelector('#acc-train-message');if(n){n.textContent=msg;n.classList.toggle('acc-train-error',error)}}
 let loadId=0;
+function selectTab(){
+ root.querySelectorAll('[data-train-tab]').forEach(x=>x.setAttribute('aria-selected',String(x.classList.toggle('active',x.dataset.trainTab===tab))));
+}
 async function load(){
  const c=getCtx(),db=getClient();
  if(!c.allianceId||!db||!root)return;
@@ -82,6 +85,11 @@ async function load(){
  const history=(table,fields,order)=>window.ACCReadHistory(db,id,table,fields,order,active);
  const trains=table=>ranking?{data:[]}:history(table,'*',['train_date']);
  signal('');
+ const body=root.querySelector('#acc-train-body');
+ if(body&&(!body.firstChild||body.querySelector?.('[data-initial-load]'))){
+  body.innerHTML='<div data-initial-load class="acc-menu-pending" role="status">'+esc(({it:'Caricamento…',en:'Loading…',es:'Cargando…',fr:'Chargement…',de:'Wird geladen…'})[c.lang]||'Loading…')+'</div>';
+  selectTab();
+ }
  try{
  const [p,r,a,s,aliasResult,second]=await Promise.all([
   db.from('alliance_members').select('id,game_name,rank,archived_at').eq('alliance_id',id),
@@ -96,8 +104,11 @@ async function load(){
  if(secondMissing)console.warn('ACC second train table not available yet',second.error);
  for(const q of [p,r,a,s,...(secondMissing?[]:[second])])if(q.error)throw q.error;
  if(id!==getCtx().allianceId)return;
- aliasesByPlayer=new Map();if(!aliasResult.error)for(const a of aliasResult.data||[]){if(!aliasesByPlayer.has(a.roster_id))aliasesByPlayer.set(a.roster_id,[]);aliasesByPlayer.get(a.roster_id).push(a.alias)}allRoster=p.data||[];roster=allRoster.filter(x=>!x.archived_at);rules={...defRules(),...(r.data?.rules||{})};assignments=[...(a.data||[]).map(x=>({...x,departure:1})),...(secondMissing?[]:second.data||[]).map(x=>({...x,departure:2}))].sort((a,b)=>b.train_date.localeCompare(a.train_date)||slotOf(a)-slotOf(b));scores=s.data||[];render();
- }catch(e){if(!active())return;signal((e?.message||String(e)),true);console.error('ACC trains load',e)}}
+ aliasesByPlayer=new Map();if(!aliasResult.error)for(const a of aliasResult.data||[]){if(!aliasesByPlayer.has(a.roster_id))aliasesByPlayer.set(a.roster_id,[]);aliasesByPlayer.get(a.roster_id).push(a.alias)}allRoster=p.data||[];roster=allRoster.filter(x=>!x.archived_at);rules={...defRules(),...(r.data?.rules||{})};assignments=[...(a.data||[]).map(x=>({...x,departure:1})),...(secondMissing?[]:second.data||[]).map(x=>({...x,departure:2}))].sort((a,b)=>b.train_date.localeCompare(a.train_date)||slotOf(a)-slotOf(b));scores=s.data||[];body?.querySelector?.('[data-initial-load]')?.remove();render();
+ }catch(e){if(!active())return;if(body?.querySelector?.('[data-initial-load]')){
+   body.innerHTML='<button data-initial-load type="button" class="secondary" data-train-action="refresh">'+esc(L('refresh'))+'</button>';
+  }
+  signal((e?.message||String(e)),true);console.error('ACC trains load',e)}}
 let ruleDraft=null;
 const rulesKey=()=>JSON.stringify([getCtx().allianceId,getCtx().userId]);
 const ruleInputs=()=>[...root.querySelectorAll('.acc-train-rule input,.acc-train-rule select,[data-cooldown],#acc-train-same-week')];
@@ -163,7 +174,7 @@ root.addEventListener('change',e=>{rememberRules();if(e.target.id==='train-week'
 }
 if(e.target.dataset?.player){const k=e.target.dataset.player;pendingEdits.set(k,{...(pendingEdits.get(k)||{}),player:e.target.value});}if(e.target.dataset?.criterion){const k=e.target.dataset.criterion;pendingEdits.set(k,{...(pendingEdits.get(k)||{}),criterion:e.target.value});}if(e.target.id==='acc-ocr-engine'){ocrEngine=e.target.value==='tesseract'?'tesseract':'paddle';}if(e.target.id==='acc-score-type'){dsImportOptions.type=e.target.value;if(e.target.value==='ds'){const date=$('acc-score-date');if(date&&date.value===trainToday()){const d=dateUtc(date.value);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+2)%7);date.value=iso(d)}}updateDsImportVisibility();}if(e.target.id==='acc-score-date'){dsImportOptions.date=e.target.value;}if(e.target.id==='acc-score-slot'){dsImportOptions.slot=e.target.value;}if(e.target.id==='acc-score-outcome'){dsImportOptions.outcome=e.target.value;}if(e.target.id==='acc-score-attendance'){dsImportOptions.recordAttendance=e.target.checked;updateDsImportVisibility();}if(e.target.id==='acc-score-extra-starters'){dsImportOptions.extraStarters=e.target.value;}if(e.target.id==='acc-score-extra-reserves'){dsImportOptions.extraReserves=e.target.value;}if(e.target.matches('[data-row-field]')){const i=Number(e.target.dataset.i);if(rows[i])rows[i][e.target.dataset.rowField]=e.target.value;} });
 }
-function render(){if(!root)shell();if(!root)return;root.querySelectorAll('[data-train-tab]').forEach(x=>x.setAttribute('aria-selected',String(x.classList.toggle('active',x.dataset.trainTab===tab))));const b=root.querySelector('#acc-train-body');if(!b)return;b.innerHTML=tab==='plan'?renderPlan():tab==='archive'?renderArchive():tab==='ranking'?renderRanking():renderRules();if(tab==='ranking')drawRows();}
+function render(){if(!root)shell();if(!root)return;selectTab();const b=root.querySelector('#acc-train-body');if(!b||b.querySelector?.('[data-initial-load]'))return;b.innerHTML=tab==='plan'?renderPlan():tab==='archive'?renderArchive():tab==='ranking'?renderRanking():renderRules();if(tab==='ranking')drawRows();}
 function renderPlan(){
  const editable=canWrite();
  const week=selectedWeek||weekStart(trainToday());

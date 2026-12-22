@@ -228,6 +228,10 @@ $('roster-search').placeholder=labels.search;
    must never be rendered as virtual roster entries or counted as R5. */
 const visible=items.filter(p=>!p.archived_at);const list=visible.filter(x=>(norm(x.game_name).includes(query)||(aliasesById.get(x.id)||[]).some(a=>norm(a).includes(query)))&&(!filterRank||x.rank===filterRank)&&(!filterType||x.squad_type===filterType)&&(!filterAcc||(filterAcc==='yes'?!!x.acc_user_id:!x.acc_user_id))).sort((a,b)=>Number((b.rank||'R1').slice(1))-Number((a.rank||'R1').slice(1))||(order==='power'?Number(b.t1_power||0)-Number(a.t1_power||0)||a.game_name.localeCompare(b.game_name):a.game_name.localeCompare(b.game_name)));$('roster-count').textContent=`${visible.length}/${LIMIT}`;const activeFilters=Boolean(query||filterRank||filterType||filterAcc);const resetFilters=$('roster-reset-filters');if(resetFilters){resetFilters.hidden=!activeFilters;const l=c.lang||'it';resetFilters.textContent=l==='fr'?'Réinitialiser les filtres':l==='es'?'Restablecer filtros':l==='de'?'Filter zurücksetzen':l==='en'?'Reset filters':'Reimposta filtri';}const resultLine=$('roster-filter-result');if(resultLine){resultLine.hidden=!activeFilters;resultLine.textContent=activeFilters?`${list.length} / ${visible.length} ${c.lang==='en'?'players shown':c.lang==='fr'?'joueurs affichés':c.lang==='es'?'jugadores visibles':c.lang==='de'?'Spieler angezeigt':'giocatori visualizzati'}`:'';}
 for(const k of ['roster-add','roster-open-archive','roster-import','roster-vision','roster-template','roster-export']){const btn=$(k);btn.classList.toggle('hidden',!canWrite);if(k==='roster-open-archive')btn.hidden=!canWrite;}$('roster-readonly').classList.toggle('hidden',canWrite);if(!canWrite&&!items.some(p=>p.acc_user_id===c.userId))$('roster-form-wrap').classList.add('hidden');renderAccountTools();const wrap=$('roster-list');wrap.replaceChildren();
+if(awaitingRoster){
+ $('roster-count').textContent='…';
+ wrap.append(el('div','acc-menu-pending'));return;
+}
 const rankToolbar=el('div','acc-roster-rank-toolbar');
 for(const [kind,label] of [['open',labels.expand],['close',labels.collapse]]){
  const b=el('button','secondary',label);b.type='button';b.onclick=()=>{const group=window.ACC_ROSTER_OPEN_RANKS||(window.ACC_ROSTER_OPEN_RANKS=new Set(['R5','R4']));group.clear();if(kind==='open')for(const rank of ['R1','R2','R3','R4','R5'])group.add(rank);wrap.querySelectorAll('.acc-roster-rank-details').forEach(d=>{d.open=kind==='open'});};rankToolbar.append(b)
@@ -275,7 +279,16 @@ return row;
 }
 }
 async function loadAliases(allianceId,request){const {data,error}=await getClient().from('acc_roster_aliases').select('roster_id,alias').eq('alliance_id',allianceId);if(request!==rosterRequest||allianceId!==context()?.allianceId)return;aliasesById=new Map();aliasEnabled=!error;if(error){console.info('ACC aliases: migration not installed',error.code||'');return;}for(const a of data||[]){if(!aliasesById.has(a.roster_id))aliasesById.set(a.roster_id,[]);aliasesById.get(a.roster_id).push(a.alias)}render()}
-async function load(){const c=context();if(!c.allianceId||!getClient())return;const original=c.allianceId,request=++rosterRequest;currentAlliance=original;status(t('loading'));const {data,error}=await getClient().from('alliance_members').select('id,alliance_id,game_name,rank,t1_power,total_power,hq_level,squad_type,acc_user_id,archived_at').eq('alliance_id',original).order('game_name');if(request!==rosterRequest||original!==context()?.allianceId)return;if(error){status(['42P01','42703','PGRST205','PGRST204'].includes(error.code)?t('noDb'):t('error')+' '+errString(error),true)}else{items=(data||[]).filter(p=>!p.archived_at);status('')}render();await Promise.all([loadLinkRequests(),loadAliases(original,request)]);if(request===rosterRequest&&original===context()?.allianceId)window.ACCJoinRequests?.load(context(),getClient(),error?null:items)}
+let awaitingRoster=false;
+async function load(){const c=context();if(!c.allianceId||!getClient())return;const original=c.allianceId,request=++rosterRequest;currentAlliance=original;
+if(!items.length){awaitingRoster=true;render()}
+status(t('loading'));
+let result;
+try{result=await getClient().from('alliance_members').select('id,alliance_id,game_name,rank,t1_power,total_power,hq_level,squad_type,acc_user_id,archived_at').eq('alliance_id',original).order('game_name')}catch(error){result={error}}
+if(request!==rosterRequest||original!==context()?.allianceId)return;
+awaitingRoster=false;
+const {data,error}=result;
+if(error){status(['42P01','42703','PGRST205','PGRST204'].includes(error.code)?t('noDb'):t('error')+' '+errString(error),true)}else{items=(data||[]).filter(p=>!p.archived_at);status('')}render();await Promise.all([loadLinkRequests(),loadAliases(original,request)]);if(request===rosterRequest&&original===context()?.allianceId)window.ACCJoinRequests?.load(context(),getClient(),error?null:items)}
 // R4/R5 only. Never infer identity merely from a similar nickname.
 async function archivedProfiles(){
  const c=context();if(!manager(c)||!c.allianceId)throw Error(aw('loadFail'));
@@ -589,7 +602,7 @@ async function openPlayerProfile(id,options={}){
  const dsEvents=[...roles.map(x=>({...x,role:profileText(x.role)})),...exclusions.map(x=>({date:x.event_friday,slot:'',role:profileText('excluded')}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)));const eventBox=el('details','acc-profile-group');eventBox.append(el('summary','',profileText('verified')+' ('+dsEvents.length+')'));appendProfilePage(eventBox,dsEvents,x=>profileLine(profileDate(x.date)+(x.slot?' · Team '+x.slot:''),x.role));if(!dsEvents.length)eventBox.append(el('p','muted small',profileText('noData')));ds.append(eventBox);
  const legacy=rows(2);if(legacy.length){const old=el('details','acc-profile-group');old.append(el('summary','',profileText('legacy')+' ('+legacy.length+')'));appendProfilePage(old,legacy,x=>profileLine(profileDate(x.event_friday)+(x.slot?' · Team '+x.slot:''),profileNumber(x.personal_points||0)));ds.append(old)}ds.append(el('p','muted small',profileText('partial')));content.append(ds);
 }
-function reset(){restoreSelectedId='';allowNewAfterReview='';$('acc-archive-picker')?.remove();closeProfile(false);for(const id of ['roster-approval-popup','roster-match-popup','roster-officer-link-popup'])$(id)?.remove();linkRequests=[];aliasesById=new Map();aliasEnabled=false;rosterRequest++;items=[];accounts=[];accountsLoaded=false;accountsError=false;currentAlliance=null;if($('roster-list'))$('roster-list').replaceChildren();status('')}
+function reset(){restoreSelectedId='';allowNewAfterReview='';$('acc-archive-picker')?.remove();closeProfile(false);for(const id of ['roster-approval-popup','roster-match-popup','roster-officer-link-popup'])$(id)?.remove();linkRequests=[];aliasesById=new Map();aliasEnabled=false;rosterRequest++;awaitingRoster=false;items=[];accounts=[];accountsLoaded=false;accountsError=false;currentAlliance=null;if($('roster-list'))$('roster-list').replaceChildren();status('')}
 
 const growthStrings={
  it:{total:'Potenza totale',hq:'Livello HQ',edit:'Aggiorna potenza totale e HQ',save:'Salva crescita',saving:'Salvataggio…',saved:'Aggiornato',error:'Errore',invalid:'Inserisci una potenza valida in milioni e/o un HQ fra 1 e 99'},

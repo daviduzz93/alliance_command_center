@@ -248,7 +248,10 @@ async function fetchAll(){const ctx=getContext(),key=ctx.allianceId,token=++requ
   if(!key||!getClient()){players=[];answers=new Map();schedule=null;ready=false;render();return}
   const hadData=ready&&!schemaError,previousLock=locked;
   const oldSnapshot=hadData?JSON.stringify([locked,players.map(p=>[p.id,p.game_name,p.rank,p.t1_power,p.acc_user_id]),[...answers.values()].map(a=>[a.player_id,a.availability,a.updated_at]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))) ]):null;
-  if(!hadData){ready=false;schemaError=false;locked=false;schedule=null;setMessage(tr('loading'))}
+  if(!hadData){
+    const overview=$('ds-signup-overview');
+    if(overview?.hidden)overview.setAttribute('aria-busy','true');
+    ready=false;schemaError=false;locked=false;schedule=null;setMessage(tr('loading'))}
   try{
     const [roster,regs,week,settings]=await Promise.all([
       getClient().from('alliance_members').select('id,game_name,rank,t1_power,acc_user_id').eq('alliance_id',key).is('archived_at',null).order('game_name'),
@@ -267,7 +270,9 @@ async function fetchAll(){const ctx=getContext(),key=ctx.allianceId,token=++requ
      const label=tr(locked?'finalized':stateForWeek()==='future'?'notYet':stateForWeek()==='open'?'open':'closed');
      if($('ds-window-badge').textContent===label&&$('ds-overview-a')?.parentElement.hidden===!isOfficer(ctx))return;
     } // stable UI, no flashing/rebuild
-  }catch(e){if(token!==request)return;players=[];answers.clear();schedule=null;schemaError=['42P01','PGRST205','PGRST204'].includes(e.code);setMessage(schemaError?tr('noDb'):tr('fail')+dsError(e),true)}render();
+  }catch(e){if(token!==request)return;players=[];answers.clear();schedule=null;schemaError=['42P01','PGRST205','PGRST204'].includes(e.code);setMessage(schemaError?tr('noDb'):tr('fail')+dsError(e),true)}
+  $('ds-signup-overview')?.removeAttribute('aria-busy');
+  render();
 }
 // For existing rows, use the loaded updated_at snapshot as an optimistic lock.
 // A concurrent edit must produce a conflict, never silently overwrite another R4's work.
@@ -329,7 +334,7 @@ function startLive(){stopLive();const client=getClient(),key=getContext()?.allia
  livePollTimer=setInterval(()=>{const reg=$('ds-registration-area'),lab=$('ds-workshop-group'),menu=$('ds-menu-home');if(((menu?.getClientRects().length)||(reg&&!reg.classList.contains('hidden'))||(lab&&!lab.classList.contains('hidden')))&&document.visibilityState==='visible')scheduleLiveRefresh()},20000);
 }
 function open(){if(!getContext()?.allianceId)return;friday=currentFriday();startLive();fetchAll()}
-function reset(){if($('ds-signup-overview'))$('ds-signup-overview').hidden=true;renderedTeamListsKey=null;renderedPersonalKey=null;renderedRowsKey=null;renderedRows.clear();stopLive();request++;players=[];answers=new Map();busy.clear();ready=false;schemaError=false;locked=false;schedule=null;saveBusy=false;friday=fridayFor(serverParts(nowSource()).slice(0,10));setMessage('');if($('ds-player-list'))$('ds-player-list').replaceChildren()}
+function reset(){$('ds-signup-overview')?.removeAttribute('aria-busy');if($('ds-signup-overview'))$('ds-signup-overview').hidden=true;renderedTeamListsKey=null;renderedPersonalKey=null;renderedRowsKey=null;renderedRows.clear();stopLive();request++;players=[];answers=new Map();busy.clear();ready=false;schemaError=false;locked=false;schedule=null;saveBusy=false;friday=fridayFor(serverParts(nowSource()).slice(0,10));setMessage('');if($('ds-player-list'))$('ds-player-list').replaceChildren()}
 // Re-evaluate the controls at reset even if no registrations changed.
 function refreshClock(){
  if(!friday||!ready||!getContext()?.allianceId)return;

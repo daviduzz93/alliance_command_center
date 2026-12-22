@@ -349,3 +349,23 @@ body .acc-preview-banner{z-index:1}
  #feed :is(.acc-vs-day-list,.acc-ar-list)>:is(div,li){display:flex;flex-direction:column;align-items:flex-start;gap:2px}
  #feed :is(.acc-vs-day-list,.acc-ar-list) b{max-width:100%;overflow-wrap:anywhere!important}
 }
+
+/* Reserve content while the first read is pending, without delaying navigation. */
+#app .acc-menu-pending{display:block;color:var(--muted);font-size:14px;padding-block:12px}
+#app .acc-menu-pending:after{
+ content:"";display:block;margin-top:12px;height:clamp(240px,50svh,540px);
+ background:repeating-linear-gradient(var(--line) 0 13px,transparent 13px 80px) left top/42% 100%,
+ repeating-linear-gradient(transparent 0 26px,var(--line) 26px 36px,transparent 36px 80px) left top/84% 100%;
+ background-repeat:no-repeat;
+ mask-image:linear-gradient(black,transparent);
+}
+#app #acc-ranking-root .acc-menu-pending:after{height:44px}
+#app #ds-menu-home #ds-signup-overview[hidden][aria-busy=true]{
+ display:block!important;height:72px;
+}
+#app #ds-signup-overview[aria-busy=true]>div{display:none!important}
+#app #ds-signup-overview[aria-busy=true]:before{
+ content:"";display:block;width:45%;height:100%;border-radius:4px;
+ background:linear-gradient(var(--line) 0 28%,transparent 28% 60%,var(--line) 60%);
+}
+@media(max-width:680px){#app #ds-menu-home #ds-signup-overview[hidden][aria-busy=true]{height:64px}}
