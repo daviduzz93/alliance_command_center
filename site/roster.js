@@ -234,7 +234,33 @@ for(const [kind,label] of [['open',labels.expand],['close',labels.collapse]]){
 }
 if(list.length&&!query)wrap.append(rankToolbar);
 if(!list.length){wrap.append(el('p','muted',t('empty')));return;}
-let previousRank='',groupBody=null;const opened=window.ACC_ROSTER_OPEN_RANKS||(window.ACC_ROSTER_OPEN_RANKS=new Set(['R5','R4']));for(const p of list){if(p.rank!==previousRank){previousRank=p.rank;const count=list.filter(x=>x.rank===p.rank).length;const details=el('details','acc-roster-rank-details');details.open=opened.has(p.rank)||!!query;details.addEventListener('toggle',()=>{if(details.open)opened.add(p.rank);else opened.delete(p.rank)});const head=el('summary','acc-rank-group');head.append(el('strong','',p.rank),el('span','',String(count)));details.append(head);groupBody=el('div','acc-rank-players');details.append(groupBody);wrap.append(details)}const row=el('div','roster-player');const info=el('div','roster-main');const heading=el('div','roster-player-heading');heading.append(el('span','roster-rank-badge',p.rank),el('strong','',p.game_name));const knownAliases=aliasesById.get(p.id)||[];if(knownAliases.length){const badge=el('span','roster-alias-badge','↺ '+knownAliases.join(' · '));badge.title=aliasText('pastNames');heading.append(badge)}if(p.acc_user_id){const badge=el('span','roster-acc-verified','✓');badge.title=t('registered');badge.setAttribute('aria-label',t('registered'));heading.append(badge);}info.append(heading);const details=el('div','roster-player-details');details.append(el('span','',Number(p.t1_power)>0?'T1 '+formatPower(p.t1_power):labels.noPower));if(p.total_power!=null)details.append(el('span','',growthText('total')+': '+formatPower(p.total_power)));if(p.hq_level!=null)details.append(el('span','','HQ '+p.hq_level));if(p.squad_type)details.append(el('span','',t('type')+': '+t(p.squad_type)));info.append(details);row.append(info);if(!p._virtual){const profile=el('button','secondary acc-profile-open',labels.profile);profile.type='button';profile.setAttribute('aria-label',profileText('open')+': '+p.game_name);profile.onclick=()=>openPlayerProfile(p.id);row.append(profile)}const a=p.acc_user_id?accountById(p.acc_user_id):null;if(p._virtual){const note=el('span','roster-pill',extraRosterText('virtual'));details.append(note)}
+const opened=window.ACC_ROSTER_OPEN_RANKS||(window.ACC_ROSTER_OPEN_RANKS=new Set(['R5','R4']));
+const groups=new Map();
+for(const player of list){
+ if(!groups.has(player.rank))groups.set(player.rank,[]);
+ groups.get(player.rank).push(player);
+}
+for(const [rank,players] of groups){
+ const details=el('details','acc-roster-rank-details');
+ const head=el('summary','acc-rank-group');
+ head.append(el('strong','',rank),el('span','',String(players.length)));
+ const body=el('div','acc-rank-players');
+ details.append(head,body);
+ const showRows=()=>{
+  if(!body.childElementCount)for(const player of players)body.append(playerRow(player));
+ };
+ details.open=opened.has(rank)||!!query;
+ if(details.open)showRows();
+ details.addEventListener('toggle',()=>{
+  if(!details.isConnected)return;
+  if(details.open)showRows();
+  else body.replaceChildren();
+  if(!query){if(details.open)opened.add(rank);else opened.delete(rank)}
+ });
+ wrap.append(details);
+}
+function playerRow(p){
+const row=el('div','roster-player');const info=el('div','roster-main');const heading=el('div','roster-player-heading');heading.append(el('span','roster-rank-badge',p.rank),el('strong','',p.game_name));const knownAliases=aliasesById.get(p.id)||[];if(knownAliases.length){const badge=el('span','roster-alias-badge','↺ '+knownAliases.join(' · '));badge.title=aliasText('pastNames');heading.append(badge)}if(p.acc_user_id){const badge=el('span','roster-acc-verified','✓');badge.title=t('registered');badge.setAttribute('aria-label',t('registered'));heading.append(badge);}info.append(heading);const details=el('div','roster-player-details');details.append(el('span','',Number(p.t1_power)>0?'T1 '+formatPower(p.t1_power):labels.noPower));if(p.total_power!=null)details.append(el('span','',growthText('total')+': '+formatPower(p.total_power)));if(p.hq_level!=null)details.append(el('span','','HQ '+p.hq_level));if(p.squad_type)details.append(el('span','',t('type')+': '+t(p.squad_type)));info.append(details);row.append(info);if(!p._virtual){const profile=el('button','secondary acc-profile-open',labels.profile);profile.type='button';profile.setAttribute('aria-label',profileText('open')+': '+p.game_name);profile.onclick=()=>openPlayerProfile(p.id);row.append(profile)}const a=p.acc_user_id?accountById(p.acc_user_id):null;if(p._virtual){const note=el('span','roster-pill',extraRosterText('virtual'));details.append(note)}
 if((canWrite||p.acc_user_id===c.userId)&&!p._virtual){const actions=el('div','roster-actions');if(c.role==='owner'&&c.rank==='R5'&&p.rank==='R4'&&p.acc_user_id){const transfer=el('button','secondary',lead('button'));transfer.type='button';transfer.title=lead('tip');transfer.onclick=()=>transferLeadership(p);actions.append(transfer);}for(const [key,callback] of [['edit',()=>edit(p.id)],...(!p.acc_user_id&&canWrite?[['link',()=>showOfficerLinkPopup(p)]]:[]),...(canWrite?[['archive',()=>archivePlayer(p)]]:[])]){const button=el('button','secondary',key==='link'?extraRosterText('linkButton'):key==='archive'?extraRosterText('archiveButton'):t(key));button.type='button';button.onclick=callback;if(key==='archive'&&(p.rank==='R5'||(c.rank==='R4'&&p.rank==='R4')||p.acc_user_id===c.userId))button.classList.add('hidden');actions.append(button)}const toggle=el('button','secondary roster-more','•••');
  toggle.type='button';
  toggle.setAttribute('aria-label',labels.actions+' · '+p.game_name);
@@ -245,9 +271,11 @@ if((canWrite||p.acc_user_id===c.userId)&&!p._virtual){const actions=el('div','ro
   toggle.setAttribute('aria-expanded',String(!actions.hidden));
  };
  row.append(toggle,actions)}
-groupBody.append(row)} }
+return row;
+}
+}
 async function loadAliases(allianceId,request){const {data,error}=await getClient().from('acc_roster_aliases').select('roster_id,alias').eq('alliance_id',allianceId);if(request!==rosterRequest||allianceId!==context()?.allianceId)return;aliasesById=new Map();aliasEnabled=!error;if(error){console.info('ACC aliases: migration not installed',error.code||'');return;}for(const a of data||[]){if(!aliasesById.has(a.roster_id))aliasesById.set(a.roster_id,[]);aliasesById.get(a.roster_id).push(a.alias)}render()}
-async function load(){const c=context();if(!c.allianceId||!getClient())return;const original=c.allianceId,request=++rosterRequest;currentAlliance=original;status(t('loading'));const {data,error}=await getClient().from('alliance_members').select('id,alliance_id,game_name,rank,t1_power,total_power,hq_level,squad_type,acc_user_id,archived_at').eq('alliance_id',original).order('game_name');if(request!==rosterRequest||original!==context()?.allianceId)return;if(error){status(['42P01','42703','PGRST205','PGRST204'].includes(error.code)?t('noDb'):t('error')+' '+errString(error),true)}else{items=(data||[]).filter(p=>!p.archived_at);status('')}render();await Promise.all([loadLinkRequests(),loadAliases(original,request)]);window.ACCJoinRequests?.load(c,getClient())}
+async function load(){const c=context();if(!c.allianceId||!getClient())return;const original=c.allianceId,request=++rosterRequest;currentAlliance=original;status(t('loading'));const {data,error}=await getClient().from('alliance_members').select('id,alliance_id,game_name,rank,t1_power,total_power,hq_level,squad_type,acc_user_id,archived_at').eq('alliance_id',original).order('game_name');if(request!==rosterRequest||original!==context()?.allianceId)return;if(error){status(['42P01','42703','PGRST205','PGRST204'].includes(error.code)?t('noDb'):t('error')+' '+errString(error),true)}else{items=(data||[]).filter(p=>!p.archived_at);status('')}render();await Promise.all([loadLinkRequests(),loadAliases(original,request)]);if(request===rosterRequest&&original===context()?.allianceId)window.ACCJoinRequests?.load(context(),getClient(),error?null:items)}
 // R4/R5 only. Never infer identity merely from a similar nickname.
 async function archivedProfiles(){
  const c=context();if(!manager(c)||!c.allianceId)throw Error(aw('loadFail'));

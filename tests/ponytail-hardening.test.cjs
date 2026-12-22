@@ -369,6 +369,20 @@ test('acc-join-requests.js hides panel for R1-R3, guards alliance switch, and ap
   assert.equal(panel.open, false);
   assert.match(els.get('roster-join-heading').textContent, /· 0$/);
 
+  // A fresh roster avoids both additional roster reads. A manual refresh
+  // must still fetch the latest count and names from the server.
+  const reads=[];
+  const tracked=makeSb([]);
+  const readTable=tracked.from;
+  tracked.from=table=>{reads.push(table);return readTable(table)};
+  await env.ACCJoinRequests.load({ allianceId:'a-1',rank:'R4',lang:'it' },tracked,
+    [{id:'x',acc_user_id:'u'},{id:'y',acc_user_id:null}]);
+  assert.deepEqual(reads,['acc_alliance_join_requests']);
+  assert.match(els.get('acc-join-summary').textContent,/2\/100/);
+  await els.get('acc-join-refresh').onclick();
+  assert.equal(reads.filter(t=>t==='alliance_members').length,2);
+  assert.match(els.get('acc-join-summary').textContent,/42\/100/);
+
   // 2. R4 officer: panel visible, renders pending request with Approve & Reject buttons
   await env.ACCJoinRequests.load(
     { allianceId: 'a-1', rank: 'R4', lang: 'it' },

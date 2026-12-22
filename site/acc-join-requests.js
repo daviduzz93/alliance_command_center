@@ -22,7 +22,7 @@ function translate(){
  for(const el of panel.querySelectorAll('.join-identity-officer select'))el.setAttribute('aria-label',tt[10]);
 }
 function node(tag,content,cls){const x=document.createElement(tag);if(cls)x.className=cls;if(content!=null)x.textContent=content;return x}
-async function load(c,sb){const panel=$('acc-join-requests');if(!panel)return;
+async function load(c,sb,activePlayers=null){const panel=$('acc-join-requests');if(!panel)return;
  context=c;client=sb;const officer=Boolean(c?.allianceId&&['R4','R5'].includes(c.rank)&&sb);
  panel.classList.toggle('hidden',!officer);if(!officer)return;
  let tt=getText();
@@ -33,8 +33,10 @@ async function load(c,sb){const panel=$('acc-join-requests');if(!panel)return;
  try{
  const [requests,roster,rosterPlayers]=await Promise.all([
   sb.from('acc_alliance_join_requests').select('id,player_name,reason,created_at,existing_roster_id').eq('alliance_id',c.allianceId).eq('status','pending').order('created_at'),
-  sb.from('alliance_members').select('id', {count:'exact',head:true}).eq('alliance_id',c.allianceId).is('archived_at',null),
-  sb.from('alliance_members').select('id,game_name,acc_user_id').eq('alliance_id',c.allianceId).is('archived_at',null).is('acc_user_id',null).order('game_name')
+  // Only the initial roster load passes its fresh active rows. Manual
+  // refreshes and decisions still re-read the server.
+  activePlayers?{count:activePlayers.length}:sb.from('alliance_members').select('id', {count:'exact',head:true}).eq('alliance_id',c.allianceId).is('archived_at',null),
+  activePlayers?{data:activePlayers.filter(p=>p.acc_user_id==null)}:sb.from('alliance_members').select('id,game_name,acc_user_id').eq('alliance_id',c.allianceId).is('archived_at',null).is('acc_user_id',null).order('game_name')
  ]);
  if(context?.allianceId!==c.allianceId)return;
  tt=getText();

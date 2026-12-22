@@ -594,7 +594,17 @@ async function todayNotice(){
  return mine.length||missing.length?{mine,missing}:null;
 }
 function open(today=false){if(today===true){tab="plan";selectedWeek=weekStart(trainToday())}refreshAccess();const c=getCtx();if(!c.allianceId)return;const r=$('acc-train-root');if(r&&root!==r){root=r;tab='plan';shell()}selectedWeek=selectedWeek||weekStart(trainToday());load()}
-function openRankings(){refreshAccess();resetRankingPages();const c=getCtx();if(!c.allianceId)return;const r=$('acc-ranking-root');if(r){root=r;tab='ranking';shell();load()}}
+function openRankings(){refreshAccess();resetRankingPages();const c=getCtx();if(!c.allianceId)return;const r=$('acc-ranking-root');if(r){
+ const previous=root;
+ root=r;tab='ranking';shell();load();
+ // The next open rebuilds the plan from pendingEdits and fresh data. Release
+ // hidden driver lists after navigation, unless the user has already returned.
+ if(previous?.id==='acc-train-root'){
+  const release=()=>{if(root!==previous)previous.replaceChildren()};
+  if(window.requestIdleCallback)window.requestIdleCallback(release,{timeout:500});
+  else setTimeout(release,0);
+ }
+}}
 // Keep select values synchronized after rerenders (including date changes).
 const originalRender=render;render=function(){originalRender();if(tab==='plan')hydratePlan();if(tab==='rules'){hydrateRules();restoreRules();}if(tab==='archive'){const input=$('acc-train-history-search');if(input)input.addEventListener('input',()=>{archiveLimit=8;updateArchive()})}if(tab==='ranking'){updateDsImportVisibility();const file=$('acc-score-files');if(file)file.addEventListener('change',()=>{const host=$('acc-score-previews');host.replaceChildren();for(const f of [...file.files].slice(0,15)){const figure=document.createElement('figure'),img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt=f.name;img.onload=()=>URL.revokeObjectURL(img.src);const cap=document.createElement('figcaption');cap.textContent=f.name;figure.append(img,cap);host.append(figure)}})}};
 window.ACCTrains={init,open,openRankings,translate,refreshAccess,todayNotice,trainToday,reset(){loadId++;archiveCache=null;ruleDraft=null;rankingSearch='';rankingImportOpen=false;archiveLimit=8;resetRankingPages();roster=[];allRoster=[];aliasesByPlayer=new Map();rules=null;assignments=[];scores=[];rows=[];selectedWeek=null;pendingEdits.clear();tab='plan';if(root)root.innerHTML='';root=null},test:{weekStart,eligible,parseText,ruleFor}};

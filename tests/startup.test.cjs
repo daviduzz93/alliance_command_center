@@ -52,3 +52,24 @@ test('Pages reuses only content-versioned assets and preserves source ordering',
  const old=build('old',false),current=build('current',true);
  assert.equal(current.filter(f=>!old.includes(f)).length,1);
 });
+
+test('time zone selector validates external choices without formatting hundreds of known zones',()=>{
+ const country={replaceChildren(){},add(){}},zone={replaceChildren(...values){this.options=values}};
+ let checks=0;
+ const env={window:{},Option:function(label,value){this.value=value},
+  document:{getElementById:id=>id==='country'?country:zone},
+  Intl:{supportedValuesOf:()=>Array.from({length:400},(_,i)=>'Known/'+i),
+   DateTimeFormat:function(lang,opt){
+    if(opt){checks++;if(opt.timeZone==='broken')throw Error('unknown')}
+    return {resolvedOptions:()=>({timeZone:'Europe/Rome'}),format:()=>''};
+   }}};
+ vm.runInNewContext(fs.readFileSync(path.join(site,'acc-timezones.js'),'utf8'),env);
+ const populate=value=>env.window.ACCTimezones.populate('country','zone','IT',value);
+ populate('America/Toronto');
+ assert.equal(zone.value,'America/Toronto');
+ assert.ok(zone.options.some(o=>o.value===zone.value));
+ populate('broken');
+ assert.equal(zone.value,'Europe/Rome');
+ assert.ok(!zone.options.some(o=>o.value==='broken'));
+ assert.ok(checks<=4);
+});
