@@ -159,7 +159,9 @@ function syncAccountSecurityUI(u=user){
     divider?.classList.remove("hidden");
   }
 }
-function authTab(which){$("recovery-form").classList.add("hidden");$("oauth-auth-section")?.classList.toggle("hidden",configuredOAuthProviders().length===0);$("forgot-password").classList.toggle("hidden",which!=="login");$("login-form").classList.toggle("hidden",which!=="login");$("register-form").classList.toggle("hidden",which!=="register");$("show-login").classList.toggle("selected",which==="login");$("show-register").classList.toggle("selected",which==="register");setMsg("auth-msg","")}
+function authTab(which){
+ if(which==="register"&&!$("new-timezone").options.length)window.ACCTimezones?.populate("new-country","new-timezone");
+ $("recovery-form").classList.add("hidden");$("oauth-auth-section")?.classList.toggle("hidden",configuredOAuthProviders().length===0);$("forgot-password").classList.toggle("hidden",which!=="login");$("login-form").classList.toggle("hidden",which!=="login");$("register-form").classList.toggle("hidden",which!=="register");$("show-login").classList.toggle("selected",which==="login");$("show-register").classList.toggle("selected",which==="register");setMsg("auth-msg","")}
 function moveAllianceFlow(intoApp){
   const flow=$("alliance-flow");
   if(intoApp){
@@ -237,12 +239,20 @@ function showOnboard(){
   }
 }
 function choosePanel(which){if(pendingAllianceChoice?.())allianceRequest++;setMsg("alliance-choice-msg","");$("choices").classList.add("hidden");$("alliance-list-section").classList.add("hidden");$("make-panel").classList.toggle("hidden",which!=="make");$("join-panel").classList.toggle("hidden",which!=="join")}
-async function getMemberships(){const {data,error}=await sb.from("alliance_memberships").select("alliance_id,role,rank,game_player_name").eq("user_id",user.id);if(error)throw error;return data||[]}
-async function enterAlliance(id,r,rank,playerName="",restorePage="home",active=beginAllianceRequest()){
+async function getMemberships(){
+  const account=user.id, fields="alliance_id,role,rank,game_player_name";
+  const read=columns=>sb.from("alliance_memberships").select(columns).eq("user_id",account);
+  // One RLS-filtered snapshot for startup. Older schemas may lack the relation.
+  let response=await read(fields+",alliance:alliances(id,name,server_number)");
+  if(["PGRST200","PGRST201"].includes(response.error?.code))response=await read(fields);
+  if(response.error)throw response.error;
+  return response.data||[];
+}
+async function enterAlliance(id,r,rank,playerName="",restorePage="home",active=beginAllianceRequest(),snapshot=null){
   if(!active())return false;
   let response;
   try{
-    response=await sb.from("alliances").select("id,name,server_number").eq("id",id).single();
+    response=snapshot?.id===id?{data:snapshot}:await sb.from("alliances").select("id,name,server_number").eq("id",id).single();
   }catch(error){
     if(!active())return false;
     throw error;
@@ -264,7 +274,7 @@ async function renderAllianceChoices(list,active){
   const cards=$("alliance-cards");cards.replaceChildren();
   let failed=0;
   for(const membership of list){
-    const {data:a,error}=await sb.from("alliances").select("id,name,server_number").eq("id",membership.alliance_id).single();
+    const {data:a,error}=membership.alliance?.id===membership.alliance_id?{data:membership.alliance}:await sb.from("alliances").select("id,name,server_number").eq("id",membership.alliance_id).single();
     if(!active())return;
     if(error){failed++;continue}
     if(!a)continue;
@@ -285,7 +295,7 @@ async function renderAllianceChoices(list,active){
   $("alliance-list-section").classList.toggle("hidden",!cards.children.length);
 }
 async function afterAuth(u,{restoreView=false}={}){
- if(window.ACCTimezones){const v=window.ACCTimezones.metadata(u);window.ACCTimezones.populate("account-country","account-timezone",v.country,v.timeZone);$("account-country").dataset.initial=$("account-country").value}
+  $("account-country").dataset.initial="";
   user=u;
   const active=beginAllianceRequest();
   const list=await getMemberships();
@@ -297,7 +307,7 @@ async function afterAuth(u,{restoreView=false}={}){
     const route=history.state;const routeMatch=route?.accRoute&&route.userId===user.id?list.find(m=>m.alliance_id===route.allianceId):null;
     const target=match||routeMatch||(list.length===1?list[0]:null);
     if(target){
-      try{await enterAlliance(target.alliance_id,target.role,target.rank,target.game_player_name,(restoreView?accReloadPage(target.alliance_id):"home"),active);return}
+      try{await enterAlliance(target.alliance_id,target.role,target.rank,target.game_player_name,(restoreView?accReloadPage(target.alliance_id):"home"),active,target.alliance);return}
       catch(err){if(err?.code!=="PGRST116")throw err;console.warn("ACC restore failed",err)}
     }
   }
@@ -661,7 +671,14 @@ function accRefreshArmsRace(){window.ACCArmsRace?.render(document.getElementById
 
 function showPage(p,openToday=false){
 if(currentPage==="alliances"&&p!=="alliances")leaveAlliancePicker();
-if(currentPage==='settings'&&p!=='settings')clearPasswordFields();if(rankingProfile&&(p!=="rankings"||rankingProfile.userId!==user?.id||rankingProfile.allianceId!==alliance?.id))finishRankingProfile(rankingProfile);if(p==="calendar"&&!alliance)p="home";if(p!==currentPage){accRecordBrowserRoute(p);if(!accRestoringBrowserHistory)window.scrollTo({top:0,behavior:"instant"})}accRememberPage(p);if(p!==currentPage){previousPage=currentPage;currentPage=p}document.querySelectorAll(".page").forEach(e=>e.classList.add("hidden"));const target=$("page-"+p);if(target)target.classList.remove("hidden");document.querySelectorAll(".nav[data-page]").forEach(e=>e.classList.toggle("selected",e.dataset.page===p));$("page-title").textContent=t(p==="invite"?"invite-title":p==="alliances"?"switch":p);const kickerKey=({calendar:"calendar-kicker",home:"home-kicker",invite:"invite-kicker",ds:"ds-kicker",registrations:"reg-kicker",lineups:"lineup-kicker",strategies:"strategy-kicker",history:"history-kicker",members:"members-kicker",rankings:"rankings-kicker",trains:"trains-kicker",notifications:"notifications-kicker",guides:"guides-kicker",settings:"settings-kicker",alliances:"switch-kicker"})[p];$("kicker").textContent=kickerKey?t(kickerKey):t("home-kicker");$("back-page").classList.toggle("hidden",p==="home");accCloseSidebar();if(p==="home"){accRenderHomeWorkspace();accRefreshArmsRace();accRefreshAllianceVS();accRefreshWeeklyEvents();accRefreshShinyTasks();accRefreshSmartHome();}if(p==="calendar")window.ACCWeeklyEvents?.renderCalendar(document.getElementById("acc-weekly-calendar"),accCalendarOpts());if(p==="guides")window.ACCGuides?.setContext?.({serverNumber:alliance?.server_number,client:sb});if(p==="notifications")window.ACCPush?.open();if(p==="settings"){refreshAllianceSettings();refreshAccountEmail().catch(()=>{});}if(p==="trains")window.ACCTrains?.open(openToday===true);if(p==="rankings")window.ACCTrains?.openRankings();if(p==="members"){window.ACCRoster?.open();loadMembers().catch(e=>{console.error("ACC members initialization",e);setMsg("members-msg",localizedDbError(e,"member-load-error"),true);window.ACCRoster?.setAccounts([],{error:true})})}if(p==="ds"){if(previousPage!=="ds"&&currentPage==="ds")window.ACCDSBackToMenu?.();window.ACCRefreshDSAccess?.();window.ACCDS?.open();}}
+if(currentPage==='settings'&&p!=='settings')clearPasswordFields();if(rankingProfile&&(p!=="rankings"||rankingProfile.userId!==user?.id||rankingProfile.allianceId!==alliance?.id))finishRankingProfile(rankingProfile);if(p==="calendar"&&!alliance)p="home";if(p!==currentPage){accRecordBrowserRoute(p);if(!accRestoringBrowserHistory)window.scrollTo({top:0,behavior:"instant"})}accRememberPage(p);if(p!==currentPage){previousPage=currentPage;currentPage=p}document.querySelectorAll(".page").forEach(e=>e.classList.add("hidden"));const target=$("page-"+p);if(target)target.classList.remove("hidden");document.querySelectorAll(".nav[data-page]").forEach(e=>e.classList.toggle("selected",e.dataset.page===p));$("page-title").textContent=t(p==="invite"?"invite-title":p==="alliances"?"switch":p);const kickerKey=({calendar:"calendar-kicker",home:"home-kicker",invite:"invite-kicker",ds:"ds-kicker",registrations:"reg-kicker",lineups:"lineup-kicker",strategies:"strategy-kicker",history:"history-kicker",members:"members-kicker",rankings:"rankings-kicker",trains:"trains-kicker",notifications:"notifications-kicker",guides:"guides-kicker",settings:"settings-kicker",alliances:"switch-kicker"})[p];$("kicker").textContent=kickerKey?t(kickerKey):t("home-kicker");$("back-page").classList.toggle("hidden",p==="home");accCloseSidebar();if(p==="home"){accRenderHomeWorkspace();accRefreshArmsRace();accRefreshAllianceVS();accRefreshWeeklyEvents();accRefreshShinyTasks();accRefreshSmartHome();}if(p==="calendar")window.ACCWeeklyEvents?.renderCalendar(document.getElementById("acc-weekly-calendar"),accCalendarOpts());if(p==="guides")void openGuides();if(p==="notifications")window.ACCPush?.open();if(p==="settings"){
+  const country=$("account-country");
+  if(window.ACCTimezones&&!country.dataset.initial){
+    const v=window.ACCTimezones.metadata(user);
+    window.ACCTimezones.populate("account-country","account-timezone",v.country,v.timeZone);
+    country.dataset.initial=country.value;
+  }
+  refreshAllianceSettings();refreshAccountEmail().catch(()=>{});}if(p==="trains")window.ACCTrains?.open(openToday===true);if(p==="rankings")window.ACCTrains?.openRankings();if(p==="members"){window.ACCRoster?.open();loadMembers().catch(e=>{console.error("ACC members initialization",e);setMsg("members-msg",localizedDbError(e,"member-load-error"),true);window.ACCRoster?.setAccounts([],{error:true})})}if(p==="ds"){if(previousPage!=="ds"&&currentPage==="ds")window.ACCDSBackToMenu?.();window.ACCRefreshDSAccess?.();window.ACCDS?.open();}}
 async function makeAlliance(e){
   e.preventDefault();
   const name=$("alliance-name").value.trim();
@@ -841,6 +858,26 @@ function loadLineupAsset([src,api,method]){
  void request.then(ok=>{if(!ok)lineupAssetRequests.delete(src);});
  return request;
 }
+async function openGuides(){
+ const host=$("acc-guides-root");
+ const account=user?.id,group=alliance?.id;
+ if(!host||!account||!group)return;
+ host.textContent=t("guides")+"…";
+ const loaded=await Promise.all([
+   loadLineupAsset(["acc-server-data.js?v=663","ACCServerData","fetchServer"]),
+   loadLineupAsset(["acc-guides.js?v=season-42","ACCGuides","setContext"])
+ ]);
+ if(currentPage!=="guides"||account!==user?.id||group!==alliance?.id)return;
+ if(loaded[1]){
+   window.ACCGuides.setContext({serverNumber:alliance.server_number,client:sb});
+   return;
+ }
+ const retry=document.createElement("button");
+ retry.type="button";retry.className="secondary";
+ retry.textContent=(lineupStatus[lang]||lineupStatus.it)[2];
+ retry.onclick=openGuides;
+ host.replaceChildren(t("operation-error")+" ",retry);
+}
 const lineupStatus={
  it:["Caricamento Formazioni e Laboratorio…","Formazioni e Laboratorio non disponibili. Le altre sezioni DS restano utilizzabili.","Riprova"],
  en:["Loading Lineups and Lab…","Lineups and Lab could not load. Other DS sections still work.","Retry"],
@@ -882,7 +919,7 @@ window.addEventListener("focus",()=>{if(currentPage==="invite"&&alliance&&canMan
 initLanguageControls();renderOAuthButtons();setupEmblem();$("alliance-rename-form").onsubmit=saveAllianceName;$("leave-alliance").onclick=leaveCurrentAlliance;
 if(window.ACCTheme){window.ACCTheme.init();const themeSelect=$("theme-app");if(themeSelect){themeSelect.value=window.ACCTheme.get();themeSelect.onchange=()=>window.ACCTheme.set(themeSelect.value)}}
 $("lang").onchange=e=>setLang(e.target.value);$("lang-app").onchange=e=>setLang(e.target.value);
-if(window.ACCTimezones){const tz=window.ACCTimezones;tz.populate('new-country','new-timezone');tz.populate('account-country','account-timezone');
+if(window.ACCTimezones){const tz=window.ACCTimezones;
  $('save-timezone').onclick=async()=>{const country=$('account-country').value,zone=$('account-timezone').value,msg=$('timezone-msg');if(!tz.valid(zone)){msg.textContent=t('timezoneInvalid');return}const btn=$('save-timezone'),account=user?.id;
  const controls=[btn,$('cancel-zone'),$('account-country'),$('account-timezone')];
  controls.forEach(el=>{if(el)el.disabled=true});
