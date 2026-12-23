@@ -7,12 +7,13 @@ const vm=require('node:vm');
 
 function prepare(dir){
  const read=name=>fs.readFileSync(path.join(dir,name),'utf8');
- const write=(name,data)=>fs.writeFileSync(path.join(dir,name),data);
+ const write=(name,data)=>{const out=path.join(dir,name);fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,data);};
  let html=read('index.html'),headers=read('_headers');
  const emitted=[];
  function emit(ext,body){
    if(ext==='js')new vm.Script(body);
-   const name='acc-'+crypto.createHash('sha256').update(body).digest('hex').slice(0,20)+'.'+ext;
+   if(ext==='css')body=body.replace(/url\(\s*(['"]?)(?:\.\/)?assets\//g,'url($1../assets/');
+   const name='dist/acc-'+crypto.createHash('sha256').update(body).digest('hex').slice(0,20)+'.'+ext;
    emitted.push(name);
    write(name,body);
    return name;
@@ -31,16 +32,14 @@ function prepare(dir){
    const body=[...group.matchAll(/href="([\w-]+\.css)/g)].map(m=>read(m[1])).join('\n');
    return '<link rel="stylesheet" href="'+emit('css',body)+'">\n';
  });
- // Avoid overlapping Cache-Control rules on Pages. Keep revalidation for
- // every mutable JS/CSS file, including the service worker and lazy modules.
+ // Root /*.js and /*.css rules only match top-level mutable files (config.js, lazy modules, SW),
+ // while hashed bundles live under /dist/* with one immutable rule (well under Pages' 100-rule cap).
  for(const ext of ['js','css']){
    const rule='/*.'+ext+'\n  Cache-Control: public, max-age=0, must-revalidate';
    if(!headers.includes(rule))throw Error('Missing cache rule for '+ext);
-   const mutable=fs.readdirSync(dir).filter(f=>f.endsWith('.'+ext)&&!emitted.includes(f)&&f!=='acc-push-sw.js');
-   headers=headers.replace(rule,mutable.sort().map(f=>rule.replace('*.'+ext,f)).join('\n\n'));
  }
- if(!emitted.length||headers.split(/^\//m).length-1+emitted.length>100)throw Error('Invalid Pages header count');
- for(const name of emitted)headers+='\n/'+name+'\n  Cache-Control: public, max-age=31536000, immutable\n';
+ headers+='\n/dist/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable\n';
+ if(!emitted.length||headers.split(/^\//m).length-1>100)throw Error('Invalid Pages header count');
  write('_headers',headers);
  write('index.html',html);
  return emitted;

@@ -40,11 +40,16 @@ test('Pages reuses only content-versioned assets and preserves source ordering',
   const html=read('index.html'),headers=read('_headers');
   assert.match(html,/src="config.js"/);
   assert.doesNotMatch(html,/src="acc-guides\.js/);
-  assert.match(headers,/\/config\.js\n  Cache-Control: public, max-age=0, must-revalidate/);
+  assert.match(headers,/\/\*\.js\n  Cache-Control: public, max-age=0, must-revalidate/);
+  assert.match(headers,/\/dist\/\*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable/);
+  assert.ok(headers.split(/^\//m).length-1<=25,'_headers rule count stays well below Cloudflare Pages 100-rule limit');
   for(const file of files){
+   assert.ok(file.startsWith('dist/acc-'));
    assert.ok(html.includes('"'+file+'"'));
-   assert.ok(headers.includes('/'+file+'\n  Cache-Control: public, max-age=31536000, immutable'));
   }
+  const css=files.filter(f=>f.endsWith('.css')).map(read).join('\n');
+  assert.match(css,/url\(["']?\.\.\/assets\//);
+  assert.doesNotMatch(css,/url\(["']?assets\//);
   const main=read(files.find(f=>f.endsWith('.js')&&read(f).includes('/* app.js */')));
   assert.ok(main.indexOf('/* app-i18n.js */')>=0&&main.indexOf('/* app-i18n.js */')<main.indexOf('/* app.js */'));
   return files;
