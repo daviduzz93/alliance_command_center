@@ -70,7 +70,7 @@ function makeLineups(raw,opts={}){
  const warnings=[],errors=[],players=[],seen=new Set();
  for(const item of raw||[]){if(!item||!item.id)continue;
    if(seen.has(item.id)){errors.push('duplicate-player-id');continue}seen.add(item.id);
-   if(!['a','b','both'].includes(item.availability))continue;
+   if(!['a','b','both'].includes(item.availability)||(opts.excludeR1===true&&item.rank==='R1'))continue;
    players.push({...item,group:GROUPS.includes(item.group)?item.group:'rotation'});
  }
  // Assign flexible applicants once, then use the same policy as the team editor.
@@ -83,7 +83,7 @@ function makeLineups(raw,opts={}){
  }
  const events={},teams={};
  for(const side of EVENTS){
-  const team=makeSingleTeam(pools[side],side,{starters,reserves,mode});
+  const team=makeSingleTeam(pools[side],side,{starters,reserves,mode,excludeR1:opts.excludeR1});
   events[side]={starters:team.starters,reserves:team.reserves};
   teams[side]=[...team.starters,...team.reserves];
   warnings.push(...team.warnings.map(x=>side+'-'+x));
@@ -115,7 +115,7 @@ function makeSingleTeam(raw,side,opts={}){
  const capacity=startersLimit+reservesLimit;
  const taken=new Set(opts.excludedIds||[]),seen=new Set();
  const players=[];
- for(const p of raw||[]){if(!p?.id||seen.has(p.id)||taken.has(p.id)||!compatible(p,side))continue;
+ for(const p of raw||[]){if(!p?.id||seen.has(p.id)||taken.has(p.id)||!compatible(p,side)||(opts.excludeR1===true&&p.rank==='R1'))continue;
   seen.add(p.id);players.push({...p,group:GROUPS.includes(p.group)?p.group:'rotation'});
  }
  const ranked=withDynamicGroups(players),byId=new Map(ranked.map(p=>[p.id,p]));

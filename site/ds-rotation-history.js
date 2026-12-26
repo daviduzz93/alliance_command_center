@@ -2,7 +2,7 @@
 (function(root){'use strict';
 const playerId=p=>typeof p==='string'?p:p?.id||p?.player_id||p?.playerId||null;
 const slotOf=r=>String(r?.slot||'').toUpperCase();
-function derive({live=[],manual=[],corrections=[],exclusions=[],registrations=[],plans=[],friday,players=[]}={}){
+function derive({live=[],manual=[],corrections=[],exclusions=[],disciplinaryExclusions=[],registrations=[],plans=[],friday,players=[]}={}){
  const revisions=new Map();
  for(const c of corrections){const key=c.source+':'+c.source_id;const old=revisions.get(key);if(!old||Number(c.revision)>Number(old.revision))revisions.set(key,c)}
  const battles=new Map();
@@ -57,9 +57,11 @@ function derive({live=[],manual=[],corrections=[],exclusions=[],registrations=[]
  const completeRecent=recent.length===3&&recent.every(date=>['A','B'].every(side=>battles.has(date+'|'+side)));
  const requested=new Map(), requestSide=new Map(), explicitExcluded=new Map(), excluded=new Set();
  const exclusionKeys=new Set();
+ const disciplinaryKeys=new Set(disciplinaryExclusions.map(r=>r.event_friday+'|'+r.player_id));
+ const sanctioned=(date,id)=>disciplinaryKeys.has(date+'|'+id)&&!weeklyAssigned.get(date)?.has(id);
  function addTo(map,id,date){if(!id||!date||date>=friday)return;if(!map.has(id))map.set(id,new Set());map.get(id).add(date)}
  for(const r of registrations){
-  if(['a','b','both'].includes(String(r.availability||'').toLowerCase())){
+  if(!sanctioned(r.event_friday,r.player_id)&&['a','b','both'].includes(String(r.availability||'').toLowerCase())){
    addTo(requested,r.player_id,r.event_friday);
    requestSide.set(r.player_id+'|'+r.event_friday,String(r.availability).toLowerCase());
   }
@@ -68,7 +70,7 @@ function derive({live=[],manual=[],corrections=[],exclusions=[],registrations=[]
  // registration records are missing (legacy migrations).
  for(const date of weeklyAssigned.keys())for(const id of weeklyAssigned.get(date)||[])addTo(requested,id,date);
  function noteExclusion(date,id){
-  if(!id||!date||date>=friday||(weeklyAssigned.get(date)||new Set()).has(id))return;
+  if(!id||!date||date>=friday||sanctioned(date,id)||(weeklyAssigned.get(date)||new Set()).has(id))return;
   const key=date+'|'+id;if(exclusionKeys.has(key))return;
   exclusionKeys.add(key);addTo(explicitExcluded,id,date);addTo(requested,id,date);
  }
